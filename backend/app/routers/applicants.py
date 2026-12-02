@@ -228,6 +228,7 @@ async def submit_application(
                 to_name=applicant.name,
                 drive_name=drive.name,
                 org_name=org_name,
+                submission_link=submission_link,
                 outbox_id=applied_log.outbox_id,
                 org_id=applicant.org_id,
             )
@@ -248,6 +249,7 @@ async def submit_application(
                 to_name=applicant.name,
                 drive_name=drive.name,
                 org_name=org_name,
+                submission_link=submission_link,
                 outbox_id=applied_log.outbox_id,
                 org_id=applicant.org_id,
             )
@@ -268,10 +270,6 @@ async def submit_application(
         email=applicant.email,
         status=applicant.status.value,
         applied_at=applicant.applied_at,
-        # Returned so the client can show a status link straight away. Until
-        # now the emailed link was the only copy the candidate ever received,
-        # so a bounce left them with no route back into the process.
-        submit_token=applicant.submit_token or "",
     )
 
 
