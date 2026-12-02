@@ -95,7 +95,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
   const selected = view.decision === 'selected'
 
   return (
-    <div className="min-h-screen bg-background p-4 py-10 sm:py-16">
+    <div id="main-content" className="min-h-screen bg-background p-4 py-10 sm:py-16">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -145,7 +145,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
           <CardContent className="p-6 space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="font-medium">Progress</h2>
-              <Badge variant="secondary">
+              <Badge variant="secondary" role="status" aria-live="polite">
                 {view.status.replace(/_/g, ' ')}
               </Badge>
             </div>
@@ -161,7 +161,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
                       <span
                         className={cn(
                           'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs',
-                          done && 'border-emerald bg-emerald text-white',
+                          done && 'border-emerald bg-emerald text-success-foreground',
                           active && 'border-primary text-primary',
                           !done && !active && 'border-border text-muted-foreground',
                         )}

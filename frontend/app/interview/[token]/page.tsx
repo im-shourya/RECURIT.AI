@@ -487,7 +487,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div id="main-content" className="min-h-screen bg-background flex flex-col">
       {/* Timer Bar */}
       {stage === 'interview' && (
         <div className="sticky top-0 z-50 bg-background border-b border-border/50">
@@ -568,7 +568,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 
                 {/* AI Speaking Indicator */}
                 {isAISpeaking && (
-                  <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan/90 text-white text-sm">
+                  <div role="status" className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan text-info-foreground text-sm">
                     <Volume2 className="h-4 w-4 animate-pulse" />
                     AI Speaking
                   </div>
@@ -581,6 +581,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   variant={isMicOn ? 'outline' : 'destructive'}
                   size="icon"
                   onClick={toggleMic}
+                  aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
                   className="h-12 w-12 rounded-full"
                 >
                   {isMicOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
@@ -589,6 +590,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   variant={isVideoOn ? 'outline' : 'destructive'}
                   size="icon"
                   onClick={toggleVideo}
+                  aria-label={isVideoOn ? 'Turn camera off' : 'Turn camera on'}
                   className="h-12 w-12 rounded-full"
                 >
                   {isVideoOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
@@ -598,6 +600,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                     variant="destructive"
                     size="icon"
                     onClick={endInterview}
+                    aria-label="End interview"
                     className="h-12 w-12 rounded-full"
                   >
                     <Square className="h-5 w-5" />
@@ -671,7 +674,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               ) : (
                 <>
                   {/* Messages */}
-                  <div className="flex-1 overflow-y-auto space-y-4 mb-4">
+                  <div role="log" aria-live="polite" aria-label="Interview conversation" className="flex-1 overflow-y-auto space-y-4 mb-4">
                     {messages.map((message, index) => (
                       <motion.div
                         key={index}
@@ -690,7 +693,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                             : 'bg-primary/10'
                         )}>
                           {message.role === 'ai' ? (
-                            <Brain className="h-5 w-5 text-white" />
+                            <Brain className="h-5 w-5 text-primary-foreground" />
                           ) : (
                             <User className="h-5 w-5 text-primary" />
                           )}
@@ -716,11 +719,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                         onChange={(e) => setUserResponse(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && submitResponse()}
                         placeholder="Type your response or speak..."
-                        className="w-full px-4 py-3 rounded-full bg-muted border border-border/50 focus:border-primary focus:outline-none"
+                        className="w-full px-4 py-3 rounded-full bg-muted border border-border/50 focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        aria-label="Your response"
                       />
                     </div>
                     <Button
                       onClick={submitResponse}
+                      aria-label="Send response"
                       disabled={!userResponse.trim()}
                       size="icon"
                       className="h-12 w-12 rounded-full border-0"
