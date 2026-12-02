@@ -262,7 +262,8 @@ class Drive(Document):
     class Settings:
         name = "drives"
         indexes = [
-            pymongo.IndexModel([("org_id", pymongo.ASCENDING)]),
+            # Org-first: the drive list is one org, newest first.
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("created_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("link_token", pymongo.ASCENDING)], unique=True),
         ]
 
@@ -291,7 +292,14 @@ class Applicant(Document):
     class Settings:
         name = "applicants"
         indexes = [
-            pymongo.IndexModel([("org_id", pymongo.ASCENDING)]),
+            # Org-first, for the applicant list (optionally per drive or
+            # status), newest first.
+            pymongo.IndexModel([
+                ("org_id", pymongo.ASCENDING),
+                ("drive_id", pymongo.ASCENDING),
+                ("applied_at", pymongo.DESCENDING),
+            ]),
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("status", pymongo.ASCENDING)]),
             pymongo.IndexModel([("drive_id", pymongo.ASCENDING)]),
             pymongo.IndexModel([("email", pymongo.ASCENDING)]),
             # Replaces UNIQUE (drive_id, email): the apply handler checks
@@ -367,7 +375,7 @@ class AuditLog(Document):
     class Settings:
         name = "audit_log"
         indexes = [
-            pymongo.IndexModel([("org_id", pymongo.ASCENDING)]),
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("created_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("action", pymongo.ASCENDING)]),
             pymongo.IndexModel([("entity_id", pymongo.ASCENDING)]),
             # Serves the newest-first listing and, as a TTL index, the
