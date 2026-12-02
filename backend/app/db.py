@@ -13,6 +13,7 @@ transition; new code should not use it.
 """
 
 import logging
+from datetime import timezone
 from typing import Optional
 
 from beanie import init_beanie
@@ -48,6 +49,9 @@ async def connect() -> None:
     _client = AsyncIOMotorClient(
         settings.MONGODB_URL,
         uuidRepresentation="standard",
+        # Datetimes read back aware (UTC), so they compare with now(utc).
+        tz_aware=True,
+        tzinfo=timezone.utc,
         serverSelectionTimeoutMS=settings.MONGODB_TIMEOUT_MS,
     )
 

@@ -9,7 +9,6 @@ DELETE /drives/{id}           — Delete, guarded
 """
 
 import secrets
-from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -23,6 +22,7 @@ from app.models.documents import (
     QuestionLevel,
     TaskType,
     UserRole,
+    utc_today,
 )
 from app.models.schemas import (
     ApplicantResponse,
@@ -88,7 +88,7 @@ async def _close_if_past_deadline(drive: Drive) -> Drive:
     active in analytics — the transition happens lazily on read. Idempotent,
     only ever active -> closed, and does not write when nothing changes.
     """
-    if drive.status == DriveStatus.ACTIVE and drive.apply_deadline < date.today():
+    if drive.status == DriveStatus.ACTIVE and drive.apply_deadline < utc_today():
         drive.status = DriveStatus.CLOSED
         await drive.save()
     return drive

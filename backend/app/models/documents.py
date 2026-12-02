@@ -43,6 +43,11 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def utc_today() -> date:
+    """Today in UTC. Deadlines are compared against this, never the server's local date."""
+    return datetime.now(timezone.utc).date()
+
+
 # ──────────────────────────────────────────────
 # Enums — unchanged values, so stored data and
 # API responses read exactly as before
