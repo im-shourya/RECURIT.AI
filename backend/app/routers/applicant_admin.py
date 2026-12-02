@@ -126,6 +126,12 @@ def applicant_to_response(a: Applicant) -> ApplicantResponse:
     )
 
 
+async def _drive_name(applicant: Applicant) -> str:
+    """The applicant's drive name, or "" if the drive is gone."""
+    drive = await Drive.get(applicant.drive_id)
+    return drive.name if drive else ""
+
+
 async def _owned_applicant(applicant_id: UUID, org: Organisation) -> Applicant:
     """
     Fetch an applicant belonging to the calling organisation.
@@ -436,8 +442,7 @@ async def get_applicant_interview(
     if not applicant.interview:
         raise HTTPException(status_code=404, detail="This applicant has no interview")
 
-    drive = await Drive.get(applicant.drive_id)
-    return interview_detail_response(applicant, drive.name if drive else "")
+    return interview_detail_response(applicant, await _drive_name(applicant))
 
 
 # ──────────────────────────────────────────────
@@ -476,8 +481,7 @@ async def invite_to_interview(
     applicant.email_logs.append(email_log)
     await applicant.save()
 
-    drive = await Drive.get(applicant.drive_id)
-    drive_name = drive.name if drive else ""
+    drive_name = await _drive_name(applicant)
 
     await audit.record(
         org_id=org.id,
@@ -538,8 +542,7 @@ async def decide_applicant(
     applicant.email_logs.append(email_log)
     await applicant.save()
 
-    drive = await Drive.get(applicant.drive_id)
-    drive_name = drive.name if drive else ""
+    drive_name = await _drive_name(applicant)
 
     await audit.record(
         org_id=org.id,
@@ -779,15 +782,13 @@ async def delete_applicant(
 
     keys = cascade.stored_file_keys(applicant)
 
-    drive = await Drive.get(applicant.drive_id)
-
     await audit.record(
         org_id=org.id,
         action=AuditAction.APPLICANT_DELETED,
         entity_type="applicant",
         entity_id=applicant.id,
         # The id only: the name is what the erasure exists to remove.
-        detail={"drive": drive.name if drive else "", "stored_files": len(keys)},
+        detail={"drive": await _drive_name(applicant), "stored_files": len(keys)},
     )
 
     await cascade.delete_applicant_notifications(applicant.id)
