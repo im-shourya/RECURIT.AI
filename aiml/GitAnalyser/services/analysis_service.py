@@ -197,6 +197,9 @@ class AnalysisServiceFinal:
             
             analysis: RepositoryAnalysis = await self.gemini.analyze_repository(context)
             
+            if analysis.is_fallback:
+                raise RuntimeError("AI analysis unavailable; please retry later")
+
             print(f"✓ Received structured analysis (confidence: {analysis.confidence_score})")
 
             # ================================================================

@@ -57,8 +57,7 @@ class GitHubService:
         async def fetch():
             url = f"{self.BASE_URL}/repos/{owner}/{repo}"
             
-            # Create client with SSL verification disabled for potential corporate proxies
-            async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+            async with httpx.AsyncClient(timeout=30.0) as client:
                 try:
                     self.logger.info("Fetching repo metadata", owner=owner, repo=repo)
                     response = await client.get(url, headers=self.headers)
@@ -84,7 +83,7 @@ class GitHubService:
         """Fetch README content."""
         url = f"{self.BASE_URL}/repos/{owner}/{repo}/readme"
         
-        async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             try:
                 response = await client.get(url, headers=self.headers)
                 response.raise_for_status()
@@ -103,7 +102,7 @@ class GitHubService:
         """Fetch content of a specific file."""
         url = f"{self.BASE_URL}/repos/{owner}/{repo}/contents/{path}"
         
-        async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             try:
                 response = await client.get(url, headers=self.headers)
                 response.raise_for_status()
@@ -121,7 +120,7 @@ class GitHubService:
         """List files in a directory."""
         url = f"{self.BASE_URL}/repos/{owner}/{repo}/contents/{path}"
         
-        async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             try:
                 response = await client.get(url, headers=self.headers)
                 response.raise_for_status()
@@ -143,7 +142,7 @@ class GitHubService:
             "direction": "desc"
         }
         
-        async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             try:
                 response = await client.get(url, headers=self.headers, params=params)
                 response.raise_for_status()
@@ -162,7 +161,7 @@ class GitHubService:
         for branch_name in [branch, "main", "master"]:
             url = f"{self.BASE_URL}/repos/{owner}/{repo}/git/trees/{branch_name}?recursive=1"
             
-            async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+            async with httpx.AsyncClient(timeout=30.0) as client:
                 try:
                     response = await client.get(url, headers=self.headers)
                     response.raise_for_status()

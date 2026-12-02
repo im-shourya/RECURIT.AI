@@ -17,12 +17,10 @@ class TestAPIEndpoints:
         assert data["status"] == "healthy"
     
     async def test_root_endpoint(self, client: AsyncClient):
-        """Test root endpoint."""
+        """Root serves the bundled index.html."""
         response = await client.get("/")
         assert response.status_code == 200
-        data = response.json()
-        assert "service" in data
-        assert "version" in data
+        assert response.headers["content-type"].startswith("text/html")
     
     async def test_analyze_repo_invalid_url(self, client: AsyncClient):
         """Test analyze endpoint with invalid URL."""
