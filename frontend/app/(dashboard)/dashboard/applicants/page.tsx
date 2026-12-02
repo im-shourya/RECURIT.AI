@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
@@ -45,9 +45,20 @@ const LABEL: Record<string, string> = {
   rejected: 'Rejected',
 }
 
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : undefined)
+
 const DECIDED = new Set(['selected', 'rejected'])
 
 export default function ApplicantsPage() {
+  // useSearchParams needs a Suspense boundary to keep the route static.
+  return (
+    <Suspense fallback={<div className="h-48" aria-hidden />}>
+      <ApplicantsContent />
+    </Suspense>
+  )
+}
+
+function ApplicantsContent() {
   const driveId = useSearchParams().get('drive_id') ?? undefined
   const { can } = useAuth()
 
@@ -71,7 +82,11 @@ export default function ApplicantsPage() {
     return () => clearTimeout(timer)
   }, [search])
 
+  const latest = useRef(0)
+
   const load = useCallback(async () => {
+    // Drop responses that arrive after a newer request was started.
+    const id = ++latest.current
     setLoading(true)
     try {
       const page = await api.listApplicants({
@@ -81,15 +96,17 @@ export default function ApplicantsPage() {
         limit: PAGE_SIZE,
         offset,
       })
+      if (id !== latest.current) return
       setApplicants(page.items)
       setTotal(page.total)
       // Selections refer to the previous page, so clear them on every load
       // rather than acting on rows that are no longer visible.
       setSelected(new Set())
-    } catch (err: any) {
-      toast.error('Could not load applicants', { description: err.message })
+    } catch (err: unknown) {
+      if (id !== latest.current) return
+      toast.error('Could not load applicants', { description: errMsg(err) })
     } finally {
-      setLoading(false)
+      if (id === latest.current) setLoading(false)
     }
   }, [driveId, status, query, offset])
 
@@ -134,8 +151,8 @@ export default function ApplicantsPage() {
           : undefined,
       })
       await load()
-    } catch (err: any) {
-      toast.error('Bulk decision failed', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Bulk decision failed', { description: errMsg(err) })
     } finally {
       setWorking(false)
     }
@@ -157,8 +174,8 @@ export default function ApplicantsPage() {
       link.click()
       URL.revokeObjectURL(url)
       toast.success('Export downloaded')
-    } catch (err: any) {
-      toast.error('Export failed', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Export failed', { description: errMsg(err) })
     }
   }
 
