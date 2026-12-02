@@ -165,24 +165,33 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
     if not applicant.interview.started_at:
         raise HTTPException(status_code=400, detail="Interview has not started yet")
 
-    transcript = applicant.interview.transcript or []
     # The answer belongs to the next unanswered question; the client's
-    # question_text and round_name are ignored.
-    if len(transcript) >= MAX_TRANSCRIPT_ENTRIES:
-        raise HTTPException(status_code=409, detail="This interview has no more questions")
+    # question_text and round_name are ignored. The push only lands if the
+    # transcript is still the length we read (compare-and-set), so concurrent
+    # answers cannot overwrite each other; the loser re-reads and retries.
+    for _ in range(3):
+        count = len(applicant.interview.transcript or [])
+        if count >= MAX_TRANSCRIPT_ENTRIES:
+            raise HTTPException(status_code=409, detail="This interview has no more questions")
+        round_name, question = QUESTIONS[count]
+        result = await Applicant.find_one(
+            Applicant.id == applicant.id,
+            {"interview.transcript": {"$size": count}},
+        ).update({"$push": {"interview.transcript": {
+            "round": round_name,
+            "question": question,
+            "answer": body.answer_text,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }}})
+        if result and result.modified_count == 1:
+            break
+        applicant = await _active(token)
+    else:
+        raise HTTPException(status_code=409, detail="Please send that answer again")
 
-    round_name, question = QUESTIONS[len(transcript)]
-    transcript.append({
-        "round": round_name,
-        "question": question,
-        "answer": body.answer_text,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    })
-    applicant.interview.transcript = transcript
-    await applicant.save()
-
-    if len(transcript) < len(QUESTIONS):
-        next_round, next_question = QUESTIONS[len(transcript)]
+    answered = count + 1
+    if answered < len(QUESTIONS):
+        next_round, next_question = QUESTIONS[answered]
         return InterviewAnswerResponse(
             next_question=next_question, round_name=next_round, is_last=False
         )
