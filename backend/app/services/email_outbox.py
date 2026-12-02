@@ -167,9 +167,26 @@ async def sweep_once(limit: int = 20) -> int:
         cutoff = datetime.now(timezone.utc) - timedelta(
             seconds=settings.OUTBOX_RETRY_DELAY_SECONDS
         )
+        lease_cutoff = datetime.now(timezone.utc) - timedelta(seconds=LEASE_SECONDS)
+        # A worker that died on the final attempt leaves the row "sending"
+        # with no attempts left; close it out as failed.
+        stuck = await EmailOutbox.find(
+            {"status": EmailStatus.SENDING.value, "claimed_at": {"$lt": lease_cutoff}},
+            EmailOutbox.attempts >= MAX_ATTEMPTS,
+        ).to_list()
+        for row in stuck:
+            row.status = EmailStatus.FAILED
+            row.last_error = "worker stopped during the final attempt"
+            await row.save()
+            await _record_outcome_on_applicant(row)
+
         rows = (
             await EmailOutbox.find(
-                {"status": {"$in": [EmailStatus.PENDING.value, EmailStatus.SENDING.value]}},
+                {"$or": [
+                    {"status": EmailStatus.PENDING.value},
+                    {"status": EmailStatus.SENDING.value,
+                     "claimed_at": {"$lt": lease_cutoff}},
+                ]},
                 EmailOutbox.attempts < MAX_ATTEMPTS,
                 EmailOutbox.created_at < cutoff,
                 {"$or": [{"next_attempt_at": None},

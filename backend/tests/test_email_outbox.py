@@ -362,3 +362,31 @@ async def test_a_failed_send_backs_off_before_the_next_sweep(db, monkeypatch):
 
     stored = await EmailOutbox.get(row.id)
     assert stored.status == EmailStatus.PENDING and stored.next_attempt_at is not None
+
+
+async def test_sweep_fails_a_row_abandoned_on_its_final_attempt(db):
+    from datetime import datetime, timedelta, timezone
+
+    row = await _queued()
+    row.status = EmailStatus.SENDING
+    row.attempts = email_outbox.MAX_ATTEMPTS
+    row.claimed_at = datetime.now(timezone.utc) - timedelta(seconds=email_outbox.LEASE_SECONDS + 5)
+    await row.save()
+
+    await email_outbox.sweep_once()
+
+    assert (await EmailOutbox.get(row.id)).status == EmailStatus.FAILED
+
+
+async def test_sweep_skips_rows_with_a_live_lease(db, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    monkeypatch.setattr(settings, "OUTBOX_RETRY_DELAY_SECONDS", 0)
+    row = await _queued()
+    row.status = EmailStatus.SENDING
+    row.attempts = 1
+    row.claimed_at = datetime.now(timezone.utc)
+    row.created_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    await row.save()
+
+    assert await email_outbox.sweep_once() == 0
