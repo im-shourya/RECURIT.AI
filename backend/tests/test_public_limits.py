@@ -279,4 +279,4 @@ async def test_the_end_endpoint_scores_but_returns_no_score(applicant):
     assert response.status_code == 200
     assert "score" not in response.text
     # Still scored and stored for the recruiter.
-    assert (await Applicant.get(applicant.id)).interview.score_intro == 25
+    assert (await Applicant.get(applicant.id)).interview.score_intro == 33

@@ -122,3 +122,18 @@ def test_no_qr_image_is_stored_or_returned():
     assert "qr_code_url" not in Drive.model_fields
     assert "qr_code_url" not in DriveResponse.model_fields
     assert "link_token" in DriveResponse.model_fields
+
+
+async def test_list_closes_expired_drives_in_storage(org, drive):
+    from datetime import date, timedelta
+
+    from app.models.documents import Drive, DriveStatus
+    from app.routers.drives import list_drives
+
+    drive.apply_deadline = date.today() - timedelta(days=3)
+    await drive.save()
+
+    listed = await list_drives(org=org)
+
+    assert listed[0].status == "closed"
+    assert (await Drive.get(drive.id)).status == DriveStatus.CLOSED

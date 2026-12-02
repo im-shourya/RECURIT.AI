@@ -2,17 +2,13 @@
 RECRUIT.AI — Database Connection
 Motor client and Beanie initialisation.
 
-Replaces the SQLAlchemy engine and per-request session. Motor is async and
-holds its own connection pool, so there is no session to open, hand to a
-request and close again — documents are fetched through the model classes
+Motor is async and holds its own connection pool, so there is no per-request
+session to open and close: documents are fetched through the model classes
 directly.
-
-That removes the get_db dependency every route used to declare. Routes that
-still take one are unaffected callers of a no-op shim kept during the
-transition; new code should not use it.
 """
 
 import logging
+from datetime import timezone
 from typing import Optional
 
 from beanie import init_beanie
@@ -48,6 +44,9 @@ async def connect() -> None:
     _client = AsyncIOMotorClient(
         settings.MONGODB_URL,
         uuidRepresentation="standard",
+        # Datetimes read back aware (UTC), so they compare with now(utc).
+        tz_aware=True,
+        tzinfo=timezone.utc,
         serverSelectionTimeoutMS=settings.MONGODB_TIMEOUT_MS,
     )
 
@@ -64,9 +63,12 @@ SUPERSEDED_INDEXES = {
     # Email was unique across the whole deployment, which stopped anyone
     # belonging to two organisations. Now unique per organisation.
     "users": ["email_1"],
+    # Single-field org_id indexes, now prefixes of org-first compound indexes.
+    "drives": ["org_id_1"],
+    "applicants": ["org_id_1"],
     # A plain created_at index, replaced by a TTL index on the same key that
     # gives the audit log a retention period.
-    "audit_log": ["created_at_-1"],
+    "audit_log": ["created_at_-1", "org_id_1"],
 }
 
 

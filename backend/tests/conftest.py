@@ -45,7 +45,7 @@ def event_loop():
 @pytest_asyncio.fixture
 async def db():
     """A clean in-process database for each test."""
-    client = AsyncMongoMockClient()
+    client = AsyncMongoMockClient(tz_aware=True)
     await init_beanie(
         database=client["recruit_ai_test"], document_models=ALL_DOCUMENTS
     )

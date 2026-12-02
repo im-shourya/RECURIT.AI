@@ -1,9 +1,9 @@
 """
 RECRUIT.AI — MongoDB Documents (Beanie)
 
-Replaces the SQLAlchemy models. The shape is not a table-for-table
-translation, because copying a relational schema into MongoDB gives you the
-costs of both and the benefits of neither.
+The shape is document-oriented rather than table-for-table, because copying
+a relational schema into MongoDB gives you the costs of both and the benefits
+of neither.
 
 What changed and why:
 
@@ -41,6 +41,11 @@ from pydantic import BaseModel, Field
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def utc_today() -> date:
+    """Today in UTC. Deadlines are compared against this, never the server's local date."""
+    return datetime.now(timezone.utc).date()
 
 
 # ──────────────────────────────────────────────
@@ -82,6 +87,7 @@ class EmailType(str, Enum):
 
 class EmailStatus(str, Enum):
     PENDING = "pending"
+    SENDING = "sending"  # claimed by one worker; reclaimed if the lease lapses
     SENT = "sent"
     FAILED = "failed"
 
@@ -256,7 +262,8 @@ class Drive(Document):
     class Settings:
         name = "drives"
         indexes = [
-            pymongo.IndexModel([("org_id", pymongo.ASCENDING)]),
+            # Org-first: the drive list is one org, newest first.
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("created_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("link_token", pymongo.ASCENDING)], unique=True),
         ]
 
@@ -285,7 +292,16 @@ class Applicant(Document):
     class Settings:
         name = "applicants"
         indexes = [
-            pymongo.IndexModel([("org_id", pymongo.ASCENDING)]),
+            # Org-first, for the applicant list (optionally per drive or
+            # status), newest first.
+            pymongo.IndexModel([
+                ("org_id", pymongo.ASCENDING),
+                ("drive_id", pymongo.ASCENDING),
+                ("applied_at", pymongo.DESCENDING),
+            ]),
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("status", pymongo.ASCENDING)]),
+            # The org-wide applicant list sorts by applied_at.
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("applied_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("drive_id", pymongo.ASCENDING)]),
             pymongo.IndexModel([("email", pymongo.ASCENDING)]),
             # Replaces UNIQUE (drive_id, email): the apply handler checks
@@ -361,7 +377,7 @@ class AuditLog(Document):
     class Settings:
         name = "audit_log"
         indexes = [
-            pymongo.IndexModel([("org_id", pymongo.ASCENDING)]),
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("created_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("action", pymongo.ASCENDING)]),
             pymongo.IndexModel([("entity_id", pymongo.ASCENDING)]),
             # Serves the newest-first listing and, as a TTL index, the
@@ -376,6 +392,9 @@ class AuditLog(Document):
 
 class EmailOutbox(Document):
     id: UUID = Field(default_factory=uuid4)
+    # Null for system mail (password resets); set for mail sent on an
+    # organisation's behalf so its data can be erased with it.
+    org_id: Optional[UUID] = None
     to_email: str
     subject: str
     html: str
@@ -386,10 +405,13 @@ class EmailOutbox(Document):
     provider_message_id: str = ""
     created_at: datetime = Field(default_factory=_now)
     sent_at: Optional[datetime] = None
+    claimed_at: Optional[datetime] = None
+    next_attempt_at: Optional[datetime] = None
 
     class Settings:
         name = "email_outbox"
         indexes = [
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING)], sparse=True),
             pymongo.IndexModel([("to_email", pymongo.ASCENDING)]),
             # The sweeper only scans pending rows, oldest first.
             pymongo.IndexModel(

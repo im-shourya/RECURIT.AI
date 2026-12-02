@@ -7,7 +7,9 @@ accepted a task submission it has no task for. The apply endpoint already
 refused both.
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
+
+from app.models.documents import utc_today
 
 import pytest
 from fastapi.testclient import TestClient
@@ -64,7 +66,7 @@ async def test_a_github_drive_takes_no_task_submission(drive, applicant, send):
 
 @pytest.mark.parametrize("send", [_submit, _upload])
 async def test_the_task_deadline_still_applies(drive, applicant, send):
-    drive.task_deadline = date.today() - timedelta(days=1)
+    drive.task_deadline = utc_today() - timedelta(days=1)
     await drive.save()
 
     response = send(applicant)
@@ -75,3 +77,15 @@ async def test_the_task_deadline_still_applies(drive, applicant, send):
 
 async def test_an_open_task_drive_still_takes_a_submission(applicant):
     assert _submit(applicant).status_code == 201
+
+
+async def test_a_file_key_must_belong_to_the_applicant(applicant):
+    for key in ("submissions/someone-else/x.pdf", "recordings/x.mp4",
+                f"submissions/{applicant.id}/../other/x.pdf"):
+        r = client.post(f"/api/submit/{applicant.submit_token}", json={"file_url": key})
+        assert r.status_code == 400
+    ok = client.post(
+        f"/api/submit/{applicant.submit_token}",
+        json={"file_url": f"submissions/{applicant.id}/abc.pdf"},
+    )
+    assert ok.status_code == 201

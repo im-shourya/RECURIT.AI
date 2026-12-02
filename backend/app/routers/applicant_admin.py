@@ -126,6 +126,12 @@ def applicant_to_response(a: Applicant) -> ApplicantResponse:
     )
 
 
+async def _drive_name(applicant: Applicant) -> str:
+    """The applicant's drive name, or "" if the drive is gone."""
+    drive = await Drive.get(applicant.drive_id)
+    return drive.name if drive else ""
+
+
 async def _owned_applicant(applicant_id: UUID, org: Organisation) -> Applicant:
     """
     Fetch an applicant belonging to the calling organisation.
@@ -279,8 +285,9 @@ async def export_applicants(
     writer = csv.writer(buffer)
     writer.writerow([
         "Name", "Email", "Reg No", "Primary Domain", "Skills", "GitHub",
-        "Status", "Applied At", "Submitted At", "Total Score",
-        "Intro", "Project", "Domain",
+        "Status", "Applied At", "Submitted At",
+        "Questions answered (%)",
+        "Intro answered (%)", "Project answered (%)", "Domain answered (%)",
     ])
 
     for a in applicants:
@@ -436,8 +443,7 @@ async def get_applicant_interview(
     if not applicant.interview:
         raise HTTPException(status_code=404, detail="This applicant has no interview")
 
-    drive = await Drive.get(applicant.drive_id)
-    return interview_detail_response(applicant, drive.name if drive else "")
+    return interview_detail_response(applicant, await _drive_name(applicant))
 
 
 # ──────────────────────────────────────────────
@@ -476,8 +482,7 @@ async def invite_to_interview(
     applicant.email_logs.append(email_log)
     await applicant.save()
 
-    drive = await Drive.get(applicant.drive_id)
-    drive_name = drive.name if drive else ""
+    drive_name = await _drive_name(applicant)
 
     await audit.record(
         org_id=org.id,
@@ -495,6 +500,7 @@ async def invite_to_interview(
         drive_name=drive_name,
         interview_link=f"{settings.FRONTEND_URL}/interview/{applicant.interview.token}",
         outbox_id=email_log.outbox_id,
+        org_id=applicant.org_id,
     )
 
     return applicant_to_response(applicant)
@@ -537,8 +543,7 @@ async def decide_applicant(
     applicant.email_logs.append(email_log)
     await applicant.save()
 
-    drive = await Drive.get(applicant.drive_id)
-    drive_name = drive.name if drive else ""
+    drive_name = await _drive_name(applicant)
 
     await audit.record(
         org_id=org.id,
@@ -553,15 +558,14 @@ async def decide_applicant(
         detail={"drive": drive_name, "decision": body.decision},
     )
 
-    score = applicant.interview.total_score if applicant.interview else 0
     background_tasks.add_task(
         send_result_email,
         to_email=applicant.email,
         to_name=applicant.name,
         drive_name=drive_name,
         result_status=applicant.status.value,
-        score=score or 0,
         outbox_id=email_log.outbox_id,
+        org_id=applicant.org_id,
     )
 
     return ApplicantDecisionResponse(
@@ -612,6 +616,7 @@ async def resend_email(
             submission_link=f"{settings.FRONTEND_URL}/submit/{applicant.submit_token}",
             deadline=str(drive.task_deadline),
             outbox_id=email_log.outbox_id,
+            org_id=applicant.org_id,
         )
     elif kind == "interview":
         if not applicant.interview:
@@ -623,6 +628,7 @@ async def resend_email(
             drive_name=drive.name,
             interview_link=f"{settings.FRONTEND_URL}/interview/{applicant.interview.token}",
             outbox_id=email_log.outbox_id,
+            org_id=applicant.org_id,
         )
     elif kind == "result":
         if applicant.status not in (ApplicantStatus.SELECTED, ApplicantStatus.REJECTED):
@@ -636,8 +642,8 @@ async def resend_email(
             to_name=applicant.name,
             drive_name=drive.name,
             result_status=applicant.status.value,
-            score=(applicant.interview.total_score if applicant.interview else 0) or 0,
             outbox_id=email_log.outbox_id,
+            org_id=applicant.org_id,
         )
     else:  # "applied"
         background_tasks.add_task(
@@ -647,6 +653,7 @@ async def resend_email(
             drive_name=drive.name,
             org_name=org.name,
             outbox_id=email_log.outbox_id,
+            org_id=applicant.org_id,
         )
 
     applicant.email_logs.append(email_log)
@@ -735,9 +742,9 @@ async def bulk_decision(
             to_name=applicant.name,
             drive_name=drive_name,
             result_status=target.value,
-            score=(applicant.interview.total_score if applicant.interview else 0) or 0,
             # The entry appended above, in the same pass that saved the decision.
             outbox_id=applicant.email_logs[-1].outbox_id,
+            org_id=applicant.org_id,
         )
 
     return BulkDecisionResponse(
@@ -772,18 +779,17 @@ async def delete_applicant(
 
     keys = cascade.stored_file_keys(applicant)
 
-    drive = await Drive.get(applicant.drive_id)
-
     await audit.record(
         org_id=org.id,
         action=AuditAction.APPLICANT_DELETED,
         entity_type="applicant",
         entity_id=applicant.id,
-        entity_label=applicant.name,
-        detail={"drive": drive.name if drive else "", "stored_files": len(keys)},
+        # The id only: the name is what the erasure exists to remove.
+        detail={"drive": await _drive_name(applicant), "stored_files": len(keys)},
     )
 
     await cascade.delete_applicant_notifications(applicant.id)
+    await cascade.delete_applicant_outbox(applicant)
     await applicant.delete()
 
     # After the document is gone: a storage error must not leave the record in

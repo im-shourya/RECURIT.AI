@@ -336,3 +336,58 @@ async def test_other_log_entries_are_left_alone(applicant, monkeypatch):
     first, second = (await Applicant.get(applicant.id)).email_logs
     assert first.status == EmailStatus.PENDING
     assert second.status == EmailStatus.SENT
+
+
+async def test_a_claimed_row_is_not_sent_by_a_second_worker(db, monkeypatch):
+    row = await _queued()
+    sent = []
+
+    async def _send(**_kwargs):
+        sent.append(1)
+        return "msg"
+
+    monkeypatch.setattr("app.services.email_service.send_email", _send)
+    await asyncio.gather(email_outbox.deliver(row.id), email_outbox.deliver(row.id))
+
+    assert len(sent) == 1
+
+
+async def test_a_failed_send_backs_off_before_the_next_sweep(db, monkeypatch):
+    row = await _queued()
+
+    async def _send(**_kwargs):
+        return "failed"
+
+    monkeypatch.setattr("app.services.email_service.send_email", _send)
+    await email_outbox.deliver(row.id)
+
+    stored = await EmailOutbox.get(row.id)
+    assert stored.status == EmailStatus.PENDING and stored.next_attempt_at is not None
+
+
+async def test_sweep_fails_a_row_abandoned_on_its_final_attempt(db):
+    from datetime import datetime, timedelta, timezone
+
+    row = await _queued()
+    row.status = EmailStatus.SENDING
+    row.attempts = email_outbox.MAX_ATTEMPTS
+    row.claimed_at = datetime.now(timezone.utc) - timedelta(seconds=email_outbox.LEASE_SECONDS + 5)
+    await row.save()
+
+    await email_outbox.sweep_once()
+
+    assert (await EmailOutbox.get(row.id)).status == EmailStatus.FAILED
+
+
+async def test_sweep_skips_rows_with_a_live_lease(db, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    monkeypatch.setattr(settings, "OUTBOX_RETRY_DELAY_SECONDS", 0)
+    row = await _queued()
+    row.status = EmailStatus.SENDING
+    row.attempts = 1
+    row.claimed_at = datetime.now(timezone.utc)
+    row.created_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    await row.save()
+
+    assert await email_outbox.sweep_once() == 0

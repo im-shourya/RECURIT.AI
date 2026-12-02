@@ -53,6 +53,7 @@ async def send_durable(
     html: str,
     text: str,
     outbox_id: Optional[UUID] = None,
+    org_id: Optional[UUID] = None,
 ) -> str:
     """
     Queue an email, then try to deliver it immediately.
@@ -70,7 +71,7 @@ async def send_durable(
     try:
         row = await email_outbox.enqueue(
             to_email=to_email, subject=subject, html=html, text=text,
-            outbox_id=outbox_id,
+            outbox_id=outbox_id, org_id=org_id,
         )
     except Exception as exc:
         # If the outbox itself is unavailable, fall back to sending inline
@@ -167,6 +168,7 @@ async def send_application_email(
     org_name: str,
     submission_link: str = "",
     outbox_id: Optional[UUID] = None,
+    org_id: Optional[UUID] = None,
 ):
     """Confirm that an application was received."""
     subject, html, text = email_templates.application_received(
@@ -176,7 +178,7 @@ async def send_application_email(
         submission_link=submission_link,
     )
     return await send_durable(
-        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id
+        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id, org_id=org_id
     )
 
 
@@ -188,6 +190,7 @@ async def send_task_email(
     submission_link: str,
     deadline: str,
     outbox_id: Optional[UUID] = None,
+    org_id: Optional[UUID] = None,
 ):
     """Send the assigned task and the submission link."""
     subject, html, text = email_templates.task_assigned(
@@ -198,7 +201,7 @@ async def send_task_email(
         deadline=deadline,
     )
     return await send_durable(
-        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id
+        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id, org_id=org_id
     )
 
 
@@ -208,6 +211,7 @@ async def send_interview_email(
     drive_name: str,
     interview_link: str,
     outbox_id: Optional[UUID] = None,
+    org_id: Optional[UUID] = None,
 ):
     """Invite a candidate to the AI interview."""
     subject, html, text = email_templates.interview_invitation(
@@ -216,7 +220,7 @@ async def send_interview_email(
         interview_link=interview_link,
     )
     return await send_durable(
-        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id
+        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id, org_id=org_id
     )
 
 
@@ -225,18 +229,17 @@ async def send_result_email(
     to_name: str,
     drive_name: str,
     result_status: str,
-    score: int,
     outbox_id: Optional[UUID] = None,
+    org_id: Optional[UUID] = None,
 ):
     """Tell a candidate the outcome of their application."""
     subject, html, text = email_templates.decision_result(
         to_name=to_name,
         drive_name=drive_name,
         result_status=result_status,
-        score=score,
     )
     return await send_durable(
-        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id
+        to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id, org_id=org_id
     )
 
 
@@ -257,6 +260,7 @@ async def send_interview_completed_email(
     drive_name: str,
     total_score: int,
     review_url: str,
+    org_id: Optional[UUID] = None,
 ):
     """Tell the recruiting organisation that a candidate has finished."""
     subject, html, text = email_templates.interview_completed_for_recruiter(
@@ -266,4 +270,4 @@ async def send_interview_completed_email(
         total_score=total_score,
         review_url=review_url,
     )
-    return await send_durable(to_email=to_email, subject=subject, html=html, text=text)
+    return await send_durable(to_email=to_email, subject=subject, html=html, text=text, org_id=org_id)

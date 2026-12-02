@@ -2,8 +2,7 @@
 RECRUIT.AI — Authentication Service
 Password hashing, JWT creation/verification, and the request dependencies.
 
-Ported from SQLAlchemy to Beanie. The dependencies keep their names and return
-types so routes are unchanged by the move, but they are now async.
+The request dependencies are async and read through Beanie.
 """
 
 import hashlib

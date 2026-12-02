@@ -7,8 +7,9 @@ Every outbound message is written to `email_outbox` before delivery is
 attempted, so the *intent* to send survives a process restart even when the
 send itself does not. A sweeper retries anything still pending.
 
-This is not a full job queue — there is one sweeper per process and no
-distributed lock — but it closes the failure that actually mattered: an email
+Delivery is claimed atomically (pending -> sending with a lease), so several
+workers never send the same row twice. This is not a full job queue, but it
+closes the failure that actually mattered: an email
 silently vanishing with no record it was ever attempted. For a result
 notification or a password-reset link that is the worst possible outcome.
 """
@@ -29,6 +30,10 @@ log = logging.getLogger("recruit.outbox")
 # rather than retrying a permanently bad address forever.
 MAX_ATTEMPTS = 5
 
+# A worker that dies mid-send leaves the row "sending"; after this it can be
+# claimed again.
+LEASE_SECONDS = 300
+
 
 async def enqueue(
     *,
@@ -37,6 +42,7 @@ async def enqueue(
     html: str,
     text: str,
     outbox_id: Optional[UUID] = None,
+    org_id: Optional[UUID] = None,
 ) -> EmailOutbox:
     """
     Record an outbound email as pending.
@@ -50,7 +56,7 @@ async def enqueue(
     """
     row = EmailOutbox(
         to_email=to_email, subject=subject, html=html, text=text,
-        status=EmailStatus.PENDING,
+        status=EmailStatus.PENDING, org_id=org_id,
     )
     if outbox_id is not None:
         row.id = outbox_id
@@ -90,17 +96,36 @@ async def deliver(row_id) -> bool:
     from app.services.email_service import SKIPPED_NO_CONFIG, send_email
 
     try:
-        row = await EmailOutbox.get(row_id)
-        if row is None or row.status == EmailStatus.SENT:
+        now = datetime.now(timezone.utc)
+        claimed = await EmailOutbox.find_one(
+            {
+                "_id": row_id,
+                "$or": [
+                    {"status": EmailStatus.PENDING.value},
+                    {
+                        "status": EmailStatus.SENDING.value,
+                        "claimed_at": {"$lt": now - timedelta(seconds=LEASE_SECONDS)},
+                    },
+                ],
+            }
+        ).update({"$set": {"status": EmailStatus.SENDING.value, "claimed_at": now},
+                  "$inc": {"attempts": 1}})
+        # Missing, already sent, or being sent by another worker: nothing to do.
+        if not claimed or claimed.modified_count != 1:
             return True
+        row = await EmailOutbox.get(row_id)
 
-        row.attempts += 1
         result = await send_email(
             to_email=row.to_email, subject=row.subject, html=row.html, text=row.text
         )
 
         if result == "failed":
             row.last_error = "transport reported failure"
+            # Back off exponentially: delay, 2x, 4x ...
+            row.status = EmailStatus.PENDING
+            row.next_attempt_at = now + timedelta(
+                seconds=settings.OUTBOX_RETRY_DELAY_SECONDS * 2 ** (row.attempts - 1)
+            )
             if row.attempts >= MAX_ATTEMPTS:
                 row.status = EmailStatus.FAILED
                 log.error(
@@ -142,11 +167,30 @@ async def sweep_once(limit: int = 20) -> int:
         cutoff = datetime.now(timezone.utc) - timedelta(
             seconds=settings.OUTBOX_RETRY_DELAY_SECONDS
         )
+        lease_cutoff = datetime.now(timezone.utc) - timedelta(seconds=LEASE_SECONDS)
+        # A worker that died on the final attempt leaves the row "sending"
+        # with no attempts left; close it out as failed.
+        stuck = await EmailOutbox.find(
+            {"status": EmailStatus.SENDING.value, "claimed_at": {"$lt": lease_cutoff}},
+            EmailOutbox.attempts >= MAX_ATTEMPTS,
+        ).to_list()
+        for row in stuck:
+            row.status = EmailStatus.FAILED
+            row.last_error = "worker stopped during the final attempt"
+            await row.save()
+            await _record_outcome_on_applicant(row)
+
         rows = (
             await EmailOutbox.find(
-                EmailOutbox.status == EmailStatus.PENDING,
+                {"$or": [
+                    {"status": EmailStatus.PENDING.value},
+                    {"status": EmailStatus.SENDING.value,
+                     "claimed_at": {"$lt": lease_cutoff}},
+                ]},
                 EmailOutbox.attempts < MAX_ATTEMPTS,
                 EmailOutbox.created_at < cutoff,
+                {"$or": [{"next_attempt_at": None},
+                         {"next_attempt_at": {"$lte": datetime.now(timezone.utc)}}]},
             )
             .sort(EmailOutbox.created_at)
             .limit(limit)

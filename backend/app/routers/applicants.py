@@ -11,7 +11,7 @@ Every route here is reached by an unguessable token, never by a database id.
 
 import logging
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from anyio import to_thread
@@ -33,6 +33,7 @@ from app.models.documents import (
     Organisation,
     Submission,
     TaskType,
+    utc_today,
 )
 from app.models.schemas import (
     ApplicantResponse,
@@ -85,7 +86,7 @@ async def _drive_open_for_submission(applicant: Applicant) -> Drive:
         raise HTTPException(
             status_code=400, detail="This drive is no longer accepting submissions"
         )
-    if drive.task_deadline and drive.task_deadline < date.today():
+    if drive.task_deadline and drive.task_deadline < utc_today():
         raise HTTPException(status_code=400, detail="Submission deadline has passed")
     return drive
 
@@ -118,7 +119,7 @@ async def get_drive_for_apply(link_token: str):
             status_code=400,
             detail="This recruitment drive is no longer accepting applications",
         )
-    if drive.apply_deadline < date.today():
+    if drive.apply_deadline < utc_today():
         raise HTTPException(status_code=400, detail="Application deadline has passed")
 
     org = await Organisation.get(drive.org_id)
@@ -162,7 +163,7 @@ async def submit_application(
         raise HTTPException(
             status_code=400, detail="This drive is no longer accepting applications"
         )
-    if drive.apply_deadline < date.today():
+    if drive.apply_deadline < utc_today():
         raise HTTPException(status_code=400, detail="Application deadline has passed")
 
     org = await Organisation.get(drive.org_id)
@@ -211,6 +212,7 @@ async def submit_application(
             org_name=org_name,
             submission_link=submission_link,
             outbox_id=applied_log.outbox_id,
+            org_id=applicant.org_id,
         )
 
     elif drive.task_type == TaskType.GITHUB:
@@ -227,6 +229,7 @@ async def submit_application(
                 drive_name=drive.name,
                 org_name=org_name,
                 outbox_id=applied_log.outbox_id,
+                org_id=applicant.org_id,
             )
             background_tasks.add_task(
                 send_interview_email,
@@ -235,6 +238,7 @@ async def submit_application(
                 drive_name=drive.name,
                 interview_link=f"{settings.FRONTEND_URL}/interview/{applicant.interview.token}",
                 outbox_id=interview_log.outbox_id,
+                org_id=applicant.org_id,
             )
             # TODO: trigger RepoLens analysis once the GitAnalyser service is wired in
         else:
@@ -245,6 +249,7 @@ async def submit_application(
                 drive_name=drive.name,
                 org_name=org_name,
                 outbox_id=applied_log.outbox_id,
+                org_id=applicant.org_id,
             )
 
     await applicant.save()
@@ -296,6 +301,14 @@ async def submit_task(
         raise HTTPException(status_code=400, detail="You have already submitted")
 
     drive = await _drive_open_for_submission(applicant)
+
+    # The key is later signed and deleted, so it must be one our upload wrote
+    # for this applicant (see storage_service.build_key).
+    if body.file_url and (
+        not body.file_url.startswith(f"submissions/{applicant.id}/")
+        or ".." in body.file_url
+    ):
+        raise HTTPException(status_code=400, detail="Invalid file reference")
 
     applicant.submission = Submission(
         file_url=body.file_url,
