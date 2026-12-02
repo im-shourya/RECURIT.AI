@@ -3,24 +3,16 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
 import {
   Users,
   FolderOpen,
   Brain,
   TrendingUp,
   Plus,
-  ArrowRight,
-  Clock,
-  CheckCircle,
-  AlertCircle,
   MoreHorizontal,
   ExternalLink,
-  BarChart3,
-  Settings,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -29,8 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import { api, type AnalyticsResponse, type DriveResponse, type DriveDetailResponse, type ApplicantResponse } from '@/lib/api'
-import { useAuth } from '@/lib/auth-context'
+import { api, type AnalyticsResponse, type DriveResponse, type ApplicantResponse } from '@/lib/api'
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -48,7 +39,6 @@ const itemVariants = {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth()
   const [drives, setDrives] = useState<DriveResponse[]>([])
   const [allApplicants, setAllApplicants] = useState<(ApplicantResponse & { driveName?: string })[]>([])
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)

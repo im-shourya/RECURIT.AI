@@ -21,3 +21,8 @@ export function safeExternalUrl(url: string | null | undefined): string | undefi
     return undefined
   }
 }
+
+/** A caught value's message, or undefined when it is not an Error. */
+export function errMsg(e: unknown): string | undefined {
+  return e instanceof Error ? e.message : undefined
+}

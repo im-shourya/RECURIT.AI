@@ -7,7 +7,6 @@ import {
   AlertCircle,
   Lock,
   ShieldX,
-  Search,
   Clock,
   GitBranch,
   Gauge,
@@ -132,15 +131,17 @@ const errorVariants: Record<number, ErrorVariant> = {
 
 // ── Action button helpers ────────────────────────────────────────────
 
-function getActionIcon(action: string): LucideIcon {
-  switch (action) {
-    case 'dashboard': return Home
-    case 'back': return ArrowLeft
-    case 'signin': return LogIn
-    case 'retry': return RefreshCw
-    case 'support': return Mail
-    default: return ArrowLeft
-  }
+const ACTION_ICONS: Record<string, LucideIcon> = {
+  dashboard: Home,
+  back: ArrowLeft,
+  signin: LogIn,
+  retry: RefreshCw,
+  support: Mail,
+}
+
+function ActionIcon({ action, className }: { action: string; className?: string }) {
+  const Icon = ACTION_ICONS[action] ?? ArrowLeft
+  return <Icon className={className} />
 }
 
 function getActionHref(action: string): string | null {
@@ -205,9 +206,6 @@ export function ErrorPage({
       window.location.href = href
     }
   }
-
-  const PrimaryIcon = getActionIcon(variant.primary.action)
-  const SecondaryIcon = variant.secondary ? getActionIcon(variant.secondary.action) : null
 
   const primaryHref = getActionHref(variant.primary.action)
   const secondaryHref = variant.secondary ? getActionHref(variant.secondary.action) : null
@@ -274,7 +272,7 @@ export function ErrorPage({
               className="w-full sm:w-auto h-11 px-6 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary-hover rounded-lg"
             >
               <Link href={primaryHref}>
-                <PrimaryIcon className="mr-2 h-4 w-4" />
+                <ActionIcon action={variant.primary.action} className="mr-2 h-4 w-4" />
                 {variant.primary.label}
               </Link>
             </Button>
@@ -283,7 +281,7 @@ export function ErrorPage({
               onClick={() => handleAction(variant.primary.action)}
               className="w-full sm:w-auto h-11 px-6 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary-hover rounded-lg"
             >
-              <PrimaryIcon className="mr-2 h-4 w-4" />
+              <ActionIcon action={variant.primary.action} className="mr-2 h-4 w-4" />
               {variant.primary.label}
             </Button>
           )}
@@ -297,7 +295,7 @@ export function ErrorPage({
                 className="w-full sm:w-auto h-11 px-6 text-sm font-medium rounded-lg hover:bg-secondary/40"
               >
                 <Link href={secondaryHref}>
-                  {SecondaryIcon && <SecondaryIcon className="mr-2 h-4 w-4" />}
+                  {variant.secondary && <ActionIcon action={variant.secondary.action} className="mr-2 h-4 w-4" />}
                   {variant.secondary.label}
                 </Link>
               </Button>
@@ -307,7 +305,7 @@ export function ErrorPage({
                 onClick={() => handleAction(variant.secondary!.action)}
                 className="w-full sm:w-auto h-11 px-6 text-sm font-medium rounded-lg hover:bg-secondary/40"
               >
-                {SecondaryIcon && <SecondaryIcon className="mr-2 h-4 w-4" />}
+                {variant.secondary && <ActionIcon action={variant.secondary.action} className="mr-2 h-4 w-4" />}
                 {variant.secondary.label}
               </Button>
             )

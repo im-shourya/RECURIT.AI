@@ -15,7 +15,7 @@ export default function HomePage() {
   return (
     <div className="relative min-h-screen bg-background">
       <Navbar />
-      <main>
+      <main id="main-content">
         <HeroSection />
         <PipelineScrubSection />
         <TrustValueSection />

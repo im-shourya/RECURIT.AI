@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
+import { errMsg } from '@/lib/utils'
 import { api, TeamMember } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 
@@ -51,8 +52,8 @@ export default function TeamPage() {
   const load = useCallback(async () => {
     try {
       setMembers(await api.listTeam())
-    } catch (err: any) {
-      toast.error('Could not load the team', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not load the team', { description: errMsg(err) })
     } finally {
       setLoading(false)
     }
@@ -75,8 +76,8 @@ export default function TeamPage() {
       setRole('member')
       setInviteOpen(false)
       await load()
-    } catch (err: any) {
-      toast.error('Could not invite', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not invite', { description: errMsg(err) })
     } finally {
       setInviting(false)
     }
@@ -100,8 +101,8 @@ export default function TeamPage() {
       await api.updateMemberRole(member.id, next as 'owner' | 'admin' | 'member')
       toast.success('Role updated')
       await load()
-    } catch (err: any) {
-      toast.error('Could not change the role', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not change the role', { description: errMsg(err) })
     }
   }
 
@@ -111,8 +112,8 @@ export default function TeamPage() {
       await api.removeMember(member.id)
       toast.success('Member removed')
       await load()
-    } catch (err: any) {
-      toast.error('Could not remove', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not remove', { description: errMsg(err) })
     }
   }
 

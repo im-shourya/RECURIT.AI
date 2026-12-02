@@ -41,9 +41,10 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
-import { api, DriveDetailResponse } from '@/lib/api'
+import Link from 'next/link'
+import { api, DriveDetailResponse, type ApplicantResponse } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import { safeExternalUrl } from '@/lib/utils'
+import { safeExternalUrl, errMsg } from '@/lib/utils'
 
 export default function DriveDetailsPage() {
   const { can } = useAuth()
@@ -62,13 +63,17 @@ export default function DriveDetailsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
+  // Drive detail embeds only a preview; the rest is paged in on request.
+  const [more, setMore] = useState<ApplicantResponse[]>([])
+  const [loadingMore, setLoadingMore] = useState(false)
+
   useEffect(() => {
     async function fetchDrive() {
       try {
         const data = await api.getDrive(id)
         setDrive(data)
-      } catch (err: any) {
-        setError(err.message || 'Failed to fetch drive')
+      } catch (err: unknown) {
+        setError(errMsg(err) || 'Failed to fetch drive')
       } finally {
         setLoading(false)
       }
@@ -100,6 +105,20 @@ export default function DriveDetailsPage() {
     )
   }
 
+  const applicants = [...drive.applicants, ...more]
+
+  const loadMore = async () => {
+    setLoadingMore(true)
+    try {
+      const page = await api.listDriveApplicants(drive.id, { offset: applicants.length, limit: 25 })
+      setMore([...more, ...page.items])
+    } catch (err: unknown) {
+      toast.error('Could not load more applicants', { description: errMsg(err) })
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
   const applyLink = typeof window !== 'undefined' ? `${window.location.origin}/apply/${drive.link_token}` : ''
 
   const copyLink = () => {
@@ -113,8 +132,8 @@ export default function DriveDetailsPage() {
       await api.updateDriveStatus(drive.id, newStatus)
       setDrive({ ...drive, status: newStatus })
       toast.success(`Drive is now ${newStatus}`)
-    } catch (err: any) {
-      toast.error('Failed to update status', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Failed to update status', { description: errMsg(err) })
     }
   }
 
@@ -137,8 +156,8 @@ export default function DriveDetailsPage() {
       setDrive({ ...drive, ...updated })
       setEditOpen(false)
       toast.success('Drive updated')
-    } catch (err: any) {
-      toast.error('Could not update the drive', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not update the drive', { description: errMsg(err) })
     } finally {
       setSavingEdit(false)
     }
@@ -154,8 +173,8 @@ export default function DriveDetailsPage() {
       await api.deleteDrive(drive.id, true)
       toast.success('Drive deleted')
       router.push('/dashboard/drives')
-    } catch (err: any) {
-      toast.error('Could not delete the drive', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not delete the drive', { description: errMsg(err) })
       setDeleting(false)
     }
   }
@@ -385,17 +404,17 @@ export default function DriveDetailsPage() {
               <Users className="h-5 w-5 text-primary" />
               Applicants
             </CardTitle>
-            <CardDescription>Manage and review all {drive.applicants.length} candidates</CardDescription>
+            <CardDescription>Manage and review {applicants.length} of {drive.applicant_count} candidates</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
-          {drive.applicants.length === 0 ? (
+          {applicants.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground">
               No applicants yet. Share your drive link to get started!
             </div>
           ) : (
             <div className="space-y-4">
-              {drive.applicants.map((candidate) => (
+              {applicants.map((candidate) => (
                <div key={candidate.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-border/50 rounded-lg hover:border-primary/30 transition-colors gap-4">
                  <div className="flex items-center gap-4">
                    <div className="h-10 w-10 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold">
@@ -421,7 +440,7 @@ export default function DriveDetailsPage() {
                    
                    <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" aria-label="Candidate actions"><MoreHorizontal className="h-4 w-4" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         {safeExternalUrl(candidate.github_url) && (
@@ -429,14 +448,24 @@ export default function DriveDetailsPage() {
                             <LinkIcon className="h-4 w-4 mr-2" /> View GitHub
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem>
-                          <ExternalLink className="h-4 w-4 mr-2" /> View Full Profile
+                        <DropdownMenuItem asChild>
+                          <Link href={`/dashboard/applicants/${candidate.id}`}>
+                            <ExternalLink className="h-4 w-4 mr-2" /> View Full Profile
+                          </Link>
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                    </DropdownMenu>
                  </div>
                </div>
               ))}
+              {applicants.length < drive.applicant_count && (
+                <div className="flex justify-center pt-2">
+                  <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
+                    {loadingMore && <Spinner className="mr-2 h-4 w-4" />}
+                    Load more
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </CardContent>

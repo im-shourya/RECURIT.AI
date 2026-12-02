@@ -12,8 +12,6 @@ import {
   PieChart as PieChartIcon
 } from 'lucide-react'
 import { 
-  LineChart, 
-  Line, 
   AreaChart,
   Area,
   BarChart, 
@@ -31,6 +29,7 @@ import {
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
+import { errMsg } from '@/lib/utils'
 import { api, AnalyticsResponse } from '@/lib/api'
 
 const containerVariants = {
@@ -49,6 +48,44 @@ const itemVariants = {
 // Theme tokens, so the charts follow light and dark like everything else.
 const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 
+type TipProps = {
+  active?: boolean
+  payload?: ReadonlyArray<{ name?: string | number; value?: string | number; payload: { fill?: string } }>
+  label?: string | number
+}
+
+// Custom tooltips for nice styling
+const CustomTooltip = ({ active, payload, label }: TipProps) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-card border border-border/50 p-3 rounded-lg shadow-xl backdrop-blur-md">
+        <p className="text-sm font-medium mb-1">{label}</p>
+        <p className="text-sm text-primary">
+          {payload[0].name}: <span className="font-bold">{payload[0].value}</span>
+        </p>
+      </div>
+    )
+  }
+  return null
+}
+
+const CustomPieTooltip = ({ active, payload }: TipProps) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-card border border-border/50 p-3 rounded-lg shadow-xl backdrop-blur-md">
+        <p className="text-sm font-medium flex items-center gap-2">
+          <span 
+            className="w-3 h-3 rounded-full" 
+            style={{ backgroundColor: payload[0].payload.fill }} 
+          />
+          {payload[0].name}: <span className="font-bold">{payload[0].value}</span>
+        </p>
+      </div>
+    )
+  }
+  return null
+}
+
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -59,8 +96,8 @@ export default function AnalyticsPage() {
       try {
         const res = await api.getAnalytics()
         setData(res)
-      } catch (err: any) {
-        setError(err.message || 'Failed to load analytics data')
+      } catch (err: unknown) {
+        setError(errMsg(err) || 'Failed to load analytics data')
       } finally {
         setLoading(false)
       }
@@ -123,38 +160,6 @@ export default function AnalyticsPage() {
       bgColor: 'bg-amber/10',
     },
   ]
-
-  // Custom tooltips for nice styling
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-card border border-border/50 p-3 rounded-lg shadow-xl backdrop-blur-md">
-          <p className="text-sm font-medium mb-1">{label}</p>
-          <p className="text-sm text-primary">
-            {payload[0].name}: <span className="font-bold">{payload[0].value}</span>
-          </p>
-        </div>
-      )
-    }
-    return null
-  }
-
-  const CustomPieTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-card border border-border/50 p-3 rounded-lg shadow-xl backdrop-blur-md">
-          <p className="text-sm font-medium flex items-center gap-2">
-            <span 
-              className="w-3 h-3 rounded-full" 
-              style={{ backgroundColor: payload[0].payload.fill }} 
-            />
-            {payload[0].name}: <span className="font-bold">{payload[0].value}</span>
-          </p>
-        </div>
-      )
-    }
-    return null
-  }
 
   return (
     <motion.div 

@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { errMsg } from '@/lib/utils'
 import { api } from '@/lib/api'
 
 export default function ForgotPasswordPage() {
@@ -22,8 +23,8 @@ export default function ForgotPasswordPage() {
     try {
       await api.forgotPassword({ email })
       setSubmitted(true)
-    } catch (err: any) {
-      toast.error('Could not send the recovery email', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not send the recovery email', { description: errMsg(err) })
     } finally {
       setLoading(false)
     }
