@@ -5,7 +5,9 @@ recording storage, lazy drive closing, and pagination metadata.
 
 import io
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
+
+from app.models.documents import utc_today
 
 import pytest
 from fastapi.testclient import TestClient
@@ -110,7 +112,7 @@ async def test_expired_drive_is_closed_on_read(drive):
     There is no scheduler, so an expired drive stayed "active" forever and
     looked open in the dashboard and in analytics.
     """
-    drive.apply_deadline = date.today() - timedelta(days=1)
+    drive.apply_deadline = utc_today() - timedelta(days=1)
     await drive.save()
 
     await _close_if_past_deadline(drive)
@@ -121,7 +123,7 @@ async def test_expired_drive_is_closed_on_read(drive):
 
 
 async def test_drive_within_deadline_is_untouched(drive):
-    drive.apply_deadline = date.today() + timedelta(days=7)
+    drive.apply_deadline = utc_today() + timedelta(days=7)
     await drive.save()
 
     await _close_if_past_deadline(drive)
@@ -130,7 +132,7 @@ async def test_drive_within_deadline_is_untouched(drive):
 
 async def test_deadline_today_is_still_open(drive):
     """The deadline day itself should still accept applications."""
-    drive.apply_deadline = date.today()
+    drive.apply_deadline = utc_today()
     await drive.save()
 
     await _close_if_past_deadline(drive)
@@ -140,7 +142,7 @@ async def test_deadline_today_is_still_open(drive):
 async def test_closing_never_reopens_a_drive(drive):
     """Only ever active -> closed, so a drive closed early stays closed."""
     drive.status = DriveStatus.CLOSED
-    drive.apply_deadline = date.today() + timedelta(days=7)
+    drive.apply_deadline = utc_today() + timedelta(days=7)
     await drive.save()
 
     await _close_if_past_deadline(drive)
@@ -148,7 +150,7 @@ async def test_closing_never_reopens_a_drive(drive):
 
 
 async def test_closing_is_idempotent(drive):
-    drive.apply_deadline = date.today() - timedelta(days=1)
+    drive.apply_deadline = utc_today() - timedelta(days=1)
     await drive.save()
 
     await _close_if_past_deadline(drive)
