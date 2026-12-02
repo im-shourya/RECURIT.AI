@@ -16,6 +16,10 @@ If Redis is configured but unreachable the limiter falls back to memory
 rather than failing closed: a rate limiter that cannot reach its store should
 degrade, not take sign-in down with it. The probe is retried after a short
 cooldown, so a Redis restart does not leave a worker on memory for good.
+
+In production the fallback is logged at ERROR, at startup and on every failed
+probe, because it silently multiplies every limit (sign-in included) by the
+worker count. Alert on the "recruit.ratelimit" logger.
 """
 
 from __future__ import annotations
@@ -67,12 +71,18 @@ def _redis():
     except Exception as exc:
         # Degrade to memory rather than failing closed. A limiter that cannot
         # reach its store must not take authentication down with it.
-        logging.getLogger("recruit.ratelimit").warning(
-            "Redis unavailable, rate limiting falls back to process memory",
+        logging.getLogger("recruit.ratelimit").log(
+            logging.ERROR if settings.is_production else logging.WARNING,
+            "Redis unavailable, rate limiting falls back to per-process memory",
             extra={"error": type(exc).__name__},
         )
         _redis_retry_at = time.monotonic() + REDIS_RETRY_SECONDS
         return None
+
+
+def uses_redis() -> bool:
+    """Whether limits are currently shared across workers."""
+    return _redis() is not None
 
 
 def _check_redis(client, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
