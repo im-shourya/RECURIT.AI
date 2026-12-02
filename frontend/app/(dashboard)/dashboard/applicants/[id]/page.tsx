@@ -51,7 +51,10 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
     <div>
       <div className="flex items-baseline justify-between mb-1.5">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-sm font-semibold tabular-nums">{value}</span>
+        {/* Each answer is worth 25, so the value is answers given out of 4. */}
+        <span className="text-sm font-semibold tabular-nums">
+          Answered {Math.round(value / 25)}/4
+        </span>
       </div>
       <div className="h-1.5 rounded-full bg-muted overflow-hidden">
         <div
@@ -341,9 +344,9 @@ export default function ApplicantProfilePage() {
                 <div className="space-y-5">
                   <div className="flex items-baseline gap-3">
                     <span className="text-4xl font-bold tabular-nums">
-                      {interview.total_score}
+                      {interview.total_score}%
                     </span>
-                    <span className="text-muted-foreground">/ 100 overall</span>
+                    <span className="text-muted-foreground">of questions answered</span>
                   </div>
 
                   <div className="space-y-3">
