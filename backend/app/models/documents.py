@@ -271,6 +271,8 @@ class Drive(Document):
             # Org-first: the drive list is one org, newest first.
             pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("created_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("link_token", pymongo.ASCENDING)], unique=True),
+            # Serves the sweeper's expired-drive query.
+            pymongo.IndexModel([("status", pymongo.ASCENDING), ("apply_deadline", pymongo.ASCENDING)]),
         ]
 
 

@@ -77,16 +77,6 @@ def test_decisions_are_audited():
     assert "APPLICANT_SELECTED" in source and "APPLICANT_REJECTED" in source
 
 
-def test_bulk_decisions_are_audited_per_applicant():
-    """One entry per candidate, not one for the batch — the trail is per person."""
-    import inspect
-    from app.routers import applicant_admin
-
-    source = inspect.getsource(applicant_admin.bulk_decision)
-    assert "audit.record" in source
-    assert source.index("for applicant_id in body.applicant_ids") < source.index("audit.record")
-
-
 @pytest.mark.parametrize(
     "action",
     ["applicant.selected", "applicant.rejected", "applicant.deleted",

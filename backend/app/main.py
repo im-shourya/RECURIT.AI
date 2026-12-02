@@ -37,6 +37,8 @@ async def lifespan(app: FastAPI):
     # used to be table constraints, so this is not optional setup.
     await db.connect()
     log.info("database ready; indexes applied")
+    # Background so a large backfill cannot outlast the host's start timeout.
+    migration_task = asyncio.create_task(db.migrate())
 
     if settings.is_production and not email_service.is_configured():
         log.error(
@@ -66,6 +68,7 @@ async def lifespan(app: FastAPI):
         except (asyncio.TimeoutError, asyncio.CancelledError):
             sweeper_task.cancel()
 
+    migration_task.cancel()
     await db.disconnect()
     log.info("shutting down")
 
