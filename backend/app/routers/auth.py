@@ -1,6 +1,7 @@
 """
 RECRUIT.AI — Auth Router
-POST /auth/register          — Organisation + owner registration
+POST /auth/register          — Start a sign-up; emails a confirmation link
+POST /auth/verify-email      — Use that link: create the organisation, sign in
 POST /auth/login             — Sets the session cookie
 POST /auth/logout            — Clears the session cookie
 POST /auth/switch            — Move the session to another of your organisations
@@ -28,6 +29,7 @@ from app.models.documents import (
     AuditAction,
     Organisation,
     PasswordResetToken,
+    PendingSignup,
     User,
     UserRole,
 )
@@ -43,6 +45,7 @@ from app.models.schemas import (
     PasswordChangeRequest,
     ResetPasswordRequest,
     SwitchOrganisationRequest,
+    VerifyEmailRequest,
 )
 from app.services import audit, cascade, storage_service
 from app.services.auth_service import (
@@ -58,7 +61,11 @@ from app.services.auth_service import (
     set_session_cookie,
     verify_password,
 )
-from app.services.email_service import send_password_reset_email
+from app.services.email_service import (
+    send_account_exists_email,
+    send_password_reset_email,
+    send_signup_confirmation_email,
+)
 from app.services.rate_limit import RateLimit
 
 settings = get_settings()
@@ -70,46 +77,109 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 # the real owner signing in normally never uses it up.
 _login_per_email = RateLimit("login_email", limit=20, window_seconds=900)
 
+_register_per_email = RateLimit("register_email", limit=5, window_seconds=3600)
+
+SIGNUP_TOKEN_TTL_HOURS = 24
+_CHECK_INBOX = {"detail": "Check your inbox to confirm your email address."}
+
 
 # ──────────────────────────────────────────────
 # REGISTER
 # ──────────────────────────────────────────────
 @router.post(
     "/register",
-    response_model=OrgProfileResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(RateLimit("register", limit=5, window_seconds=3600))],
 )
-async def register(body: OrgRegisterRequest, response: Response):
+async def register(body: OrgRegisterRequest, background_tasks: BackgroundTasks):
+    """
+    Creates nothing yet: the account exists only once the emailed link is
+    used. The answer is identical whether or not the address already has an
+    account, so this cannot be used to learn who is signed up (#179).
+    """
+    # Per address too, so one inbox cannot be flooded from many callers.
+    _register_per_email.check(body.email)
+    # Every lookup, hash and write happens after the response, so how long
+    # this takes says nothing about the address or the password.
+    background_tasks.add_task(_start_signup, body)
+    return _CHECK_INBOX
+
+
+async def _start_signup(body: OrgRegisterRequest) -> None:
     # Someone who already belongs to an organisation may register another,
     # but only with their existing password: the new organisation shares
-    # their one credential, and anything weaker would let a stranger attach
-    # an organisation to somebody else's address.
+    # their one credential. Anyone else gets a notice, not a link.
     existing = await accepted_memberships(body.email)
     if existing and not verify_password(body.password, existing[0].password_hash or ""):
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered. Use your existing password to add another organisation.",
-        )
+        await send_account_exists_email(to_email=body.email)
+        return
 
-    org = Organisation(
-        name=body.name,
+    # Only the newest link works.
+    await PendingSignup.find(PendingSignup.email == body.email).delete()
+    plaintext, token_hash = generate_reset_token()
+    await PendingSignup(
         email=body.email,
+        name=body.name,
+        password_hash=hash_password(body.password),
         description=body.description,
         domain_tags=body.domain_tags,
         logo_url=body.logo_url,
+        token_hash=token_hash,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=SIGNUP_TOKEN_TTL_HOURS),
+    ).insert()
+
+    await send_signup_confirmation_email(
+        to_email=body.email,
+        to_name=body.name,
+        org_name=body.name,
+        confirm_link=f"{settings.FRONTEND_URL}/auth/verify-email?token={plaintext}",
+        ttl_hours=SIGNUP_TOKEN_TTL_HOURS,
+    )
+
+
+@router.post(
+    "/verify-email",
+    response_model=OrgProfileResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(RateLimit("verify_email", limit=10, window_seconds=3600))],
+)
+async def verify_email(body: VerifyEmailRequest, response: Response):
+    """Use a sign-up link: create the organisation and owner, and sign in."""
+    invalid = HTTPException(
+        status_code=400, detail="This confirmation link is invalid or has expired"
+    )
+    pending = await PendingSignup.find_one(
+        PendingSignup.token_hash == hash_reset_token(body.token)
+    )
+    if not pending or _aware(pending.expires_at) <= datetime.now(timezone.utc):
+        raise invalid
+    # Single use: only the request that removes the record goes on, so two
+    # clicks at once cannot create two organisations.
+    deleted = await PendingSignup.find(PendingSignup.id == pending.id).delete()
+    if not deleted or deleted.deleted_count != 1:
+        raise invalid
+
+    # Memberships share one password; keep the one already in use.
+    existing = await accepted_memberships(pending.email)
+    password_hash = existing[0].password_hash if existing else pending.password_hash
+
+    org = Organisation(
+        name=pending.name,
+        email=pending.email,
+        description=pending.description,
+        domain_tags=pending.domain_tags,
+        logo_url=pending.logo_url,
     )
     await org.insert()
 
     owner = User(
         org_id=org.id,
-        name=body.name,
-        email=body.email,
-        password_hash=hash_password(body.password),
+        name=pending.name,
+        email=pending.email,
+        password_hash=password_hash,
         role=UserRole.OWNER,
-        # Typing an address proves nothing. A new organisation added by
-        # someone who already proved theirs inherits that proof.
-        email_verified=bool(existing) and existing[0].email_verified,
+        # The link was mailed to the address, so using it proves the address.
+        email_verified=True,
     )
     await owner.insert()
 

@@ -118,14 +118,27 @@ async def test_logout_clears_the_presence_hint(browser, owner):
     assert "max-age=0" in hint and "path=/;" in hint
 
 
-async def test_register_signs_the_new_owner_in(browser, db):
+async def test_register_waits_for_the_address_then_the_link_signs_in(browser, db, monkeypatch):
+    from app.routers import auth
+
+    sent = {}
+
+    async def capture(**kwargs):
+        sent.update(kwargs)
+
+    monkeypatch.setattr(auth, "send_signup_confirmation_email", capture)
     response = browser.post(
         "/api/auth/register",
         json={"name": "New Org", "email": "new@example.com", "password": "battery-staple"},
     )
+    assert response.status_code == 202
+    assert NAME not in browser.cookies
 
+    token = sent["confirm_link"].split("token=", 1)[1]
+    response = browser.post("/api/auth/verify-email", json={"token": token})
     assert response.status_code == 201
     assert "access_token" not in response.json()
+    assert "recruit_signed_in=1" in response.headers.get("set-cookie", "")
     assert browser.get("/api/auth/me").json()["role"] == "owner"
 
 

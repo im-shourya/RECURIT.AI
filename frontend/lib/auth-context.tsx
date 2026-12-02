@@ -61,13 +61,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [isLoading, error, user, pathname, router])
 
-  // Both set the session cookie and answer with the profile.
+  // Sets the session cookie and answers with the profile.
   const login = useCallback(async (email: string, password: string) => {
     setUser(await api.login({ email, password }))
   }, [])
 
+  // Nothing is signed in yet: the account exists once the emailed link is used.
   const register = useCallback(async (name: string, email: string, password: string) => {
-    setUser(await api.register({ name, email, password }))
+    await api.register({ name, email, password })
   }, [])
 
   // Defaults to the least privileged role, so a profile that arrives without

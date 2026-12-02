@@ -354,6 +354,33 @@ class PasswordResetToken(Document):
         ]
 
 
+class PendingSignup(Document):
+    """
+    A password registration waiting for its address to be confirmed (#179).
+
+    No organisation or user exists until the emailed link is used, so typing
+    someone else's address creates nothing and reveals nothing.
+    """
+    id: UUID = Field(default_factory=uuid4)
+    email: str
+    name: str
+    password_hash: str
+    description: str = ""
+    domain_tags: list[str] = Field(default_factory=list)
+    logo_url: str = ""
+    token_hash: str
+    expires_at: datetime
+    created_at: datetime = Field(default_factory=_now)
+
+    class Settings:
+        name = "pending_signups"
+        indexes = [
+            pymongo.IndexModel([("token_hash", pymongo.ASCENDING)], unique=True),
+            pymongo.IndexModel([("email", pymongo.ASCENDING)]),
+            pymongo.IndexModel([("expires_at", pymongo.ASCENDING)], expireAfterSeconds=0),
+        ]
+
+
 # How long an audit entry is kept. Long enough to answer a challenge to a
 # hiring decision after the round has closed; short enough that a deleted
 # candidate's name does not sit in the trail indefinitely.
@@ -491,6 +518,7 @@ ALL_DOCUMENTS = [
     Drive,
     Applicant,
     PasswordResetToken,
+    PendingSignup,
     AuditLog,
     EmailOutbox,
     Notification,

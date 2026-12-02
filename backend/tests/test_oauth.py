@@ -17,7 +17,9 @@ from app.config import get_settings
 from app.main import app
 from app.models.documents import Organisation, PasswordResetToken, User, UserRole
 from app.services import oauth, rate_limit
-from app.services.auth_service import decode_token, generate_reset_token, verify_password
+from app.services.auth_service import (
+    decode_token, generate_reset_token, hash_password, verify_password,
+)
 
 settings = get_settings()
 
@@ -305,19 +307,24 @@ async def test_a_refused_code_is_an_error(monkeypatch):
 # ──────────────────────────────────────────────
 # Pre-registration takeover
 # ──────────────────────────────────────────────
-def _register_as_attacker(email: str) -> None:
-    """Someone who does not own `email` signs up with it and a password."""
-    response = _client().post(
-        "/api/auth/register",
-        json={"name": "Attacker Org", "email": email, "password": "attacker-pass"},
-    )
-    assert response.status_code == 201
+async def _register_as_attacker(email: str) -> None:
+    """
+    An unproved password account on `email`, as signup created before
+    #179 and as may still exist from then.
+    """
+    org = Organisation(name="Attacker Org", email=email.lower())
+    await org.insert()
+    await User(
+        org_id=org.id, name="Attacker Org", email=email.lower(),
+        password_hash=hash_password("attacker-pass"), role=UserRole.OWNER,
+        email_verified=False,
+    ).insert()
 
 
 async def test_a_password_signup_nobody_proved_is_not_opened_by_a_provider(db, identity):
     # Mixed case on purpose: it must land on the same account the provider's
     # lower-cased address does, not on a second one.
-    _register_as_attacker("Owner@Example.com")
+    await _register_as_attacker("Owner@Example.com")
     squatted = await User.find_one(User.email == "owner@example.com")
     assert squatted is not None and squatted.email_verified is False
 
@@ -329,7 +336,7 @@ async def test_a_password_signup_nobody_proved_is_not_opened_by_a_provider(db, i
 
 
 async def test_a_reset_link_proves_the_address_and_ends_the_squatters_sessions(db, identity):
-    _register_as_attacker("owner@example.com")
+    await _register_as_attacker("owner@example.com")
     squatted = await User.find_one(User.email == "owner@example.com")
     version_before = squatted.token_version
 

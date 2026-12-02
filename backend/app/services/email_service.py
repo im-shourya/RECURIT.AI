@@ -253,6 +253,25 @@ async def send_password_reset_email(to_email: str, to_name: str, reset_link: str
     return await send_durable(to_email=to_email, subject=subject, html=html, text=text)
 
 
+async def send_signup_confirmation_email(
+    to_email: str, to_name: str, org_name: str, confirm_link: str, ttl_hours: int
+):
+    """Ask a new sign-up to prove the address before anything is created."""
+    subject, html, text = email_templates.confirm_signup(
+        to_name=to_name, org_name=org_name, confirm_link=confirm_link, ttl_hours=ttl_hours
+    )
+    return await send_durable(to_email=to_email, subject=subject, html=html, text=text)
+
+
+async def send_account_exists_email(to_email: str):
+    """Sent instead of a confirmation when the address already has an account."""
+    subject, html, text = email_templates.account_exists(
+        login_link=f"{settings.FRONTEND_URL}/auth/login",
+        reset_link=f"{settings.FRONTEND_URL}/auth/forgot-password",
+    )
+    return await send_durable(to_email=to_email, subject=subject, html=html, text=text)
+
+
 async def send_interview_completed_email(
     to_email: str,
     to_name: str,

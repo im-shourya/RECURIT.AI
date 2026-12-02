@@ -421,7 +421,11 @@ export const api = {
     email: string;
     password: string;
     description?: string;
-  }) => request<OrgProfile>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  }) => request<void>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+
+  /** Uses the emailed sign-up link: creates the organisation and signs in. */
+  verifyEmail: (data: { token: string }) =>
+    request<OrgProfile>('/api/auth/verify-email', { method: 'POST', body: JSON.stringify(data) }),
 
   login: (data: { email: string; password: string }) =>
     request<OrgProfile>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
