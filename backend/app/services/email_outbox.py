@@ -21,7 +21,9 @@ from typing import Optional
 from uuid import UUID
 
 from app.config import get_settings
-from app.models.documents import Applicant, EmailOutbox, EmailStatus
+from app.models.documents import (
+    Applicant, Drive, DriveStatus, EmailOutbox, EmailStatus, utc_today,
+)
 
 settings = get_settings()
 log = logging.getLogger("recruit.outbox")
@@ -143,6 +145,7 @@ async def deliver(row_id) -> bool:
             # history while candidates received nothing.
             row.status = EmailStatus.FAILED
             row.last_error = "Resend is not configured"
+            log.error("email failed: Resend is not configured", extra={"outbox_id": str(row.id)})
             await row.save()
             await _record_outcome_on_applicant(row)
             return False
@@ -153,6 +156,10 @@ async def deliver(row_id) -> bool:
         row.status = EmailStatus.SENT
         row.sent_at = datetime.now(timezone.utc)
         row.provider_message_id = result
+        # Delivered: the rendered body is no longer needed, and is the largest
+        # (and most personal) field in the row. Pending/failed rows keep it to resend.
+        row.html = ""
+        row.text = ""
         await row.save()
         await _record_outcome_on_applicant(row)
         return True
@@ -209,6 +216,13 @@ async def sweep_once(limit: int = 20) -> int:
     return len(ids)
 
 
+async def close_expired_drives() -> None:
+    """Close active drives past their apply deadline, so unopened ones do not stay "active"."""
+    await Drive.find(
+        Drive.status == DriveStatus.ACTIVE, Drive.apply_deadline < utc_today()
+    ).update({"$set": {"status": DriveStatus.CLOSED.value}})
+
+
 async def run_sweeper(stop: asyncio.Event) -> None:
     """
     Periodically retry pending mail until asked to stop.
@@ -219,6 +233,7 @@ async def run_sweeper(stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
             await sweep_once()
+            await close_expired_drives()
         except Exception as exc:
             log.error("outbox sweeper iteration failed", extra={"error": type(exc).__name__})
 
