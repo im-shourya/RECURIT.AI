@@ -46,9 +46,20 @@ settings = get_settings()
 log = logging.getLogger("recruit.interviews")
 router = APIRouter(prefix="/interview", tags=["Interview"])
 
-# An interview is nine questions. This leaves room for retries and reconnects
-# while keeping the embedded transcript far below MongoDB's 16MB document cap.
-MAX_TRANSCRIPT_ENTRIES = 60
+# Fixed placeholder questions, asked in order. The server, not the client,
+# decides which one an answer belongs to.
+QUESTIONS = [
+    ("intro", "Tell me about yourself and your background."),
+    ("intro", "What motivates you to join this club?"),
+    ("intro", "What are your key strengths?"),
+    ("project", "Walk me through the architecture of your project."),
+    ("project", "What was the most challenging part of building this?"),
+    ("project", "How would you improve this project if you had more time?"),
+    ("domain", "Explain a core concept in your primary domain."),
+    ("domain", "How would you approach solving a real-world problem in this area?"),
+    ("domain", "What recent trends in this field are you following?"),
+]
+MAX_TRANSCRIPT_ENTRIES = len(QUESTIONS)
 
 
 async def _by_token(token: str) -> Applicant:
@@ -158,63 +169,29 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
         raise HTTPException(status_code=400, detail="Interview has not started yet")
 
     transcript = applicant.interview.transcript or []
-    # The rate limit resets every hour, so on its own it does not stop a
-    # transcript growing across days.
+    # The answer belongs to the next unanswered question; the client's
+    # question_text and round_name are ignored.
     if len(transcript) >= MAX_TRANSCRIPT_ENTRIES:
         raise HTTPException(status_code=409, detail="This interview has no more questions")
 
+    round_name, question = QUESTIONS[len(transcript)]
     transcript.append({
-        "round": body.round_name,
-        "question": body.question_text,
+        "round": round_name,
+        "question": question,
         "answer": body.answer_text,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     })
     applicant.interview.transcript = transcript
     await applicant.save()
 
-    # ── Next question ──
-    # Still the placeholder set: these are fixed strings, not generated, and
-    # the scoring below counts answers rather than reading them. Wiring the AI
-    # service is tracked separately.
-    round_questions = {
-        "intro": [
-            "Tell me about yourself and your background.",
-            "What motivates you to join this club?",
-            "What are your key strengths?",
-        ],
-        "project": [
-            "Walk me through the architecture of your project.",
-            "What was the most challenging part of building this?",
-            "How would you improve this project if you had more time?",
-        ],
-        "domain": [
-            "Explain a core concept in your primary domain.",
-            "How would you approach solving a real-world problem in this area?",
-            "What recent trends in this field are you following?",
-        ],
-    }
-
-    questions = round_questions.get(body.round_name, [])
-    asked = len([t for t in transcript if t["round"] == body.round_name])
-
-    if asked < len(questions):
+    if len(transcript) < len(QUESTIONS):
+        next_round, next_question = QUESTIONS[len(transcript)]
         return InterviewAnswerResponse(
-            next_question=questions[asked], round_name=body.round_name, is_last=False
+            next_question=next_question, round_name=next_round, is_last=False
         )
-
-    order = ["intro", "project", "domain"]
-    index = order.index(body.round_name) if body.round_name in order else 2
-    if index < 2:
-        next_round = order[index + 1]
-        return InterviewAnswerResponse(
-            next_question=round_questions[next_round][0],
-            round_name=next_round,
-            is_last=False,
-        )
-
     return InterviewAnswerResponse(
         next_question="Thank you! That concludes your interview.",
-        round_name="domain",
+        round_name=round_name,
         is_last=True,
     )
 
@@ -250,11 +227,11 @@ async def end_interview(
     project = [t for t in transcript if t["round"] == "project"]
     domain = [t for t in transcript if t["round"] == "domain"]
 
-    # Placeholder scoring, carried over unchanged: this counts how many
-    # answers were submitted, not what they contained.
-    interview.score_intro = min(len(intro) * 25, 100)
-    interview.score_project = min(len(project) * 25, 100)
-    interview.score_domain = min(len(domain) * 25, 100)
+    # Completion, not quality: the percentage of each round's three questions
+    # that were answered. Nothing reads the answers.
+    interview.score_intro = len(intro) * 100 // 3
+    interview.score_project = len(project) * 100 // 3
+    interview.score_domain = len(domain) * 100 // 3
     interview.total_score = (
         interview.score_intro + interview.score_project + interview.score_domain
     ) // 3

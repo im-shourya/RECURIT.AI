@@ -408,9 +408,11 @@ class InterviewStartResponse(BaseModel):
 
 
 class InterviewAnswerRequest(BaseModel):
-    question_text: str = Field(..., max_length=1_000)
+    # question_text and round_name are accepted for older clients and ignored:
+    # the server decides which question an answer belongs to.
+    question_text: str = Field("", max_length=1_000)
     answer_text: str = Field(..., max_length=LONG_TEXT)
-    round_name: str = Field(..., pattern="^(intro|project|domain)$")
+    round_name: str = Field("", pattern="^(intro|project|domain)?$")
 
 
 class InterviewAnswerResponse(BaseModel):
