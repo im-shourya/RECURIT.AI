@@ -250,6 +250,7 @@ export default function SettingsPage() {
                  </Label>
                  <Input 
                    id="name" 
+                   disabled={!canEdit}
                    value={profile.name} 
                    onChange={e => setProfile({ ...profile, name: e.target.value })} 
                  />
@@ -269,6 +270,7 @@ export default function SettingsPage() {
                </Label>
                <Textarea 
                  id="description" 
+                 disabled={!canEdit}
                  value={profile.description} 
                  onChange={e => setProfile({ ...profile, description: e.target.value })} 
                  rows={4} 
@@ -291,6 +293,7 @@ export default function SettingsPage() {
                </Label>
                <Input 
                  id="tags" 
+                 disabled={!canEdit}
                  value={profile.domain_tags.join(', ')} 
                  onChange={e => setProfile({ ...profile, domain_tags: e.target.value.split(',').map(t => t.trim()).filter(Boolean) })} 
                  placeholder="Engineering, Marketing, Data Science..." 
