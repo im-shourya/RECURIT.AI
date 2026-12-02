@@ -222,7 +222,8 @@ async def test_sweep_retries_only_old_pending_rows(db, monkeypatch):
 
 async def test_sweep_survives_a_broken_query(monkeypatch):
     """A sweeper that dies on one bad query stops retrying everything behind it."""
-    async def _boom(*a, **k):
+    def _boom(*a, **k):
+        # find() is called synchronously, so it must raise synchronously.
         raise RuntimeError("db gone")
 
     monkeypatch.setattr(EmailOutbox, "find", _boom)
