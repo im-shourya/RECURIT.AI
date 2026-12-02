@@ -11,7 +11,8 @@ session cookie set at the end is first-party, exactly as with a password
 sign-in.
 
 A verified provider email is treated the same as the address on an account:
-  - accepted memberships → sign in to the most recently used one
+  - accepted memberships → sign in to the most recently used one, unless the
+    password on them was never proved to belong to this address (see callback)
   - only pending invitations → accept them and sign in; the provider has
     proved control of the address, which is all the invitation link proves
   - nothing → ask for an organisation name, then create it with this person
@@ -23,7 +24,6 @@ password can be set later through "forgot password".
 """
 
 import logging
-import re
 import secrets
 from datetime import datetime, timezone
 from urllib.parse import urlencode
@@ -37,7 +37,9 @@ from app.models.documents import Organisation, User, UserRole
 from app.models.schemas import OrgProfileResponse
 from app.routers.auth import _aware, _profile
 from app.services import oauth
-from app.services.auth_service import CSRF_HEADER, hash_password, set_session_cookie
+from app.services.auth_service import (
+    CSRF_HEADER, hash_password, memberships_for, set_session_cookie,
+)
 from app.services.rate_limit import RateLimit
 
 settings = get_settings()
@@ -103,18 +105,6 @@ def _known_provider(provider: str) -> str:
     return provider
 
 
-async def _memberships(email: str) -> list[User]:
-    """
-    Every membership for this address, ignoring case.
-
-    Providers report addresses lower-cased, while an account may have been
-    registered as "Name@Example.com"; an exact match would treat that person
-    as new and start a second, empty organisation for them.
-    """
-    pattern = f"^{re.escape(email)}$"
-    return await User.find({"email": {"$regex": pattern, "$options": "i"}}).to_list()
-
-
 def _unusable_password() -> str:
     """A hash nobody knows the password to. Marks a membership as accepted."""
     return hash_password(secrets.token_urlsafe(32))
@@ -178,8 +168,16 @@ async def callback(
     except oauth.OAuthError as exc:
         return _fail("no_email" if "verified email" in str(exc) else "failed")
 
-    memberships = await _memberships(identity.email)
+    memberships = await memberships_for(identity.email)
     accepted = [m for m in memberships if m.password_hash is not None]
+
+    if accepted and not any(m.email_verified for m in accepted):
+        # Signed up with a password nobody has proved owns this address.
+        # Anyone could have typed it in, so landing the real owner in that
+        # organisation would hand them an account a stranger built and may
+        # still hold. They prove the address through "forgot password",
+        # which replaces the credential and signs every session out.
+        return _fail("unverified")
 
     if not accepted and memberships:
         # Only invitations. Accept them: the provider has just shown this
@@ -278,7 +276,7 @@ async def complete_signup(body: OAuthSignupRequest, request: Request, response: 
     # Someone may have created an account for this address since the
     # callback. Creating a second, password-less owner beside it would split
     # their organisations across two credentials.
-    if [m for m in await _memberships(email) if m.password_hash is not None]:
+    if [m for m in await memberships_for(email) if m.password_hash is not None]:
         _clear_cookie(response, SIGNUP_COOKIE)
         raise HTTPException(
             status_code=409,

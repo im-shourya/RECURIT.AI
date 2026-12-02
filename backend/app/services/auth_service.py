@@ -7,6 +7,7 @@ types so routes are unchanged by the move, but they are now async.
 """
 
 import hashlib
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -89,6 +90,20 @@ def revoke_sessions(user: User) -> None:
     user.token_version += 1
 
 
+async def memberships_for(email: str) -> list[User]:
+    """
+    Every membership for this address, pending or accepted, ignoring case.
+
+    New addresses are stored lower-cased, but rows written before that may
+    still read "Name@Example.com"; an exact match would treat that person as
+    a stranger.
+    """
+    # shortcut: a case-insensitive regex cannot use the email index tightly;
+    # lower-case the stored rows and switch to equality if users grows large.
+    pattern = f"^{re.escape(email)}$"
+    return await User.find({"email": {"$regex": pattern, "$options": "i"}}).to_list()
+
+
 async def accepted_memberships(email: str) -> list[User]:
     """
     Every membership this email has accepted, across all organisations.
@@ -96,13 +111,10 @@ async def accepted_memberships(email: str) -> list[User]:
     A pending invitation has no password yet, so it is not a way in until the
     person sets one through the invitation link.
     """
-    return [
-        m for m in await User.find(User.email == email).to_list()
-        if m.password_hash is not None
-    ]
+    return [m for m in await memberships_for(email) if m.password_hash is not None]
 
 
-async def set_password(user: User, password: str) -> None:
+async def set_password(user: User, password: str, *, proves_email: bool = False) -> None:
     """
     Set the password for this membership and every other accepted membership
     of the same email, and sign all of them out.
@@ -110,6 +122,9 @@ async def set_password(user: User, password: str) -> None:
     One person has one password, however many organisations they belong to.
     Pending invitations are left alone: they are accepted one at a time through
     their own link. Saves `user`; the caller does not need to.
+
+    `proves_email` is for callers that reached here through a link sent to the
+    address: the shared credential now belongs to whoever reads that mailbox.
     """
     password_hash = hash_password(password)
     for other in await accepted_memberships(user.email):
@@ -117,10 +132,14 @@ async def set_password(user: User, password: str) -> None:
             continue
         other.password_hash = password_hash
         revoke_sessions(other)
+        if proves_email:
+            other.email_verified = True
         await other.save()
 
     user.password_hash = password_hash
     revoke_sessions(user)
+    if proves_email:
+        user.email_verified = True
     await user.save()
 
 

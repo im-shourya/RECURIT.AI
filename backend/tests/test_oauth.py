@@ -6,6 +6,7 @@ platform does with a verified identity, and that a callback cannot be
 completed without the state this browser was given.
 """
 
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -14,9 +15,9 @@ from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.main import app
-from app.models.documents import Organisation, User, UserRole
+from app.models.documents import Organisation, PasswordResetToken, User, UserRole
 from app.services import oauth, rate_limit
-from app.services.auth_service import decode_token, verify_password
+from app.services.auth_service import decode_token, generate_reset_token, verify_password
 
 settings = get_settings()
 
@@ -299,3 +300,57 @@ async def test_a_refused_code_is_an_error(monkeypatch):
     _provider(monkeypatch, {GITHUB_TOKEN: {"error": "bad_verification_code"}})
     with pytest.raises(oauth.OAuthError):
         await oauth.fetch_identity("github", "code", "")
+
+
+# ──────────────────────────────────────────────
+# Pre-registration takeover
+# ──────────────────────────────────────────────
+def _register_as_attacker(email: str) -> None:
+    """Someone who does not own `email` signs up with it and a password."""
+    response = _client().post(
+        "/api/auth/register",
+        json={"name": "Attacker Org", "email": email, "password": "attacker-pass"},
+    )
+    assert response.status_code == 201
+
+
+async def test_a_password_signup_nobody_proved_is_not_opened_by_a_provider(db, identity):
+    # Mixed case on purpose: it must land on the same account the provider's
+    # lower-cased address does, not on a second one.
+    _register_as_attacker("Owner@Example.com")
+    squatted = await User.find_one(User.email == "owner@example.com")
+    assert squatted is not None and squatted.email_verified is False
+
+    client = _client()
+    response = _callback(client, _start(client))
+
+    assert response.headers["location"].endswith("oauth_error=unverified")
+    assert settings.SESSION_COOKIE_NAME not in client.cookies
+
+
+async def test_a_reset_link_proves_the_address_and_ends_the_squatters_sessions(db, identity):
+    _register_as_attacker("owner@example.com")
+    squatted = await User.find_one(User.email == "owner@example.com")
+    version_before = squatted.token_version
+
+    plaintext, token_hash = generate_reset_token()
+    await PasswordResetToken(
+        org_id=squatted.org_id,
+        user_id=squatted.id,
+        token_hash=token_hash,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=30),
+    ).insert()
+    reset = _client().post(
+        "/api/auth/reset-password",
+        json={"token": plaintext, "new_password": "the-real-owner"},
+    )
+    assert reset.status_code == 204
+
+    proved = await User.get(squatted.id)
+    assert proved.email_verified is True
+    assert proved.token_version > version_before, "the squatter's session must die"
+    assert not verify_password("attacker-pass", proved.password_hash)
+
+    client = _client()
+    response = _callback(client, _start(client))
+    assert response.headers["location"] == "http://testserver/dashboard"
