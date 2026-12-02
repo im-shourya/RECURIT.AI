@@ -56,20 +56,16 @@ export default function DashboardPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const drivesData = await api.listDrives()
+        // Two requests total; the list endpoint already embeds the interview.
+        const [drivesData, page] = await Promise.all([
+          api.listDrives(),
+          api.listApplicants({ limit: 100 }),
+        ])
         setDrives(drivesData)
-
-        // Fetch detail for each drive to get applicants
-        const applicants: (ApplicantResponse & { driveName?: string })[] = []
-        for (const d of drivesData.slice(0, 5)) {
-          try {
-            const detail = await api.getDrive(d.id)
-            for (const a of detail.applicants) {
-              applicants.push({ ...a, driveName: d.name })
-            }
-          } catch { /* skip */ }
-        }
-        setAllApplicants(applicants)
+        const names = new Map(drivesData.map((d) => [d.id, d.name]))
+        setAllApplicants(
+          page.items.map((a) => ({ ...a, driveName: names.get(a.drive_id) })),
+        )
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err)
       } finally {
@@ -305,7 +301,7 @@ function StatusBadge({ status }: { status: string }) {
   }
 
   return (
-    <Badge variant="outline" className={`text-[11px] px-2 py-0.5 font-medium ${config.className}`}>
+    <Badge variant="outline" className={`text-xs px-2 py-0.5 font-medium ${config.className}`}>
       {config.label}
     </Badge>
   )
