@@ -1,6 +1,9 @@
 """
 Pytest configuration and fixtures.
 """
+import os
+os.environ.setdefault("ENVIRONMENT", "test")  # open mode is allowed only in development/test
+
 import pytest
 import asyncio
 from typing import AsyncGenerator

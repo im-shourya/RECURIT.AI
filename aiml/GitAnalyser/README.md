@@ -104,8 +104,9 @@ GEMINI_MODEL=flash
 GITHUB_TOKEN=your_github_token_here
 
 # Shared secret sent by callers in the X-Api-Key header (analyze-repo, ask,
-# compare, progress websocket). Required when ENVIRONMENT=production (or on
-# Railway); if unset elsewhere the API is open and a warning is logged.
+# compare, status, analysis, code-quality, progress websocket). If unset, those
+# endpoints return 503 unless ENVIRONMENT is explicitly "development" or "test"
+# (open access, warning logged). Always set a key in staging and production.
 GITANALYSER_API_KEY=generate_a_long_random_string
 ENVIRONMENT=development
 
@@ -113,6 +114,8 @@ ENVIRONMENT=development
 # Leave empty if only the bundled page (same origin) uses it. "*" is refused.
 CORS_ALLOWED_ORIGINS=https://recruitai.example.com
 ```
+
+**Note**: The bundled `index.html` is a development-only page. Its requests do not send `X-Api-Key`, so once `GITANALYSER_API_KEY` is set it can no longer call the API.
 
 **Note**: The system will work with mock responses if `GEMINI_API_KEY` is not provided, but analysis quality will be limited to placeholder text.
 
@@ -259,13 +262,17 @@ Compare multiple repositories across different dimensions.
 
 Connect to receive real-time analysis progress updates.
 
-**Example:**
+Send the `X-Api-Key` header when connecting. Browsers cannot set headers on
+WebSockets, so this works only from a server-side client (or with no key in
+development/test); a browser page cannot connect once a key is set.
+
+**Example (Node, `ws` package):**
 ```javascript
-const ws = new WebSocket('ws://localhost:8000/ws/analysis/repo-id');
-ws.onmessage = (event) => {
-  const update = JSON.parse(event.data);
-  console.log(update.message);
-};
+const WebSocket = require('ws');
+const ws = new WebSocket('ws://localhost:8000/ws/analysis/repo-id', {
+  headers: { 'X-Api-Key': process.env.GITANALYSER_API_KEY },
+});
+ws.on('message', (data) => console.log(JSON.parse(data).message));
 ```
 
 #### 7. Health Check

@@ -10,19 +10,19 @@ from utils.logger import get_logger
 logger = get_logger(__name__)
 
 
-def _is_production() -> bool:
-    env = (os.getenv("ENVIRONMENT") or os.getenv("RAILWAY_ENVIRONMENT") or "").lower()
-    return env in ("production", "prod")
+def _is_open_mode_allowed() -> bool:
+    """Fail closed: open access only when ENVIRONMENT is explicitly development or test."""
+    return (os.getenv("ENVIRONMENT") or "").lower() in ("development", "test")
 
 
 async def require_api_key(conn: HTTPConnection) -> None:
     """Works for both HTTP routes and the websocket route."""
     expected = os.getenv("GITANALYSER_API_KEY")
     if not expected:
-        if _is_production():
-            logger.error("GITANALYSER_API_KEY is not set in production; refusing request")
+        if not _is_open_mode_allowed():
+            logger.error("GITANALYSER_API_KEY is not set; refusing request")
             raise HTTPException(status_code=503, detail="Service not configured")
-        logger.warning("GITANALYSER_API_KEY not set; endpoints are open (development only)")
+        logger.warning("GITANALYSER_API_KEY not set; endpoints are open (development/test only)")
         return
     supplied = conn.headers.get("x-api-key", "")
     if not hmac.compare_digest(supplied.encode(), expected.encode()):
