@@ -20,6 +20,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from db.database import init_db
 from db.migration import add_diagram_column
 from routes.api import router
+from services.gemini_service import resolve_model_name
 from utils.rate_limiter import get_limiter
 from utils.logger import get_logger
 
@@ -49,8 +50,7 @@ async def lifespan(app: FastAPI):
     
     print("\n🤖 AI Configuration:")
     if api_key:
-        model_name = "Gemini 3 Pro" if model.lower() == "pro" else "Gemini 3 Flash"
-        print(f"  ✅ {model_name} configured")
+        print(f"  ✅ {resolve_model_name(model)} configured")
         print(f"  ✅ API Key: {'*' * 20}{api_key[-8:]}")
     else:
         print("  ⚠️  No GEMINI_API_KEY - using mock mode")
