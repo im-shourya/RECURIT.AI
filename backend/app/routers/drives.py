@@ -154,9 +154,19 @@ async def list_drives(org: Organisation = Depends(get_current_org)):
     )
     counts = {_as_uuid(row["_id"]): row["n"] for row in rows}
 
+    # Lazily close expired drives in one write rather than one save each.
+    today = utc_today()
+    expired = [d for d in drives
+               if d.status == DriveStatus.ACTIVE and d.apply_deadline < today]
+    if expired:
+        await Drive.find({"_id": {"$in": [d.id for d in expired]}}).update(
+            {"$set": {"status": DriveStatus.CLOSED.value}}
+        )
+        for d in expired:
+            d.status = DriveStatus.CLOSED
+
     out = []
     for drive in drives:
-        await _close_if_past_deadline(drive)
         out.append(_to_response(drive, applicant_count=counts.get(drive.id, 0)))
     return out
 
