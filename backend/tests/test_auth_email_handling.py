@@ -49,6 +49,26 @@ async def test_login_is_limited_per_address_whatever_the_caller_address(owner, m
     rate_limit.reset()
 
 
+async def test_successful_logins_do_not_use_up_the_per_address_limit(owner, monkeypatch):
+    """Otherwise anyone who knows the address could lock its owner out."""
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(settings, "TRUST_PROXY_HEADERS", True)
+    rate_limit.reset()
+    client = TestClient(app)
+
+    for i in range(25):
+        response = _login(client, "owner@example.com", "correct-horse", forwarded=f"10.1.0.{i}")
+        assert response.status_code == 200, f"sign-in {i + 1} was refused"
+
+    # The failure budget is still whole.
+    statuses = [
+        _login(client, "owner@example.com", "wrong", forwarded=f"10.2.0.{i}").status_code
+        for i in range(20)
+    ]
+    assert statuses == [401] * 20
+    rate_limit.reset()
+
+
 async def test_a_forged_left_most_forwarded_address_does_not_escape_the_limit(owner, monkeypatch):
     monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
     monkeypatch.setattr(settings, "TRUST_PROXY_HEADERS", True)

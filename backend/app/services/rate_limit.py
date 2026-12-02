@@ -144,6 +144,18 @@ def _check(key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
         return True, int(window_seconds - (now - started)) + 1
 
 
+def _used(key: str, window_seconds: int) -> int:
+    """Hits counted against `key` in its current window, without adding one."""
+    client = _redis()
+    if client is not None:
+        try:
+            return int(client.get(f"ratelimit:{key}") or 0)
+        except Exception:
+            pass
+    started, count = _buckets.get(key, (0.0, 0))
+    return count if time.monotonic() - started < window_seconds else 0
+
+
 def reset() -> None:
     """Clear all counters. Used by tests."""
     global _redis_client, _redis_retry_at
@@ -189,6 +201,20 @@ class RateLimit:
 
     def __call__(self, request: Request) -> None:
         self.check(self._subject(request))
+
+    def refuse_if_exhausted(self, subject: str) -> None:
+        """
+        Raise 429 if `subject` has used its window, without counting a hit.
+        Pairs with check() for limits that count only failures.
+        """
+        if settings.RATE_LIMIT_ENABLED and (
+            _used(f"{self.name}:{subject}", self.window_seconds) >= self.limit
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Please wait and try again.",
+                headers={"Retry-After": str(self.window_seconds)},
+            )
 
     def check(self, subject: str) -> None:
         """

@@ -66,7 +66,8 @@ log = logging.getLogger("recruit.auth")
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 # Per address, on top of the per-caller limit on the route: a password guesser
-# spread over many addresses still meets this one.
+# spread over many addresses still meets this one. Only failures count, so
+# the real owner signing in normally never uses it up.
 _login_per_email = RateLimit("login_email", limit=20, window_seconds=900)
 
 
@@ -139,7 +140,7 @@ async def login(body: OrgLoginRequest, response: Response):
     Sets the session cookie and returns the profile. The token itself is
     never in the body: anything a script can read, an XSS can steal.
     """
-    _login_per_email.check(body.email)
+    _login_per_email.refuse_if_exhausted(body.email)
 
     # An invited member who has not set a password has no hash, so a pending
     # invitation is never a match. It fails exactly like a wrong password, so
@@ -162,6 +163,7 @@ async def login(body: OrgLoginRequest, response: Response):
                 entity_id=m.id,
                 entity_label=m.email,
             )
+        _login_per_email.check(body.email)
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     active = [m for m in memberships if m.is_active]
