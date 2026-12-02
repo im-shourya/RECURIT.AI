@@ -75,3 +75,15 @@ async def test_the_task_deadline_still_applies(drive, applicant, send):
 
 async def test_an_open_task_drive_still_takes_a_submission(applicant):
     assert _submit(applicant).status_code == 201
+
+
+async def test_a_file_key_must_belong_to_the_applicant(applicant):
+    for key in ("submissions/someone-else/x.pdf", "recordings/x.mp4",
+                f"submissions/{applicant.id}/../other/x.pdf"):
+        r = client.post(f"/api/submit/{applicant.submit_token}", json={"file_url": key})
+        assert r.status_code == 400
+    ok = client.post(
+        f"/api/submit/{applicant.submit_token}",
+        json={"file_url": f"submissions/{applicant.id}/abc.pdf"},
+    )
+    assert ok.status_code == 201

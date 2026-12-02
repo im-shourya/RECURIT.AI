@@ -297,6 +297,14 @@ async def submit_task(
 
     drive = await _drive_open_for_submission(applicant)
 
+    # The key is later signed and deleted, so it must be one our upload wrote
+    # for this applicant (see storage_service.build_key).
+    if body.file_url and (
+        not body.file_url.startswith(f"submissions/{applicant.id}/")
+        or ".." in body.file_url
+    ):
+        raise HTTPException(status_code=400, detail="Invalid file reference")
+
     applicant.submission = Submission(
         file_url=body.file_url,
         github_url=body.github_url,
