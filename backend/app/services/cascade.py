@@ -33,6 +33,7 @@ from app.models.documents import (
     Applicant,
     AuditLog,
     Drive,
+    EmailOutbox,
     Notification,
     Organisation,
     PasswordResetToken,
@@ -153,6 +154,7 @@ async def delete_organisation(org: Organisation) -> dict[str, int]:
         ("reset_tokens", PasswordResetToken.find(PasswordResetToken.org_id == org.id)),
         ("audit_entries", AuditLog.find(AuditLog.org_id == org.id)),
         ("notifications", Notification.find(Notification.org_id == org.id)),
+        ("outbox", EmailOutbox.find(EmailOutbox.org_id == org.id)),
         ("users", User.find(User.org_id == org.id)),
     ):
         result = await query.delete()
@@ -173,6 +175,13 @@ async def delete_applicant_notifications(applicant_id: UUID) -> None:
     request for as long as they lasted.
     """
     await Notification.find(Notification.applicant_id == applicant_id).delete()
+
+
+async def delete_applicant_outbox(applicant: Applicant) -> None:
+    """Remove the queued and sent mail rows, which hold the candidate's email and name."""
+    ids = [e.outbox_id for e in applicant.email_logs if e.outbox_id]
+    if ids:
+        await EmailOutbox.find({"_id": {"$in": ids}}).delete()
 
 
 async def delete_user(user: User) -> None:

@@ -298,3 +298,33 @@ async def test_deleting_an_applicant_removes_their_stored_files(org, applicant, 
     await delete_applicant(applicant.id, org=org)
 
     assert sorted(deleted_keys) == ["recordings/a/take.webm", "submissions/a/resume.pdf"]
+
+
+async def test_erasing_an_applicant_removes_outbox_rows_and_the_name_in_audit(
+    org, applicant, deleted_keys
+):
+    from app.models.documents import AuditLog, EmailLogEntry, EmailOutbox
+    from app.routers.applicant_admin import delete_applicant
+
+    entry = EmailLogEntry(type="applied")
+    applicant.email_logs.append(entry)
+    await applicant.save()
+    await EmailOutbox(id=entry.outbox_id, to_email="x@example.com", subject="s", html="h").insert()
+
+    await delete_applicant(applicant.id, org=org)
+
+    assert await EmailOutbox.get(entry.outbox_id) is None
+    audit_rows = await AuditLog.find(AuditLog.entity_id == applicant.id).to_list()
+    assert audit_rows and all(applicant.name not in (r.entity_label or "") for r in audit_rows)
+
+
+async def test_deleting_an_organisation_removes_only_its_outbox_rows(org, other_org, deleted_keys):
+    from app.models.documents import EmailOutbox
+
+    mine = await EmailOutbox(org_id=org.id, to_email="a@example.com", subject="s", html="h").insert()
+    theirs = await EmailOutbox(org_id=other_org.id, to_email="b@example.com", subject="s", html="h").insert()
+
+    await cascade.delete_organisation(org)
+
+    assert await EmailOutbox.get(mine.id) is None
+    assert await EmailOutbox.get(theirs.id) is not None

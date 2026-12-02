@@ -82,6 +82,7 @@ class EmailType(str, Enum):
 
 class EmailStatus(str, Enum):
     PENDING = "pending"
+    SENDING = "sending"  # claimed by one worker; reclaimed if the lease lapses
     SENT = "sent"
     FAILED = "failed"
 
@@ -376,6 +377,9 @@ class AuditLog(Document):
 
 class EmailOutbox(Document):
     id: UUID = Field(default_factory=uuid4)
+    # Null for system mail (password resets); set for mail sent on an
+    # organisation's behalf so its data can be erased with it.
+    org_id: Optional[UUID] = None
     to_email: str
     subject: str
     html: str
@@ -386,10 +390,13 @@ class EmailOutbox(Document):
     provider_message_id: str = ""
     created_at: datetime = Field(default_factory=_now)
     sent_at: Optional[datetime] = None
+    claimed_at: Optional[datetime] = None
+    next_attempt_at: Optional[datetime] = None
 
     class Settings:
         name = "email_outbox"
         indexes = [
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING)], sparse=True),
             pymongo.IndexModel([("to_email", pymongo.ASCENDING)]),
             # The sweeper only scans pending rows, oldest first.
             pymongo.IndexModel(

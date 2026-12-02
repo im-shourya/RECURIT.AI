@@ -335,3 +335,30 @@ async def test_other_log_entries_are_left_alone(applicant, monkeypatch):
     first, second = (await Applicant.get(applicant.id)).email_logs
     assert first.status == EmailStatus.PENDING
     assert second.status == EmailStatus.SENT
+
+
+async def test_a_claimed_row_is_not_sent_by_a_second_worker(db, monkeypatch):
+    row = await _queued()
+    sent = []
+
+    async def _send(**_kwargs):
+        sent.append(1)
+        return "msg"
+
+    monkeypatch.setattr("app.services.email_service.send_email", _send)
+    await asyncio.gather(email_outbox.deliver(row.id), email_outbox.deliver(row.id))
+
+    assert len(sent) == 1
+
+
+async def test_a_failed_send_backs_off_before_the_next_sweep(db, monkeypatch):
+    row = await _queued()
+
+    async def _send(**_kwargs):
+        return "failed"
+
+    monkeypatch.setattr("app.services.email_service.send_email", _send)
+    await email_outbox.deliver(row.id)
+
+    stored = await EmailOutbox.get(row.id)
+    assert stored.status == EmailStatus.PENDING and stored.next_attempt_at is not None

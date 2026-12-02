@@ -211,6 +211,7 @@ async def submit_application(
             org_name=org_name,
             submission_link=submission_link,
             outbox_id=applied_log.outbox_id,
+            org_id=applicant.org_id,
         )
 
     elif drive.task_type == TaskType.GITHUB:
@@ -227,6 +228,7 @@ async def submit_application(
                 drive_name=drive.name,
                 org_name=org_name,
                 outbox_id=applied_log.outbox_id,
+                org_id=applicant.org_id,
             )
             background_tasks.add_task(
                 send_interview_email,
@@ -235,6 +237,7 @@ async def submit_application(
                 drive_name=drive.name,
                 interview_link=f"{settings.FRONTEND_URL}/interview/{applicant.interview.token}",
                 outbox_id=interview_log.outbox_id,
+                org_id=applicant.org_id,
             )
             # TODO: trigger RepoLens analysis once the GitAnalyser service is wired in
         else:
@@ -245,6 +248,7 @@ async def submit_application(
                 drive_name=drive.name,
                 org_name=org_name,
                 outbox_id=applied_log.outbox_id,
+                org_id=applicant.org_id,
             )
 
     await applicant.save()

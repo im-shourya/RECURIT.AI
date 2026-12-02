@@ -262,6 +262,7 @@ async def end_interview(
             drive_name=drive.name if drive else "",
             total_score=interview.total_score or 0,
             review_url=f"{settings.FRONTEND_URL}/dashboard/drives/{applicant.drive_id}",
+            org_id=applicant.org_id,
         )
 
     return InterviewEndResponse()
