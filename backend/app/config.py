@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 # Placeholders published in this repository. Anyone can sign a token with
 # them, so they are only acceptable where nothing real is at stake.
+DEFAULT_REDIS_URL = "redis://localhost:6379/0"
 KNOWN_PLACEHOLDER_SECRETS = frozenset({
     "change-me-to-a-random-secret-key-in-production",
     "change-me-generate-with-openssl-rand-hex-32",
@@ -72,7 +73,7 @@ class Settings(BaseSettings):
     S3_ENDPOINT_URL: str = ""
 
     # ── Redis ──
-    REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_URL: str = DEFAULT_REDIS_URL
 
     # ── Email (Resend) ──
     RESEND_API_KEY: str = ""
@@ -168,6 +169,9 @@ class Settings(BaseSettings):
                 f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} characters "
                 "in production. Generate one with: openssl rand -hex 32"
             )
+        # Without a shared Redis every worker counts its own limits (#122).
+        if self.REDIS_URL.strip() in ("", DEFAULT_REDIS_URL):
+            raise ValueError("REDIS_URL must be set in production so rate limits are shared across workers")
         return self
 
     @model_validator(mode="after")
