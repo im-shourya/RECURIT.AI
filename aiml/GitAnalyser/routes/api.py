@@ -92,7 +92,7 @@ async def analyze_repo(
         )
 
 
-@router.get("/status/{repo_id}")
+@router.get("/status/{repo_id}", dependencies=[Depends(require_api_key)])
 async def get_analysis_status(
     repo_id: str,
     db: AsyncSession = Depends(get_db)
@@ -120,7 +120,7 @@ async def get_analysis_status(
         )
 
 
-@router.get("/analysis/{repo_id}")
+@router.get("/analysis/{repo_id}", dependencies=[Depends(require_api_key)])
 async def get_analysis(
     repo_id: str,
     db: AsyncSession = Depends(get_db)
@@ -272,7 +272,7 @@ async def compare_repositories(
         )
 
 
-@router.get("/code-quality/{repo_id}")
+@router.get("/code-quality/{repo_id}", dependencies=[Depends(require_api_key)])
 async def get_code_quality(
     repo_id: str,
     db: AsyncSession = Depends(get_db)
