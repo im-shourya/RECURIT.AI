@@ -285,8 +285,9 @@ async def export_applicants(
     writer = csv.writer(buffer)
     writer.writerow([
         "Name", "Email", "Reg No", "Primary Domain", "Skills", "GitHub",
-        "Status", "Applied At", "Submitted At", "Total Score",
-        "Intro", "Project", "Domain",
+        "Status", "Applied At", "Submitted At",
+        "Questions answered (%)",
+        "Intro answered (%)", "Project answered (%)", "Domain answered (%)",
     ])
 
     for a in applicants:
@@ -557,14 +558,12 @@ async def decide_applicant(
         detail={"drive": drive_name, "decision": body.decision},
     )
 
-    score = applicant.interview.total_score if applicant.interview else 0
     background_tasks.add_task(
         send_result_email,
         to_email=applicant.email,
         to_name=applicant.name,
         drive_name=drive_name,
         result_status=applicant.status.value,
-        score=score or 0,
         outbox_id=email_log.outbox_id,
         org_id=applicant.org_id,
     )
@@ -643,7 +642,6 @@ async def resend_email(
             to_name=applicant.name,
             drive_name=drive.name,
             result_status=applicant.status.value,
-            score=(applicant.interview.total_score if applicant.interview else 0) or 0,
             outbox_id=email_log.outbox_id,
             org_id=applicant.org_id,
         )
@@ -744,7 +742,6 @@ async def bulk_decision(
             to_name=applicant.name,
             drive_name=drive_name,
             result_status=target.value,
-            score=(applicant.interview.total_score if applicant.interview else 0) or 0,
             # The entry appended above, in the same pass that saved the decision.
             outbox_id=applicant.email_logs[-1].outbox_id,
             org_id=applicant.org_id,

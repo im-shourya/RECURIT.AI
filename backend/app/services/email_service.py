@@ -229,7 +229,6 @@ async def send_result_email(
     to_name: str,
     drive_name: str,
     result_status: str,
-    score: int,
     outbox_id: Optional[UUID] = None,
     org_id: Optional[UUID] = None,
 ):
@@ -238,7 +237,6 @@ async def send_result_email(
         to_name=to_name,
         drive_name=drive_name,
         result_status=result_status,
-        score=score,
     )
     return await send_durable(
         to_email=to_email, subject=subject, html=html, text=text, outbox_id=outbox_id, org_id=org_id

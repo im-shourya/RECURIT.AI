@@ -41,3 +41,12 @@ async def test_score_is_completion_of_questions_answered(applicant):
 
     iv = (await Applicant.get(applicant.id)).interview
     assert (iv.score_intro, iv.score_project, iv.score_domain) == (100, 33, 0)
+
+
+def test_a_blank_answer_is_rejected():
+    import pytest
+    from pydantic import ValidationError
+
+    for blank in ("", "   \n"):
+        with pytest.raises(ValidationError):
+            InterviewAnswerRequest(answer_text=blank)

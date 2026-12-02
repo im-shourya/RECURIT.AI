@@ -368,7 +368,7 @@ def interview_invitation(
 
 
 def decision_result(
-    *, to_name: str, drive_name: str, result_status: str, score: int,
+    *, to_name: str, drive_name: str, result_status: str,
 ) -> tuple[str, str, str]:
     selected = result_status == "selected"
     heading = "You're moving forward" if selected else "Update on your application"
@@ -397,8 +397,6 @@ def decision_result(
         badge = ""
 
     details = [("Role", drive_name)]
-    if score:
-        details.append(("Interview score", f"{score}/100"))
 
     body = badge + _detail_rows(details) + _p(closing)
 
@@ -412,7 +410,6 @@ def decision_result(
          if selected else
          f"Hi {to_name}, thank you for interviewing for {drive_name}."),
         "", f"Role: {drive_name}",
-        *( [f"Interview score: {score}/100"] if score else [] ),
         "", closing,
     ])
     subject = (
@@ -472,7 +469,7 @@ def interview_completed_for_recruiter(
     body = _detail_rows([
         ("Candidate", applicant_name),
         ("Role", drive_name),
-        ("Score", f"{total_score}/100"),
+        ("Questions answered", f"{total_score}%"),
     ])
     body += _p("Review the transcript and evidence before making a decision.")
 
@@ -485,7 +482,7 @@ def interview_completed_for_recruiter(
     text = _text([
         heading, "",
         f"{applicant_name} has finished their interview for {drive_name}.",
-        "", f"Score: {total_score}/100",
+        "", f"Questions answered: {total_score}%",
         "", f"Review the candidate: {review_url}",
     ])
     return f"{applicant_name} completed their interview — {drive_name}", html, text

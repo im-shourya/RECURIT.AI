@@ -31,10 +31,10 @@ ALL_TEMPLATES = [
         to_name="Alex", drive_name="Frontend Engineer", interview_link="https://x.test/i"
     ),
     lambda: email_templates.decision_result(
-        to_name="Alex", drive_name="Frontend Engineer", result_status="selected", score=87
+        to_name="Alex", drive_name="Frontend Engineer", result_status="selected"
     ),
     lambda: email_templates.decision_result(
-        to_name="Alex", drive_name="Frontend Engineer", result_status="rejected", score=40
+        to_name="Alex", drive_name="Frontend Engineer", result_status="rejected"
     ),
     lambda: email_templates.password_reset(
         to_name="Sparkles Ltd", reset_link="https://x.test/r", ttl_minutes=60
@@ -131,7 +131,7 @@ def test_links_are_attribute_escaped():
 # ──────────────────────────────────────────────
 def test_rejection_does_not_congratulate():
     subject, html, text = email_templates.decision_result(
-        to_name="Alex", drive_name="Role", result_status="rejected", score=40
+        to_name="Alex", drive_name="Role", result_status="rejected"
     )
     for blob in (subject, html, text):
         assert "congratulations" not in blob.lower()
@@ -140,18 +140,17 @@ def test_rejection_does_not_congratulate():
 
 def test_selection_is_unambiguous():
     subject, html, _ = email_templates.decision_result(
-        to_name="Alex", drive_name="Role", result_status="selected", score=87
+        to_name="Alex", drive_name="Role", result_status="selected"
     )
     assert "moving forward" in subject.lower()
     assert "Selected" in html
 
 
-def test_score_is_omitted_when_zero():
-    """An applicant rejected before interviewing should not be shown 0/100."""
-    _, html, _ = email_templates.decision_result(
-        to_name="Alex", drive_name="Role", result_status="rejected", score=0
+def test_candidate_result_email_shows_no_score():
+    _, html, text = email_templates.decision_result(
+        to_name="Alex", drive_name="Role", result_status="selected"
     )
-    assert "0/100" not in html
+    assert "/100" not in html and "score" not in text.lower()
 
 
 # ──────────────────────────────────────────────

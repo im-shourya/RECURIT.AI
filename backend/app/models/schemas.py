@@ -411,8 +411,16 @@ class InterviewAnswerRequest(BaseModel):
     # question_text and round_name are accepted for older clients and ignored:
     # the server decides which question an answer belongs to.
     question_text: str = Field("", max_length=1_000)
-    answer_text: str = Field(..., max_length=LONG_TEXT)
+    answer_text: str = Field(..., min_length=1, max_length=LONG_TEXT)
     round_name: str = Field("", pattern="^(intro|project|domain)?$")
+
+    @field_validator("answer_text")
+    @classmethod
+    def _answer_is_not_blank(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("answer_text must not be blank")
+        return value
 
 
 class InterviewAnswerResponse(BaseModel):
