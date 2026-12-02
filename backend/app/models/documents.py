@@ -1,9 +1,9 @@
 """
 RECRUIT.AI — MongoDB Documents (Beanie)
 
-Replaces the SQLAlchemy models. The shape is not a table-for-table
-translation, because copying a relational schema into MongoDB gives you the
-costs of both and the benefits of neither.
+The shape is document-oriented rather than table-for-table, because copying
+a relational schema into MongoDB gives you the costs of both and the benefits
+of neither.
 
 What changed and why:
 

@@ -2,14 +2,9 @@
 RECRUIT.AI — Database Connection
 Motor client and Beanie initialisation.
 
-Replaces the SQLAlchemy engine and per-request session. Motor is async and
-holds its own connection pool, so there is no session to open, hand to a
-request and close again — documents are fetched through the model classes
+Motor is async and holds its own connection pool, so there is no per-request
+session to open and close: documents are fetched through the model classes
 directly.
-
-That removes the get_db dependency every route used to declare. Routes that
-still take one are unaffected callers of a no-op shim kept during the
-transition; new code should not use it.
 """
 
 import logging
