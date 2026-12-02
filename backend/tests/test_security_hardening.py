@@ -222,4 +222,6 @@ def test_forwarded_header_is_used_when_proxies_are_trusted(monkeypatch):
         class client:
             host = "1.2.3.4"
 
-    assert rate_limit.client_identifier(_Req()) == "9.9.9.9"
+    # The proxy appends the address it saw; anything left of it is whatever
+    # the caller chose to send, so trusting it would let them pick a bucket.
+    assert rate_limit.client_identifier(_Req()) == "10.0.0.1"

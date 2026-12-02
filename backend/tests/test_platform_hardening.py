@@ -44,8 +44,25 @@ def test_redis_probe_is_not_repeated_per_request(monkeypatch):
     monkeypatch.setattr(settings, "REDIS_URL", "redis://127.0.0.1:1/0")
     rate_limit.reset()
 
+    probes = []
+    monkeypatch.setattr("redis.Redis.from_url", lambda *a, **k: probes.append(1) or 1 / 0)
+
     rate_limit._redis()
-    assert rate_limit._redis_client is False, "failure must be cached"
+    rate_limit._redis()
+    assert len(probes) == 1, "failure must be cached for the cooldown"
+
+
+def test_redis_is_probed_again_after_the_cooldown(monkeypatch):
+    """A Redis outage must not pin a worker to process memory forever."""
+    monkeypatch.setattr(settings, "REDIS_URL", "redis://127.0.0.1:1/0")
+    rate_limit.reset()
+    probes = []
+    monkeypatch.setattr("redis.Redis.from_url", lambda *a, **k: probes.append(1) or 1 / 0)
+
+    rate_limit._redis()
+    rate_limit._redis_retry_at = 0.0  # the cooldown has passed
+    rate_limit._redis()
+    assert len(probes) == 2
 
 
 def test_no_redis_url_means_no_probe(monkeypatch):
