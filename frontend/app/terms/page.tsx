@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
   title: 'Terms of Service | RECRUIT.AI',
+  description: 'The terms that govern use of RECRUIT.AI.',
 }
 
 export default function TermsPage() {

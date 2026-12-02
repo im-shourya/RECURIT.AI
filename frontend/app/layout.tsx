@@ -21,33 +21,29 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ['400', '500'],
 })
 
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://recruitai.shouryaparashar.in'
+const description = 'Run recruitment drives for college clubs and small teams: one apply link, task submissions, recorded interviews and recruiter decisions in one place.'
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://recruitai.shouryaparashar.in'),
+  metadataBase: new URL(siteUrl),
   title: 'RECRUIT.AI',
-  description: 'Run recruitment drives for college clubs and small teams: one apply link, task submissions, recorded interviews and recruiter decisions in one place.',
-  keywords: ['recruitment', 'AI', 'interviews', 'hiring', 'organizations', 'automation', 'AI recruitment platform',
-    'automated interviews',
-    'AI hiring software',
-    'candidate screening AI',
-    'interview automation tool'],
+  description,
   authors: [
     { name: 'Shourya Parashar', url: 'https://recruitai.shouryaparashar.in' }
   ],
   creator: 'Shourya Parashar',
   publisher: 'RECRUIT.AI',
-  alternates: {
-    canonical: 'https://recruitai.shouryaparashar.in',
-  },
   openGraph: {
     title: 'RECRUIT.AI – Recruitment drives for clubs and small teams',
-    description: 'Run recruitment drives for college clubs and small teams: one apply link, task submissions, recorded interviews and recruiter decisions in one place.',
-    url: 'https://recruitai.shouryaparashar.in',
+    description,
+    url: '/',
     siteName: 'RECRUIT.AI',
     images: [
       {
         url: '/og-image.png',
-        width: 1200,
-        height: 630,
+        width: 1024,
+        height: 1024,
+        alt: 'RECRUIT.AI logo',
       },
     ],
     locale: 'en_US',
@@ -56,26 +52,18 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'RECRUIT.AI',
-    description: 'Recruitment drives for clubs and small teams',
-    images: ['/og-image.png'],
+    description,
+    creator: '@im_SParashar',
+    images: [{ url: '/og-image.png', alt: 'RECRUIT.AI logo' }],
   },
   icons: {
     icon: [
-      {
-        url: '/icon.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.png',
-        type: 'image/png',
-      },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icon.png', type: 'image/png', sizes: '512x512' },
     ],
-    apple: '/icon.png',
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
   },
+  manifest: '/site.webmanifest',
 }
 
 export const viewport: Viewport = {
@@ -117,8 +105,15 @@ export default function RootLayout({
                   "@context": "https://schema.org",
                   "@type": "Organization",
                   name: "RECRUIT.AI",
-                  url: "https://recruitai.shouryaparashar.in",
-                  logo: "https://recruitai.shouryaparashar.in/icon.png",
+                  description,
+                  url: siteUrl,
+                  logo: `${siteUrl}/icon.png`,
+                  sameAs: [
+                    "https://github.com/im-shourya",
+                    "https://x.com/im_SParashar",
+                    "https://www.linkedin.com/in/im-shourya/",
+                    "https://www.shouryaparashar.in/",
+                  ],
                 }),
               }}
             />
