@@ -26,11 +26,18 @@ const CSRF_HEADERS = { 'X-Requested-With': 'fetch' };
  * dashboard means it expired; anywhere else it is just "not signed in",
  * which public pages expect.
  */
+/** An Error that remembers the HTTP status, so callers can tell 401 from 5xx. */
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
 function handleUnauthorized(): never {
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard')) {
     window.location.href = '/auth/login';
   }
-  throw new Error('Unauthorized');
+  throw new ApiError('Unauthorized', 401);
 }
 
 async function failureMessage(res: Response, fallback: string): Promise<string> {
@@ -80,7 +87,7 @@ async function requestWithResponse<T>(
   if (response.status === 401 && auth) handleUnauthorized();
 
   if (!response.ok) {
-    throw new Error(await failureMessage(response, 'Request failed'));
+    throw new ApiError(await failureMessage(response, 'Request failed'), response.status);
   }
 
   // 204 responses carry no body, so parsing one as JSON would throw on an

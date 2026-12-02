@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { api, type OrgProfile, type Role } from '@/lib/api'
+import { api, ApiError, type OrgProfile, type Role } from '@/lib/api'
 
 /**
  * Roles are ranked, matching ROLE_RANK on the backend: an owner can do
@@ -22,6 +22,8 @@ interface AuthContextType {
    */
   can: (minimum: Role) => boolean
   isLoading: boolean
+  /** True when the session check failed for a reason other than being signed out. */
+  error: boolean
   isAuthenticated: boolean
   login: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
@@ -34,6 +36,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<OrgProfile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
 
@@ -42,16 +45,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api.getMe()
       .then(setUser)
-      .catch(() => setUser(null))
+      .catch((err) => {
+        // Only a definite 401/403 means signed out; a network or 5xx failure
+        // must not bounce a signed-in user to the login page.
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) setUser(null)
+        else setError(true)
+      })
       .finally(() => setIsLoading(false))
   }, [])
 
   // Protect dashboard routes
   useEffect(() => {
-    if (!isLoading && !user && pathname?.startsWith('/dashboard')) {
+    if (!isLoading && !error && !user && pathname?.startsWith('/dashboard')) {
       router.replace('/auth/login')
     }
-  }, [isLoading, user, pathname, router])
+  }, [isLoading, error, user, pathname, router])
 
   // Both set the session cookie and answer with the profile.
   const login = useCallback(async (email: string, password: string) => {
@@ -81,9 +89,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Signed out locally even if the request fails; the cookie then simply
     // expires on its own.
     await api.logout().catch(() => {})
+    // The redirect effect above takes the user to the login page.
     setUser(null)
-    router.push('/auth/login')
-  }, [router])
+  }, [])
 
   return (
     <AuthContext.Provider
@@ -92,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         role,
         can,
         isLoading,
+        error,
         isAuthenticated: !!user,
         login,
         register,
