@@ -13,6 +13,8 @@ const ERRORS: Record<string, string> = {
   no_email: 'Your account has no verified email address we can use.',
   disabled: 'This account is disabled. Ask an owner of your organisation to restore it.',
   unavailable: 'That sign-in option is not set up yet.',
+  unverified:
+    'This email has an account whose address was never verified. Use "Forgot password" to reset it and verify your email, then try again.',
   failed: 'Sign-in failed. Please try again.',
 }
 
