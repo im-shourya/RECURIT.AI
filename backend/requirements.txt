@@ -21,6 +21,6 @@ boto3==1.42.81
 redis==6.4.0
 httpx==0.28.1
 # Optional: only used when SENTRY_DSN is set.
-sentry-sdk[fastapi]>=2.0.0
+sentry-sdk[fastapi]==2.77.0
 aiofiles>=24.1.0
 python-dateutil>=2.9.0
