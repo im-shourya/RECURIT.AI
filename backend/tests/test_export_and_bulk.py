@@ -169,6 +169,35 @@ async def test_bulk_decision_looks_up_each_drive_once(org, drive, monkeypatch):
     assert {e.detail["drive"] for e in entries} == {drive.name}
 
 
+async def test_bulk_decision_large_batch_is_audited_and_logged_per_applicant(org, drive):
+    from fastapi import BackgroundTasks
+
+    from app.models.documents import Applicant, ApplicantStatus, AuditLog
+    from app.routers.applicant_admin import bulk_decision
+
+    ids = []
+    for i in range(100):
+        a = Applicant(
+            drive_id=drive.id, org_id=org.id, name=f"C{i}", email=f"c{i}@example.com",
+            reg_no=f"R{i}", submit_token=f"bulk-{i}",
+        )
+        await a.insert()
+        ids.append(a.id)
+
+    tasks = BackgroundTasks()
+    req = BulkDecisionRequest(applicant_ids=ids, decision="selected")
+    result = await bulk_decision(req, tasks, org=org)
+
+    assert result.updated == 100 and len(tasks.tasks) == 100
+    assert await AuditLog.find(AuditLog.org_id == org.id).count() == 100
+    rows = await Applicant.find(Applicant.org_id == org.id).to_list()
+    assert all(r.status == ApplicantStatus.SELECTED and len(r.email_logs) == 1 for r in rows)
+
+    # Retrying the same batch is safe: nothing is decided or mailed twice.
+    again = await bulk_decision(req, BackgroundTasks(), org=org)
+    assert again.updated == 0 and len(again.skipped) == 100
+
+
 async def test_drive_list_counts_applicants_per_drive(org, other_org, drive):
     from datetime import date, timedelta
 

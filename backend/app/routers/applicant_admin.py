@@ -17,6 +17,7 @@ Applicants carry org_id directly, so the scoping is a field match rather than
 the join it used to be — a denormalisation that keeps the check to one filter.
 """
 
+import asyncio
 import csv
 import io
 import logging
@@ -25,6 +26,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
+from beanie.odm.utils.encoder import Encoder
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 
@@ -33,6 +35,7 @@ from app.models.documents import (
     Applicant,
     ApplicantStatus,
     AuditAction,
+    AuditLog,
     Drive,
     EmailLogEntry,
     EmailType,
@@ -694,6 +697,7 @@ async def bulk_decision(
 
     updated: list[Applicant] = []
     skipped: list[str] = []
+    ops = []
 
     for applicant_id in body.applicant_ids:
         applicant = owned.get(applicant_id)
@@ -704,10 +708,29 @@ async def bulk_decision(
             skipped.append(f"{applicant_id}: already {applicant.status.value}")
             continue
 
+        entry = EmailLogEntry(type=EmailType.RESULT)
         applicant.status = target
-        applicant.email_logs.append(EmailLogEntry(type=EmailType.RESULT))
-        await applicant.save()
+        applicant.email_logs.append(entry)
         updated.append(applicant)
+        # The status guard keeps a concurrent decision from being overwritten.
+        ops.append(Applicant.find_one(
+            Applicant.id == applicant.id,
+            Applicant.org_id == org.id,
+            {"status": {"$nin": [ApplicantStatus.SELECTED.value, ApplicantStatus.REJECTED.value]}},
+        ).update({"$set": {"status": target.value},
+                  "$push": {"email_logs": Encoder().encode(entry)}}))
+
+    # Concurrent writes (the batch is capped at 100) instead of a serial
+    # load-and-save per applicant. Anyone whose write matched nothing lost a
+    # race and is reported as skipped, so a retry is safe.
+    results = await asyncio.gather(*ops)
+    won = []
+    for applicant, res in zip(updated, results):
+        if res and res.modified_count == 1:
+            won.append(applicant)
+        else:
+            skipped.append(f"{applicant.id}: already decided")
+    updated = won
 
     # Audit and mail only after the writes have landed, so nobody is told an
     # outcome that was not saved.
@@ -721,21 +744,26 @@ async def bulk_decision(
         ).to_list()
     }
 
+    action = (
+        AuditAction.APPLICANT_SELECTED
+        if target == ApplicantStatus.SELECTED
+        else AuditAction.APPLICANT_REJECTED
+    )
+    if updated:
+        try:
+            await AuditLog.insert_many([
+                AuditLog(
+                    org_id=org.id, action=action, entity_type="applicant",
+                    entity_id=a.id, entity_label=a.name[:255],
+                    detail={"drive": drive_names.get(a.drive_id, ""), "bulk": True},
+                )
+                for a in updated
+            ])
+        except Exception as exc:  # audit must never fail the decision
+            log.error("could not record bulk audit entries", extra={"error": type(exc).__name__})
+
     for applicant in updated:
         drive_name = drive_names.get(applicant.drive_id, "")
-
-        await audit.record(
-            org_id=org.id,
-            action=(
-                AuditAction.APPLICANT_SELECTED
-                if target == ApplicantStatus.SELECTED
-                else AuditAction.APPLICANT_REJECTED
-            ),
-            entity_type="applicant",
-            entity_id=applicant.id,
-            entity_label=applicant.name,
-            detail={"drive": drive_name, "bulk": True},
-        )
         background_tasks.add_task(
             send_result_email,
             to_email=applicant.email,
