@@ -67,7 +67,7 @@ def test_submit_token_is_long_enough_to_be_unguessable():
 # ──────────────────────────────────────────────
 def test_interview_detail_requires_authentication():
     """
-    This returned the full transcript, scores and malpractice flags to anyone
+    This returned the full transcript and scores to anyone
     holding an interview token — including the candidate themselves and anyone
     they forwarded the link to.
     """

@@ -295,7 +295,7 @@ class ApplicantStatusView(BaseModel):
     """
     What a candidate may see about their own application.
 
-    Intentionally excludes scores, transcript and malpractice flags: those are
+    Intentionally excludes scores and transcript: those are
     the recruiter's evidence, and showing them mid-process would also let a
     candidate learn how they are being graded while still being graded.
     """
@@ -473,7 +473,6 @@ class InterviewSummaryResponse(BaseModel):
     score_project: int
     score_domain: int
     total_score: int
-    malpractice_flags: list
 
     class Config:
         from_attributes = True

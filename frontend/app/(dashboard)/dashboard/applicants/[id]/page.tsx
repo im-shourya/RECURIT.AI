@@ -11,7 +11,6 @@ import {
   Mail,
   Play,
   Send,
-  ShieldCheck,
   Trash2,
   XSquare,
 } from 'lucide-react'
@@ -351,19 +350,6 @@ export default function ApplicantProfilePage() {
                     <ScoreBar label="Project" value={interview.score_project} />
                     <ScoreBar label="Domain" value={interview.score_domain} />
                   </div>
-
-                  {interview.malpractice_flags?.length > 0 ? (
-                    <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                      <p className="text-sm font-medium text-destructive">
-                        {interview.malpractice_flags.length} integrity flag(s)
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                      <ShieldCheck className="h-4 w-4" />
-                      No integrity flags raised
-                    </div>
-                  )}
 
                   <Separator />
 

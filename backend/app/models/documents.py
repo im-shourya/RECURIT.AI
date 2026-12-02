@@ -158,7 +158,6 @@ class Interview(BaseModel):
     score_project: int = 0
     score_domain: int = 0
     total_score: int = 0
-    malpractice_flags: list = Field(default_factory=list)
 
 
 class EmailLogEntry(BaseModel):

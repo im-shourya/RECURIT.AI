@@ -455,7 +455,7 @@ async def get_own_status(submit_token: str):
     introduced.
 
     Deliberately narrow: progress, deadlines and the final outcome, but never
-    the interview score, transcript or malpractice flags. Those are the
+    the interview score or transcript. Those are the
     recruiter's evidence, and showing them mid-process would tell a candidate
     how they are being graded while they are still being graded.
     """

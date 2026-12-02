@@ -222,7 +222,6 @@ async def run(dry_run: bool) -> int:
                 score_project=itv.get("score_project") or 0,
                 score_domain=itv.get("score_domain") or 0,
                 total_score=itv.get("total_score") or 0,
-                malpractice_flags=itv.get("malpractice_flags") or [],
             ) if itv else None,
             email_logs=[
                 EmailLogEntry(

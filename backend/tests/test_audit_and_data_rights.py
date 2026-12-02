@@ -137,12 +137,12 @@ def test_status_route_exists():
 
 def test_status_view_hides_the_recruiter_evidence():
     """
-    Scores, transcript and malpractice flags are the recruiter's evidence.
+    Scores and transcript are the recruiter's evidence.
     Exposing them mid-process would also tell a candidate how they are being
     graded while they are still being graded.
     """
     fields = set(ApplicantStatusView.model_fields)
-    for hidden in ("total_score", "score_intro", "transcript", "malpractice_flags"):
+    for hidden in ("total_score", "score_intro", "transcript"):
         assert hidden not in fields, f"{hidden} must not be visible to the candidate"
 
 
