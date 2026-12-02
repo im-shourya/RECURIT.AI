@@ -25,6 +25,11 @@ except ImportError:
     GEMINI_AVAILABLE = False
 
 
+def resolve_model_name(choice: str) -> str:
+    """Map GEMINI_MODEL (pro|flash) to the model id sent to the API."""
+    return "gemini-3-pro-preview" if choice.lower() == "pro" else "gemini-3-flash-preview"
+
+
 # ============================================================================
 # STRUCTURED OUTPUT SCHEMA - Enforces deterministic, frontend-ready responses
 # ============================================================================
@@ -116,7 +121,7 @@ class GeminiServiceV2:
         
         if GEMINI_AVAILABLE and self.api_key:
             self.client = genai.Client(api_key=self.api_key)
-            self.model_name = 'gemini-3-pro-preview' if gemini_model.lower() == "pro" else 'gemini-3-flash-preview'
+            self.model_name = resolve_model_name(gemini_model)
         else:
             self.using_mock = True
     
