@@ -5,11 +5,6 @@ const config = [
   ...nextVitals,
   ...nextTs,
   {
-    // Fetch-on-mount effects call setState (setLoading) by design; the rule
-    // flags every one of them, so it stays a warning rather than an error.
-    rules: { 'react-hooks/set-state-in-effect': 'warn' },
-  },
-  {
     // Owned by another change; remove this block once that page is typed.
     files: ['app/(dashboard)/dashboard/settings/page.tsx'],
     rules: {

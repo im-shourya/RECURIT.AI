@@ -45,6 +45,7 @@ export function NotificationBell({ className }: { className?: string }) {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount/param change; setState runs after await
     refresh()
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') refresh()
