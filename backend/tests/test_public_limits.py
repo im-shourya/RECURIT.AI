@@ -217,10 +217,21 @@ async def test_apply_never_returns_the_submit_token(drive):
     # The link goes to the applicant's inbox instead.
     assert any("/submit/" in t.kwargs.get("submission_link", "") for t in tasks.tasks)
 
-    # A second apply with the same email neither leaks nor reissues it.
-    with pytest.raises(HTTPException) as exc:
-        await submit_application(drive.link_token, body, BackgroundTasks())
-    assert exc.value.status_code == 400
+    # A second apply reads like the first (#193): same body shape and status,
+    # no token, and the existing link goes back to the inbox only.
+    first_link = next(t.kwargs["submission_link"] for t in tasks.tasks)
+    again = BackgroundTasks()
+    dup = await submit_application(drive.link_token, body, again)
+    assert dup.model_dump().keys() == accepted.model_dump().keys()
+    assert dup.status == accepted.status and dup.email == accepted.email
+    assert [t.kwargs["submission_link"] for t in again.tasks] == [first_link]
+    assert again.tasks[0].kwargs["to_email"] == "victim@example.com"
+
+    # Resends are rate-limited, silently: the response does not change.
+    for _ in range(5):
+        quiet = BackgroundTasks()
+        await submit_application(drive.link_token, body, quiet)
+    assert quiet.tasks == []
 
 
 def test_organisation_facing_responses_never_carry_the_submit_token():

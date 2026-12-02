@@ -99,6 +99,25 @@ async def test_logout_clears_the_cookie(browser, owner):
     assert browser.get("/api/auth/me").status_code == 401
 
 
+def _hint(response) -> str:
+    return next(
+        c.lower() for c in response.headers.get_list("set-cookie")
+        if c.startswith("recruit_signed_in=")
+    )
+
+
+async def test_sign_in_sets_the_presence_hint_for_the_dashboard_proxy(browser, owner):
+    hint = _hint(_sign_in(browser))
+    assert hint.startswith("recruit_signed_in=1;")
+    assert "path=/;" in hint and "httponly" in hint
+
+
+async def test_logout_clears_the_presence_hint(browser, owner):
+    _sign_in(browser)
+    hint = _hint(browser.post("/api/auth/logout", headers=CSRF))
+    assert "max-age=0" in hint and "path=/;" in hint
+
+
 async def test_register_signs_the_new_owner_in(browser, db):
     response = browser.post(
         "/api/auth/register",
