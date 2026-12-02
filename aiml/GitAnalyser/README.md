@@ -103,6 +103,12 @@ GEMINI_MODEL=flash
 # Optional - for higher GitHub API rate limits
 GITHUB_TOKEN=your_github_token_here
 
+# Shared secret sent by callers in the X-Api-Key header (analyze-repo, ask,
+# compare, progress websocket). Required when ENVIRONMENT=production (or on
+# Railway); if unset elsewhere the API is open and a warning is logged.
+GITANALYSER_API_KEY=generate_a_long_random_string
+ENVIRONMENT=development
+
 # Optional - browser origins allowed to call this API, comma-separated.
 # Leave empty if only the bundled page (same origin) uses it. "*" is refused.
 CORS_ALLOWED_ORIGINS=https://recruitai.example.com

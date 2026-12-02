@@ -1,10 +1,11 @@
 """
 WebSocket support for real-time analysis progress updates.
 """
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from typing import Dict, Set
 import asyncio
 import json
+from utils.auth import require_api_key
 from utils.logger import get_logger
 
 router = APIRouter()
@@ -56,7 +57,7 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
-@router.websocket("/ws/analysis/{repo_id}")
+@router.websocket("/ws/analysis/{repo_id}", dependencies=[Depends(require_api_key)])
 async def websocket_analysis_progress(websocket: WebSocket, repo_id: str):
     """
     WebSocket endpoint for real-time analysis progress.

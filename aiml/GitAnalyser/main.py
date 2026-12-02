@@ -5,7 +5,6 @@ Features:
 - Split table architecture
 - Guaranteed persistence
 - Single Gemini call per repo
-- Zero Gemini calls in /api/ask
 - Rate limiting
 - Structured logging
 """
@@ -16,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from dotenv import load_dotenv
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from db.database import init_db
 from db.migration import add_diagram_column
@@ -60,7 +60,6 @@ async def lifespan(app: FastAPI):
     print("  ✅ Status-based async flow (Option A)")
     print("  ✅ Split table storage (normalized)")
     print("  ✅ Single Gemini call per repository")
-    print("  ✅ Zero Gemini calls in /api/ask")
     print("  ✅ Proper SQLite persistence")
     print("  ✅ Idempotent Q&A operations")
     
@@ -92,6 +91,8 @@ app = FastAPI(
 # Add rate limiter
 limiter = get_limiter()
 app.state.limiter = limiter
+# Without this middleware the default limits are never applied.
+app.add_middleware(SlowAPIMiddleware)
 
 # Add rate limit exception handler
 @app.exception_handler(RateLimitExceeded)

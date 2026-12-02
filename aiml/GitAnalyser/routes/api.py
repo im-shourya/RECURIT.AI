@@ -2,6 +2,7 @@
 Production API Routes - Hardened with proper async flow and persistence.
 Implements Option A: Status-based async flow.
 """
+from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
@@ -15,6 +16,8 @@ from models.pydantic_models import (
 from services.analysis_service import AnalysisServiceFinal
 from services.comparative_service import ComparativeAnalysisService
 from services.code_quality_service import CodeQualityAnalyzer
+from utils.auth import require_api_key
+from utils.logger import get_logger
 from utils.rate_limiter import get_limiter
 
 router = APIRouter()
@@ -22,11 +25,14 @@ analysis_service = AnalysisServiceFinal()
 comparative_service = ComparativeAnalysisService()
 code_quality_analyzer = CodeQualityAnalyzer()
 limiter = get_limiter()
+logger = get_logger(__name__)
 
 
-@router.post("/analyze-repo", response_model=AnalyzeRepoResponse)
+@router.post("/analyze-repo", response_model=AnalyzeRepoResponse, dependencies=[Depends(require_api_key)])
+@limiter.limit("5/minute")
 async def analyze_repo(
-    request: AnalyzeRepoRequest,
+    request: Request,
+    payload: AnalyzeRepoRequest,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db)
 ):
@@ -42,14 +48,15 @@ async def analyze_repo(
     """
     try:
         # Validate URL
-        if not request.repo_url or 'github.com' not in request.repo_url:
+        parsed = urlparse(payload.repo_url if '://' in payload.repo_url else f'https://{payload.repo_url}')
+        if parsed.hostname not in ('github.com', 'www.github.com'):
             raise HTTPException(
                 status_code=400,
                 detail="Invalid GitHub repository URL"
             )
         
         # Start analysis (synchronous setup)
-        result = await analysis_service.start_analysis(request.repo_url, db)
+        result = await analysis_service.start_analysis(payload.repo_url, db)
         
         repo_id = result['repo_id']
         
@@ -63,9 +70,7 @@ async def analyze_repo(
                 try:
                     await analysis_service.execute_analysis(repo_id, bg_db)
                 except Exception as e:
-                    print(f"Background analysis error: {str(e)}")
-                    import traceback
-                    traceback.print_exc()
+                    logger.error("Background analysis error", error=str(e))
         
         background_tasks.add_task(background_analysis)
         
@@ -80,9 +85,10 @@ async def analyze_repo(
     except HTTPException:
         raise
     except Exception as e:
+        logger.error("Failed to start analysis", error=str(e))
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to start analysis: {str(e)}"
+            detail="Failed to start analysis"
         )
 
 
@@ -107,9 +113,10 @@ async def get_analysis_status(
         status = await analysis_service.get_status(repo_id, db)
         return status
     except Exception as e:
+        logger.error("Failed to get status", error=str(e))
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to get status: {str(e)}"
+            detail="Failed to get status"
         )
 
 
@@ -133,15 +140,18 @@ async def get_analysis(
         # Analysis not completed or not found
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
+        logger.error("Failed to retrieve analysis", error=str(e))
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to retrieve analysis: {str(e)}"
+            detail="Failed to retrieve analysis"
         )
 
 
-@router.post("/ask", response_model=AskQuestionResponse)
+@router.post("/ask", response_model=AskQuestionResponse, dependencies=[Depends(require_api_key)])
+@limiter.limit("20/minute")
 async def ask_question(
-    request: AskQuestionRequest,
+    request: Request,
+    payload: AskQuestionRequest,
     db: AsyncSession = Depends(get_db)
 ):
     """
@@ -150,17 +160,17 @@ async def ask_question(
     Requirements:
     - Analysis MUST be completed first
     - Returns 400 if analysis not completed
-    - ZERO Gemini calls (uses stored data only)
+    - Makes one Gemini call per question (falls back to keyword answers if unavailable)
     - Idempotent and deterministic
     """
     try:
         # Check status first
-        status = await analysis_service.get_status(request.repo_id, db)
+        status = await analysis_service.get_status(payload.repo_id, db)
         
         if status['status'] == 'not_found':
             raise HTTPException(
                 status_code=404,
-                detail=f"Repository not found: {request.repo_id}"
+                detail=f"Repository not found: {payload.repo_id}"
             )
         
         if status['status'] == 'processing':
@@ -177,8 +187,8 @@ async def ask_question(
         
         # Status is 'completed' - safe to answer
         result = await analysis_service.answer_question(
-            request.repo_id,
-            request.question,
+            payload.repo_id,
+            payload.question,
             db
         )
         
@@ -194,9 +204,10 @@ async def ask_question(
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
+        logger.error("Failed to answer question", error=str(e))
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to answer question: {str(e)}"
+            detail="Failed to answer question"
         )
 
 
@@ -229,7 +240,7 @@ class CompareRequest(BaseModel):
     comparison_type: str = "tech_stack"  # tech_stack, architecture, complexity
 
 
-@router.post("/compare")
+@router.post("/compare", dependencies=[Depends(require_api_key)])
 @limiter.limit("5/minute")
 async def compare_repositories(
     request: Request,
@@ -254,9 +265,10 @@ async def compare_repositories(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        logger.error("Comparison failed", error=str(e))
         raise HTTPException(
             status_code=500,
-            detail=f"Comparison failed: {str(e)}"
+            detail="Comparison failed"
         )
 
 
@@ -313,7 +325,8 @@ async def get_code_quality(
     except HTTPException:
         raise
     except Exception as e:
+        logger.error("Failed to analyze code quality", error=str(e))
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to analyze code quality: {str(e)}"
+            detail="Failed to analyze code quality"
         )

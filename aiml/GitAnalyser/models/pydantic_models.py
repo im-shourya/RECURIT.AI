@@ -18,7 +18,7 @@ class AnalyzeRepoResponse(BaseModel):
 
 class AskQuestionRequest(BaseModel):
     repo_id: str
-    question: str
+    question: str = Field(..., min_length=1, max_length=1000)
 
 
 class AskQuestionResponse(BaseModel):
