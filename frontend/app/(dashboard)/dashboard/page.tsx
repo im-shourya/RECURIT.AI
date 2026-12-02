@@ -29,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import { api, type DriveResponse, type DriveDetailResponse, type ApplicantResponse } from '@/lib/api'
+import { api, type AnalyticsResponse, type DriveResponse, type DriveDetailResponse, type ApplicantResponse } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 
 const containerVariants = {
@@ -51,25 +51,24 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const [drives, setDrives] = useState<DriveResponse[]>([])
   const [allApplicants, setAllApplicants] = useState<(ApplicantResponse & { driveName?: string })[]>([])
+  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function fetchData() {
       try {
-        const drivesData = await api.listDrives()
+        // Two requests total; the list endpoint already embeds the interview.
+        const [drivesData, page, totals] = await Promise.all([
+          api.listDrives(),
+          api.listApplicants({ limit: 100 }),
+          api.getAnalytics(),
+        ])
         setDrives(drivesData)
-
-        // Fetch detail for each drive to get applicants
-        const applicants: (ApplicantResponse & { driveName?: string })[] = []
-        for (const d of drivesData.slice(0, 5)) {
-          try {
-            const detail = await api.getDrive(d.id)
-            for (const a of detail.applicants) {
-              applicants.push({ ...a, driveName: d.name })
-            }
-          } catch { /* skip */ }
-        }
-        setAllApplicants(applicants)
+        setAnalytics(totals)
+        const names = new Map(drivesData.map((d) => [d.id, d.name]))
+        setAllApplicants(
+          page.items.map((a) => ({ ...a, driveName: names.get(a.drive_id) })),
+        )
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err)
       } finally {
@@ -82,11 +81,10 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     const activeDrives = drives.filter(d => d.status === 'active').length
     const totalApplicants = drives.reduce((sum, d) => sum + d.applicant_count, 0)
-    const interviewed = allApplicants.filter(a => a.interview?.ended_at).length
-    const scores = allApplicants
-      .filter(a => a.interview?.total_score)
-      .map(a => a.interview!.total_score)
-    const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0
+    // Counts and the average come from the analytics endpoint, so they cover
+    // every applicant, not just the latest page.
+    const interviewed = analytics?.total_interviews ?? 0
+    const avgScore = analytics?.avg_score ?? 0
 
     return [
       {
@@ -104,17 +102,17 @@ export default function DashboardPage() {
       {
         title: 'Interviews Completed',
         value: interviewed,
-        change: `${allApplicants.length - interviewed} pending`,
+        change: `${Math.max(totalApplicants - interviewed, 0)} not yet completed`,
         icon: Brain,
       },
       {
-        title: 'Avg. Score',
+        title: 'Avg. Answered',
         value: avgScore ? `${avgScore}%` : '—',
-        change: scores.length > 0 ? `From ${scores.length} interviews` : 'No data yet',
+        change: interviewed > 0 ? `From ${interviewed} interviews` : 'No data yet',
         icon: TrendingUp,
       },
     ]
-  }, [drives, allApplicants])
+  }, [drives, analytics])
 
   const recentDrives = drives.slice(0, 3)
   const recentApplicants = allApplicants.slice(0, 4)
@@ -305,7 +303,7 @@ function StatusBadge({ status }: { status: string }) {
   }
 
   return (
-    <Badge variant="outline" className={`text-[11px] px-2 py-0.5 font-medium ${config.className}`}>
+    <Badge variant="outline" className={`text-xs px-2 py-0.5 font-medium ${config.className}`}>
       {config.label}
     </Badge>
   )

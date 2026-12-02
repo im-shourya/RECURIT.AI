@@ -54,7 +54,7 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
-  const { user, isLoading, logout, switchOrganisation } = useAuth()
+  const { user, isLoading, error, logout, switchOrganisation } = useAuth()
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
 
@@ -62,6 +62,15 @@ export default function DashboardLayout({
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Spinner className="h-8 w-8 text-primary" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 text-center">
+        <p className="text-sm text-muted-foreground">We couldn&apos;t reach the server.</p>
+        <Button variant="outline" onClick={() => window.location.reload()}>Try again</Button>
       </div>
     )
   }
@@ -178,6 +187,7 @@ export default function DashboardLayout({
 
       {/* Main Content */}
       <main
+        id="main-content"
         className={cn(
           "transition-all duration-300",
           isCollapsed ? "lg:pl-16" : "lg:pl-64"
