@@ -71,6 +71,22 @@ def test_reset_enforces_password_minimum_length():
     assert ResetPasswordRequest(token=plaintext, new_password="longenough1")
 
 
+def test_passwords_past_bcrypts_72_bytes_are_a_validation_error():
+    """bcrypt raises on more than 72 bytes; that must be a 422, not a 500."""
+    plaintext, _ = generate_reset_token()
+    # 40 characters, but 80 bytes once encoded: under the length cap, over bcrypt's.
+    with pytest.raises(ValidationError, match="72 bytes"):
+        ResetPasswordRequest(token=plaintext, new_password="é" * 40)
+    assert ResetPasswordRequest(token=plaintext, new_password="é" * 36)
+
+
+def test_an_overlong_password_at_sign_in_is_refused_cleanly(db):
+    response = client.post(
+        "/api/auth/login", json={"email": "owner@example.com", "password": "a" * 73}
+    )
+    assert response.status_code == 422
+
+
 def test_reset_rejects_an_implausibly_short_token():
     """Blocks trivially short guesses before they ever reach a DB lookup."""
     with pytest.raises(ValidationError):
