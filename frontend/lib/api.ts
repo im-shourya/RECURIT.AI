@@ -165,9 +165,8 @@ export interface ApplicantResponse {
 /**
  * The response to a successful application.
  *
- * Separate from ApplicantResponse because it carries `submit_token` — the
- * candidate's own capability token, which must not appear in the
- * organisation-facing list and detail responses.
+ * Never carries the submit token: whoever typed the email address is not
+ * proven to own it, so the token only travels by email.
  */
 export interface ApplyAcceptedResponse {
   id: string;
@@ -176,7 +175,6 @@ export interface ApplyAcceptedResponse {
   email: string;
   status: string;
   applied_at: string;
-  submit_token: string;
 }
 
 /**

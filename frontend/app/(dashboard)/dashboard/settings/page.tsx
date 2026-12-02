@@ -58,7 +58,7 @@ export default function SettingsPage() {
   const loadProfile = useCallback(async () => {
     try {
       setProfile(await api.getMe())
-    } catch (err: any) {
+    } catch {
       toast.error('Failed to load organisation profile')
     } finally {
       setLoading(false)
@@ -79,8 +79,8 @@ export default function SettingsPage() {
     try {
       setProfile(await api.uploadLogo(file))
       toast.success('Logo updated')
-    } catch (err: any) {
-      toast.error('Could not upload the logo', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not upload the logo', { description: (err as Error).message })
     } finally {
       setUploadingLogo(false)
     }
@@ -91,8 +91,8 @@ export default function SettingsPage() {
     try {
       setProfile(await api.removeLogo())
       toast.success('Logo removed')
-    } catch (err: any) {
-      toast.error('Could not remove the logo', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not remove the logo', { description: (err as Error).message })
     } finally {
       setUploadingLogo(false)
     }
@@ -119,8 +119,8 @@ export default function SettingsPage() {
       toast.success('Password changed', {
         description: 'You have been signed out everywhere else.',
       })
-    } catch (err: any) {
-      toast.error('Could not change the password', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not change the password', { description: (err as Error).message })
     } finally {
       setChangingPassword(false)
     }
@@ -134,8 +134,8 @@ export default function SettingsPage() {
       toast.success('Organisation deleted')
       await logout()
       router.push('/')
-    } catch (err: any) {
-      toast.error('Could not delete the organisation', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not delete the organisation', { description: (err as Error).message })
     } finally {
       setDeleting(false)
     }
@@ -155,8 +155,8 @@ export default function SettingsPage() {
       })
       setProfile(updated)
       toast.success('Settings saved successfully!')
-    } catch (err: any) {
-      toast.error('Failed to save settings', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Failed to save settings', { description: (err as Error).message })
     } finally {
       setSaving(false)
     }
@@ -250,6 +250,7 @@ export default function SettingsPage() {
                  </Label>
                  <Input 
                    id="name" 
+                   disabled={!canEdit}
                    value={profile.name} 
                    onChange={e => setProfile({ ...profile, name: e.target.value })} 
                  />
@@ -269,6 +270,7 @@ export default function SettingsPage() {
                </Label>
                <Textarea 
                  id="description" 
+                 disabled={!canEdit}
                  value={profile.description} 
                  onChange={e => setProfile({ ...profile, description: e.target.value })} 
                  rows={4} 
@@ -291,6 +293,7 @@ export default function SettingsPage() {
                </Label>
                <Input 
                  id="tags" 
+                 disabled={!canEdit}
                  value={profile.domain_tags.join(', ')} 
                  onChange={e => setProfile({ ...profile, domain_tags: e.target.value.split(',').map(t => t.trim()).filter(Boolean) })} 
                  placeholder="Engineering, Marketing, Data Science..." 

@@ -276,15 +276,8 @@ class ApplyAcceptedResponse(BaseModel):
     """
     What a candidate gets back when their application is accepted.
 
-    Deliberately separate from ApplicantResponse so that `submit_token` can be
-    returned here without also appearing in the organisation-facing list and
-    detail responses, where it would hand every team member a capability token
-    for every candidate.
-
-    The token goes to the person who just applied, which is exactly who should
-    hold it — it is already emailed to them in the clear. Returning it here is
-    what lets the client show a status link, so a bounced confirmation email is
-    no longer the end of their application.
+    Never carries the submit token: the caller has not proven they own the
+    email address, so the token is only ever delivered to that inbox.
     """
     id: UUID
     drive_id: UUID
@@ -292,7 +285,6 @@ class ApplyAcceptedResponse(BaseModel):
     email: str
     status: str
     applied_at: datetime
-    submit_token: str = ""
 
 
 class ApplicantStatusView(BaseModel):

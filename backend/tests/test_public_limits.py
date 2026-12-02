@@ -199,15 +199,28 @@ async def test_drive_applicants_are_paginated_and_scoped(drive, applicant, other
 # ──────────────────────────────────────────────
 # The candidate's own status link
 #
-# The emailed link used to be the only copy of the submit token a candidate
-# ever received, so a bounced confirmation ended their application silently.
-# The apply response now carries it — but only that response.
+# Whoever calls apply has not proven they own the email address, so the
+# submit token only ever travels to that inbox (#174).
 # ──────────────────────────────────────────────
-def test_apply_response_returns_the_submit_token():
-    """Without this the client cannot show a status link at all."""
-    from app.models.schemas import ApplyAcceptedResponse
+@pytest.mark.asyncio
+async def test_apply_never_returns_the_submit_token(drive):
+    from fastapi import BackgroundTasks
 
-    assert "submit_token" in ApplyAcceptedResponse.model_fields
+    from app.models.schemas import ApplyAcceptedResponse, ApplyRequest
+    from app.routers.applicants import submit_application
+
+    assert "submit_token" not in ApplyAcceptedResponse.model_fields
+    body = ApplyRequest(name="Victim", email="victim@example.com")
+    tasks = BackgroundTasks()
+    accepted = await submit_application(drive.link_token, body, tasks)
+    assert "submit_token" not in accepted.model_dump()
+    # The link goes to the applicant's inbox instead.
+    assert any("/submit/" in t.kwargs.get("submission_link", "") for t in tasks.tasks)
+
+    # A second apply with the same email neither leaks nor reissues it.
+    with pytest.raises(HTTPException) as exc:
+        await submit_application(drive.link_token, body, BackgroundTasks())
+    assert exc.value.status_code == 400
 
 
 def test_organisation_facing_responses_never_carry_the_submit_token():

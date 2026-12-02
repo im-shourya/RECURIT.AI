@@ -341,7 +341,7 @@ These are the ones you are most likely to set:
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For GitHub sign-in | Register `<FRONTEND_URL>/api/auth/oauth/github/callback` as the callback URL |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | For email | Without them, emails are logged instead of sent. In production each skipped email is recorded as failed |
 | `S3_BUCKET_NAME`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | For uploads | `S3_ENDPOINT_URL` for MinIO or other S3-compatible stores |
-| `REDIS_URL` | — | Shared rate-limit counters. Without it, limits are counted per process |
+| `REDIS_URL` | — | Shared rate-limit counters. Without it, limits are counted per process (N workers = N times looser); production logs an ERROR at startup and on each failed probe |
 | `TRUST_PROXY_HEADERS` | Behind a proxy | Read the client IP from `X-Forwarded-For` |
 | `SENTRY_DSN` | — | Error tracking. Empty disables it |
 

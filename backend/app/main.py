@@ -19,7 +19,7 @@ from app.routers import (
     oauth, team,
 )
 from app.security_headers import SecurityHeadersMiddleware
-from app.services import email_outbox, email_service
+from app.services import email_outbox, email_service, rate_limit
 
 settings = get_settings()
 
@@ -42,6 +42,12 @@ async def lifespan(app: FastAPI):
         log.error(
             "RESEND_API_KEY or RESEND_FROM_EMAIL is not set: no email will be "
             "sent, and every message will be recorded as failed"
+        )
+
+    if settings.is_production and not rate_limit.uses_redis():
+        logging.getLogger("recruit.ratelimit").error(
+            "REDIS_URL is unset or unreachable: rate limits are per-process, "
+            "so with N workers every limit (sign-in included) is N times looser"
         )
 
     sweeper_stop = asyncio.Event()
