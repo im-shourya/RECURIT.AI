@@ -69,7 +69,7 @@ export default function DashboardLayout({
   if (error) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 text-center">
-        <p className="text-sm text-muted-foreground">We couldn't reach the server.</p>
+        <p className="text-sm text-muted-foreground">We couldn&apos;t reach the server.</p>
         <Button variant="outline" onClick={() => window.location.reload()}>Try again</Button>
       </div>
     )
