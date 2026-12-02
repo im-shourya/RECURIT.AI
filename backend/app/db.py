@@ -7,6 +7,7 @@ session to open and close: documents are fetched through the model classes
 directly.
 """
 
+import hashlib
 import logging
 from datetime import timezone
 from typing import Optional
@@ -51,8 +52,19 @@ async def connect() -> None:
     )
 
     database = _client[settings.MONGODB_DB]
-    await drop_superseded_indexes(database)
-    await init_beanie(database=database, document_models=ALL_DOCUMENTS)
+    state = await database[STATE_COLLECTION].find_one({"_id": "state"}) or {}
+    # Index work only runs when the declared indexes changed since last boot.
+    fingerprint = index_fingerprint()
+    reindex = state.get("indexes") != fingerprint
+    if reindex:
+        await drop_superseded_indexes(database)
+    await init_beanie(
+        database=database, document_models=ALL_DOCUMENTS, skip_indexes=not reindex
+    )
+    version = await run_migrations(database, state.get("version", 0))
+    await database[STATE_COLLECTION].update_one(
+        {"_id": "state"}, {"$set": {"indexes": fingerprint, "version": version}}, upsert=True
+    )
     log.info("connected to MongoDB", extra={"database": settings.MONGODB_DB})
 
 
@@ -87,6 +99,47 @@ async def drop_superseded_indexes(database) -> None:
             if name in existing:
                 await database[collection].drop_index(name)
                 log.info("dropped superseded index", extra={"collection": collection, "index": name})
+
+
+STATE_COLLECTION = "schema_migrations"
+
+
+def index_fingerprint() -> str:
+    """Changes whenever a declared (or retired) index changes."""
+    declared = [
+        f"{d.__name__}:{m.document}"
+        for d in ALL_DOCUMENTS
+        for m in getattr(d.Settings, "indexes", [])
+    ]
+    return hashlib.sha256(repr((sorted(declared), SUPERSEDED_INDEXES)).encode()).hexdigest()
+
+
+async def _backfill_outbox_org_id(database) -> None:
+    """
+    Older outbox rows were written without org_id, so deleting an organisation
+    could not find them. Derive it from the applicant whose email log names the
+    row. Rows no applicant owns are system mail (resets, invites) and stay.
+    """
+    async for applicant in database["applicants"].find(
+        {"email_logs.outbox_id": {"$exists": True}}, {"org_id": 1, "email_logs.outbox_id": 1}
+    ):
+        ids = [e["outbox_id"] for e in applicant["email_logs"] if e.get("outbox_id")]
+        await database["email_outbox"].update_many(
+            {"_id": {"$in": ids}, "org_id": None}, {"$set": {"org_id": applicant["org_id"]}}
+        )
+
+
+# Append only: a migration's position is its version number.
+MIGRATIONS = [_backfill_outbox_org_id]
+
+
+async def run_migrations(database, applied: int) -> int:
+    """Run migrations newer than `applied`; returns the new version."""
+    for number, migration in enumerate(MIGRATIONS, start=1):
+        if number > applied:
+            await migration(database)
+            log.info("migration applied", extra={"migration": migration.__name__})
+    return len(MIGRATIONS)
 
 
 async def disconnect() -> None:
