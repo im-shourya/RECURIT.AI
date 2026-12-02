@@ -178,6 +178,7 @@ export default function DashboardLayout({
 
       {/* Main Content */}
       <main
+        id="main-content"
         className={cn(
           "transition-all duration-300",
           isCollapsed ? "lg:pl-16" : "lg:pl-64"
