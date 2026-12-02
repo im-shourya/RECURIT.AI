@@ -224,6 +224,12 @@ class User(Document):
     # issued before the bump, which is how a password change revokes a token
     # an attacker may already hold.
     token_version: int = 0
+    # False only for a password signup whose owner has not yet proved the
+    # address (reset link, invitation link or a provider's verified email).
+    # Such a credential could have been set by anyone who typed the address,
+    # so sign-in with a provider refuses to open it. Defaults to True so
+    # memberships stored before this field existed keep working.
+    email_verified: bool = True
     created_at: datetime = Field(default_factory=_now)
     last_login_at: Optional[datetime] = None
 

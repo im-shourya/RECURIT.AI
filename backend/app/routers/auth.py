@@ -53,6 +53,7 @@ from app.services.auth_service import (
     get_current_user,
     hash_password,
     hash_reset_token,
+    memberships_for,
     set_password,
     set_session_cookie,
     verify_password,
@@ -63,6 +64,11 @@ from app.services.rate_limit import RateLimit
 settings = get_settings()
 log = logging.getLogger("recruit.auth")
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+# Per address, on top of the per-caller limit on the route: a password guesser
+# spread over many addresses still meets this one. Only failures count, so
+# the real owner signing in normally never uses it up.
+_login_per_email = RateLimit("login_email", limit=20, window_seconds=900)
 
 
 # ──────────────────────────────────────────────
@@ -101,6 +107,9 @@ async def register(body: OrgRegisterRequest, response: Response):
         email=body.email,
         password_hash=hash_password(body.password),
         role=UserRole.OWNER,
+        # Typing an address proves nothing. A new organisation added by
+        # someone who already proved theirs inherits that proof.
+        email_verified=bool(existing) and existing[0].email_verified,
     )
     await owner.insert()
 
@@ -131,6 +140,8 @@ async def login(body: OrgLoginRequest, response: Response):
     Sets the session cookie and returns the profile. The token itself is
     never in the body: anything a script can read, an XSS can steal.
     """
+    _login_per_email.refuse_if_exhausted(body.email)
+
     # An invited member who has not set a password has no hash, so a pending
     # invitation is never a match. It fails exactly like a wrong password, so
     # the response cannot be used to work out which addresses have an
@@ -152,6 +163,7 @@ async def login(body: OrgLoginRequest, response: Response):
                 entity_id=m.id,
                 entity_label=m.email,
             )
+        _login_per_email.check(body.email)
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     active = [m for m in memberships if m.is_active]
@@ -205,7 +217,9 @@ async def switch_organisation(
     active membership of theirs answers 404, so this cannot be used to find
     out which organisations exist.
     """
-    target = await User.find_one(User.email == user.email, User.org_id == body.org_id)
+    target = next(
+        (m for m in await memberships_for(user.email) if m.org_id == body.org_id), None
+    )
     org = await Organisation.get(body.org_id) if target else None
     if not target or target.password_hash is None or not target.is_active or not org:
         raise HTTPException(status_code=404, detail="Organisation not found")
@@ -471,7 +485,7 @@ async def forgot_password(body: ForgotPasswordRequest, background_tasks: Backgro
     # Any one membership will do: accepted memberships share a password, so
     # resetting through one resets them all. An accepted one is preferred so
     # the link does not quietly accept a pending invitation instead.
-    candidates = await User.find(User.email == body.email).to_list()
+    candidates = await memberships_for(body.email)
     candidates.sort(key=lambda m: m.password_hash is None)
     user = candidates[0] if candidates else None
 
@@ -545,7 +559,8 @@ async def reset_password(body: ResetPasswordRequest):
     user.is_active = True
     # Someone resetting may believe an attacker has their session, so every
     # existing token stops working, in every organisation they belong to.
-    await set_password(user, body.new_password)
+    # The link was mailed to the address, so using it proves the address.
+    await set_password(user, body.new_password, proves_email=True)
 
     # Burn the token before returning, so a replayed link cannot set the
     # password a second time.

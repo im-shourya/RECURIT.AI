@@ -8,7 +8,7 @@ from typing import Annotated, Optional
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
 MAX_URL_LENGTH = 2048
 
@@ -21,6 +21,20 @@ LONG_TEXT = 5_000
 TASK_TEXT = 20_000
 MAX_TAGS = 30
 Tag = Annotated[str, Field(max_length=50)]
+# Accounts are found by email, so every way in must agree on one spelling of
+# an address. Otherwise "A@x.com" and "a@x.com" become two people.
+AccountEmail = Annotated[EmailStr, AfterValidator(str.lower)]
+
+
+def _fits_bcrypt(value: str) -> str:
+    # bcrypt reads at most 72 bytes and the library raises past that, which
+    # would surface as a 500. 128 characters can be far more bytes than 72.
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Password must be at most 72 bytes (fewer for non-ASCII characters)")
+    return value
+
+
+Password = Annotated[str, AfterValidator(_fits_bcrypt)]
 GITHUB_HOSTS = frozenset({"github.com", "www.github.com"})
 
 
@@ -56,10 +70,10 @@ def web_url(value: Optional[str], *, github: bool = False) -> Optional[str]:
 # ══════════════════════════════════════════════
 class OrgRegisterRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=255)
-    email: EmailStr
+    email: AccountEmail
     # Same bounds as a password change or reset. Signup used to accept six
     # characters, which made the owner's password the weakest in the system.
-    password: str = Field(..., min_length=8, max_length=128)
+    password: Password = Field(..., min_length=8, max_length=128)
     description: str = Field("", max_length=LONG_TEXT)
     domain_tags: list[Tag] = Field([], max_length=MAX_TAGS)
     logo_url: str = ""
@@ -71,8 +85,8 @@ class OrgRegisterRequest(BaseModel):
 
 
 class OrgLoginRequest(BaseModel):
-    email: EmailStr
-    password: str
+    email: AccountEmail
+    password: Password
 
 
 class MembershipSummary(BaseModel):
@@ -113,12 +127,12 @@ class OrgProfileResponse(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    email: AccountEmail
 
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=16, max_length=256)
-    new_password: str = Field(..., min_length=8, max_length=128)
+    new_password: Password = Field(..., min_length=8, max_length=128)
 
 
 class AccountDeleteRequest(BaseModel):
@@ -126,13 +140,13 @@ class AccountDeleteRequest(BaseModel):
     Deleting an organisation is irreversible and takes every candidate with
     it, so the password is required even though the caller is signed in.
     """
-    current_password: str = Field(..., min_length=1)
+    current_password: Password = Field(..., min_length=1)
     confirm: bool = Field(..., description="Must be true")
 
 
 class PasswordChangeRequest(BaseModel):
-    current_password: str = Field(..., min_length=1)
-    new_password: str = Field(..., min_length=8, max_length=128)
+    current_password: Password = Field(..., min_length=1)
+    new_password: Password = Field(..., min_length=8, max_length=128)
 
 
 class OrgProfileUpdate(BaseModel):
@@ -491,7 +505,7 @@ class TeamMemberResponse(BaseModel):
 
 class TeamInviteRequest(BaseModel):
     name: str = Field("", max_length=255)
-    email: EmailStr
+    email: AccountEmail
     # owner is excluded: ownership is transferred, never granted by invitation.
     role: str = Field("member", pattern="^(admin|member)$")
 

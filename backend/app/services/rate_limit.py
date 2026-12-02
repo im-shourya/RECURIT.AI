@@ -12,9 +12,10 @@ Two backends:
   - process memory otherwise, which is approximate (with N workers the
     effective limit is roughly N times configured) but needs no infrastructure
 
-The backend is chosen once at startup. If Redis is configured but unreachable
-the limiter falls back to memory rather than failing closed: a rate limiter
-that cannot reach its store should degrade, not take sign-in down with it.
+If Redis is configured but unreachable the limiter falls back to memory
+rather than failing closed: a rate limiter that cannot reach its store should
+degrade, not take sign-in down with it. The probe is retried after a short
+cooldown, so a Redis restart does not leave a worker on memory for good.
 """
 
 from __future__ import annotations
@@ -34,22 +35,23 @@ settings = get_settings()
 _buckets: dict[str, tuple[float, int]] = defaultdict(lambda: (0.0, 0))
 _lock = threading.Lock()
 
-# Lazily resolved Redis client; False means "checked and unavailable", so the
-# probe runs once rather than on every request.
+# Lazily resolved Redis client. After a failed probe, no new probe runs until
+# _redis_retry_at, so an outage costs one connect timeout per cooldown rather
+# than one per request.
 _redis_client = None
+_redis_retry_at = 0.0
+REDIS_RETRY_SECONDS = 30
+
+_logged_forwarded = False
 
 
 def _redis():
     """Return a working Redis client, or None."""
-    global _redis_client
+    global _redis_client, _redis_retry_at
 
-    if _redis_client is False:
-        return None
     if _redis_client is not None:
         return _redis_client
-
-    if not settings.REDIS_URL:
-        _redis_client = False
+    if not settings.REDIS_URL or time.monotonic() < _redis_retry_at:
         return None
 
     try:
@@ -69,7 +71,7 @@ def _redis():
             "Redis unavailable, rate limiting falls back to process memory",
             extra={"error": type(exc).__name__},
         )
-        _redis_client = False
+        _redis_retry_at = time.monotonic() + REDIS_RETRY_SECONDS
         return None
 
 
@@ -103,11 +105,24 @@ def client_identifier(request: Request) -> str:
     instead lump all users under the proxy's own address. Which is correct
     depends on the deployment, so it is a setting rather than a guess.
     """
+    global _logged_forwarded
+
     if settings.TRUST_PROXY_HEADERS:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
-            # Left-most entry is the original client.
-            return forwarded.split(",")[0].strip()
+            if not _logged_forwarded:
+                # Once per process, so TRUSTED_PROXY_HOPS can be checked
+                # against what the deployment really sends.
+                _logged_forwarded = True
+                logging.getLogger("recruit.ratelimit").debug(
+                    "first X-Forwarded-For seen", extra={"x_forwarded_for": forwarded}
+                )
+            # Each of our proxies appended one entry, so the client is
+            # TRUSTED_PROXY_HOPS from the right. Entries further left came
+            # from the caller and can be forged.
+            entries = forwarded.split(",")
+            hops = max(1, min(settings.TRUSTED_PROXY_HOPS, len(entries)))
+            return entries[-hops].strip()
 
     return request.client.host if request.client else "unknown"
 
@@ -129,12 +144,25 @@ def _check(key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
         return True, int(window_seconds - (now - started)) + 1
 
 
+def _used(key: str, window_seconds: int) -> int:
+    """Hits counted against `key` in its current window, without adding one."""
+    client = _redis()
+    if client is not None:
+        try:
+            return int(client.get(f"ratelimit:{key}") or 0)
+        except Exception:
+            pass
+    started, count = _buckets.get(key, (0.0, 0))
+    return count if time.monotonic() - started < window_seconds else 0
+
+
 def reset() -> None:
     """Clear all counters. Used by tests."""
-    global _redis_client
+    global _redis_client, _redis_retry_at
     with _lock:
         _buckets.clear()
     _redis_client = None
+    _redis_retry_at = 0.0
 
 
 class RateLimit:
@@ -172,10 +200,32 @@ class RateLimit:
         return client_identifier(request)
 
     def __call__(self, request: Request) -> None:
+        self.check(self._subject(request))
+
+    def refuse_if_exhausted(self, subject: str) -> None:
+        """
+        Raise 429 if `subject` has used its window, without counting a hit.
+        Pairs with check() for limits that count only failures.
+        """
+        if settings.RATE_LIMIT_ENABLED and (
+            _used(f"{self.name}:{subject}", self.window_seconds) >= self.limit
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Please wait and try again.",
+                headers={"Retry-After": str(self.window_seconds)},
+            )
+
+    def check(self, subject: str) -> None:
+        """
+        Count one hit against `subject`. Called directly by handlers whose
+        unit of abuse is only known after parsing the body, such as the email
+        a sign-in is attempted against.
+        """
         if not settings.RATE_LIMIT_ENABLED:
             return
 
-        key = f"{self.name}:{self._subject(request)}"
+        key = f"{self.name}:{subject}"
 
         client = _redis()
         if client is not None:

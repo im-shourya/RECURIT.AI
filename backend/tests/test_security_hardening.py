@@ -213,13 +213,33 @@ def test_forwarded_header_is_ignored_unless_proxies_are_trusted(monkeypatch):
     assert rate_limit.client_identifier(_Req()) == "1.2.3.4"
 
 
-def test_forwarded_header_is_used_when_proxies_are_trusted(monkeypatch):
-    monkeypatch.setattr(settings, "TRUST_PROXY_HEADERS", True)
-
+def _forwarded(value):
     class _Req:
-        headers = {"x-forwarded-for": "9.9.9.9, 10.0.0.1"}
+        headers = {"x-forwarded-for": value} if value else {}
 
         class client:
             host = "1.2.3.4"
 
-    assert rate_limit.client_identifier(_Req()) == "9.9.9.9"
+    return _Req()
+
+
+def test_forwarded_header_is_used_when_proxies_are_trusted(monkeypatch):
+    monkeypatch.setattr(settings, "TRUST_PROXY_HEADERS", True)
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 1)
+
+    # The proxy appends the address it saw; anything left of it is whatever
+    # the caller chose to send, so trusting it would let them pick a bucket.
+    assert rate_limit.client_identifier(_forwarded("9.9.9.9, 10.0.0.1")) == "10.0.0.1"
+
+
+def test_two_proxy_hops_skip_the_inner_proxys_address(monkeypatch):
+    """Vercel rewrite then Render: the right-most entry is Vercel's egress."""
+    monkeypatch.setattr(settings, "TRUST_PROXY_HEADERS", True)
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 2)
+
+    forged_client_vercel = "6.6.6.6, 203.0.113.7, 76.76.21.1"
+    assert rate_limit.client_identifier(_forwarded(forged_client_vercel)) == "203.0.113.7"
+    # Fewer entries than hops: the left-most is the best there is.
+    assert rate_limit.client_identifier(_forwarded("203.0.113.7")) == "203.0.113.7"
+    # No header at all: the socket peer.
+    assert rate_limit.client_identifier(_forwarded("")) == "1.2.3.4"
