@@ -51,10 +51,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
     <div>
       <div className="flex items-baseline justify-between mb-1.5">
         <span className="text-sm text-muted-foreground">{label}</span>
-        {/* The API scores each round as answers given out of 3, times 100. */}
-        <span className="text-sm font-semibold tabular-nums">
-          Answered {Math.round((value * 3) / 100)}/3
-        </span>
+        <span className="text-sm font-semibold tabular-nums">{value}% answered</span>
       </div>
       <div className="h-1.5 rounded-full bg-muted overflow-hidden">
         <div
