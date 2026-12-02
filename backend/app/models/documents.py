@@ -300,6 +300,8 @@ class Applicant(Document):
                 ("applied_at", pymongo.DESCENDING),
             ]),
             pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("status", pymongo.ASCENDING)]),
+            # The org-wide applicant list sorts by applied_at.
+            pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("applied_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("drive_id", pymongo.ASCENDING)]),
             pymongo.IndexModel([("email", pymongo.ASCENDING)]),
             # Replaces UNIQUE (drive_id, email): the apply handler checks
