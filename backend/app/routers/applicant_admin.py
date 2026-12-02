@@ -819,9 +819,7 @@ async def delete_applicant(
         detail={"drive": await _drive_name(applicant), "stored_files": len(keys)},
     )
 
-    await cascade.delete_applicant_notifications(applicant.id)
-    await cascade.delete_applicant_outbox(applicant)
-    await applicant.delete()
+    await cascade.delete_applicant(applicant)
 
     # After the document is gone: a storage error must not leave the record in
     # place, and an orphaned object is recoverable where a half-deleted

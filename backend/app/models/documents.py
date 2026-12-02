@@ -90,6 +90,8 @@ class EmailStatus(str, Enum):
     SENDING = "sending"  # claimed by one worker; reclaimed if the lease lapses
     SENT = "sent"
     FAILED = "failed"
+    BOUNCED = "bounced"  # accepted by Resend, then rejected by the recipient's server
+    COMPLAINED = "complained"  # recipient marked it as spam
 
 
 class UserRole(str, Enum):
