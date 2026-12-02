@@ -42,6 +42,8 @@ _redis_client = None
 _redis_retry_at = 0.0
 REDIS_RETRY_SECONDS = 30
 
+_logged_forwarded = False
+
 
 def _redis():
     """Return a working Redis client, or None."""
@@ -103,12 +105,24 @@ def client_identifier(request: Request) -> str:
     instead lump all users under the proxy's own address. Which is correct
     depends on the deployment, so it is a setting rather than a guess.
     """
+    global _logged_forwarded
+
     if settings.TRUST_PROXY_HEADERS:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
-            # Right-most entry is the one our proxy appended. Everything to
-            # its left came from the caller and can be forged.
-            return forwarded.split(",")[-1].strip()
+            if not _logged_forwarded:
+                # Once per process, so TRUSTED_PROXY_HOPS can be checked
+                # against what the deployment really sends.
+                _logged_forwarded = True
+                logging.getLogger("recruit.ratelimit").debug(
+                    "first X-Forwarded-For seen", extra={"x_forwarded_for": forwarded}
+                )
+            # Each of our proxies appended one entry, so the client is
+            # TRUSTED_PROXY_HOPS from the right. Entries further left came
+            # from the caller and can be forged.
+            entries = forwarded.split(",")
+            hops = max(1, min(settings.TRUSTED_PROXY_HOPS, len(entries)))
+            return entries[-hops].strip()
 
     return request.client.host if request.client else "unknown"
 

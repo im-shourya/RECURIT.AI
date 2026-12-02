@@ -113,6 +113,10 @@ class Settings(BaseSettings):
     # Leave off otherwise: the header is trivially forged, and trusting it
     # without a proxy in front lets a caller bypass every limit.
     TRUST_PROXY_HEADERS: bool = False
+    # How many proxies we own in front of the API. Each appends to
+    # X-Forwarded-For, so the client is this many entries from the right;
+    # anything further left is whatever the caller sent.
+    TRUSTED_PROXY_HOPS: int = 1
 
     # ── CORS ──
     # Comma-separated list of allowed browser origins. "*" cannot be combined

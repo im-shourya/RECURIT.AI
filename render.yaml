@@ -81,6 +81,9 @@ services:
       # X-Forwarded-For. Without this every caller is limited as one IP.
       - key: TRUST_PROXY_HEADERS
         value: "true"
+      # Browser traffic arrives via the Vercel rewrite, then Render's proxy.
+      - key: TRUSTED_PROXY_HOPS
+        value: "2"
 
       # ── File uploads (optional; uploads return 503 without these) ──
       - key: S3_BUCKET_NAME
