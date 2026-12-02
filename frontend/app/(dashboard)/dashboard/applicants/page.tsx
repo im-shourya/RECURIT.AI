@@ -288,7 +288,7 @@ function ApplicantsContent() {
               />
               <span className="flex-1">Candidate</span>
               <span className="w-28 hidden sm:block">Status</span>
-              <span className="w-16 text-right hidden sm:block">Score</span>
+              <span className="w-16 text-right hidden sm:block">Answered</span>
             </div>
 
             {applicants.map((a) => (

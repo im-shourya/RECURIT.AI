@@ -479,7 +479,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           </div>
           <h2 className="text-xl font-semibold mb-2">Processing Your Interview</h2>
           <p className="text-muted-foreground">
-            Our AI is analyzing your responses...
+            Saving your responses...
           </p>
         </motion.div>
       </div>

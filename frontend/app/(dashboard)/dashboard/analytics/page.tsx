@@ -115,7 +115,7 @@ export default function AnalyticsPage() {
       bgColor: 'bg-emerald/10',
     },
     {
-      title: 'Average Score',
+      title: 'Average answered',
       value: `${data.avg_score}%`,
       change: 'Overall performance',
       icon: TrendingUp,
@@ -297,9 +297,9 @@ export default function AnalyticsPage() {
             <CardHeader>
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-emerald" />
-                <CardTitle>Score Distribution</CardTitle>
+                <CardTitle>Completion distribution</CardTitle>
               </div>
-              <CardDescription>Aggregate interview scores across all drives</CardDescription>
+              <CardDescription>Aggregate interview completion across all drives</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="h-[300px] w-full mt-4">

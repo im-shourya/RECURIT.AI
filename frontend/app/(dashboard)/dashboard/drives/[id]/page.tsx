@@ -414,7 +414,7 @@ export default function DriveDetailsPage() {
                      <StatusBadge status={candidate.status} />
                      {candidate.interview?.total_score && (
                        <Badge variant="outline" className="text-emerald border-emerald/20 bg-emerald/5">
-                         Score: {candidate.interview.total_score}%
+                         Answered: {candidate.interview.total_score}%
                        </Badge>
                      )}
                    </div>
