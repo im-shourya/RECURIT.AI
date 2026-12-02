@@ -104,7 +104,7 @@ export default function DashboardPage() {
         icon: Brain,
       },
       {
-        title: 'Avg. Score',
+        title: 'Avg. Answered',
         value: avgScore ? `${avgScore}%` : '—',
         change: scores.length > 0 ? `From ${scores.length} interviews` : 'No data yet',
         icon: TrendingUp,
