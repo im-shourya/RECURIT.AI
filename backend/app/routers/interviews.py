@@ -226,9 +226,10 @@ async def end_interview(
 
     # Completion, not quality: the percentage of each round's three questions
     # that were answered. Nothing reads the answers.
-    interview.score_intro = len(intro) * 100 // 3
-    interview.score_project = len(project) * 100 // 3
-    interview.score_domain = len(domain) * 100 // 3
+    # Capped: in-flight interviews may hold more entries per round.
+    interview.score_intro = min(len(intro) * 100 // 3, 100)
+    interview.score_project = min(len(project) * 100 // 3, 100)
+    interview.score_domain = min(len(domain) * 100 // 3, 100)
     interview.total_score = (
         interview.score_intro + interview.score_project + interview.score_domain
     ) // 3
