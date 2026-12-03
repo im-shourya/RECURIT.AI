@@ -208,8 +208,10 @@ async def submit_application(
             existing = None
         if existing and existing.submit_token:
             log = EmailLogEntry(type=EmailType.APPLIED)
-            existing.email_logs.append(log)
-            await existing.save()
+            # Targeted push so a concurrent recruiter decision is never overwritten.
+            await Applicant.find_one(Applicant.id == existing.id).update(
+                {"$push": {"email_logs": log.model_dump()}}
+            )
             background_tasks.add_task(
                 send_application_email,
                 to_email=existing.email,
