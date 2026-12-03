@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/lib/auth-context'
 import { SocialSignIn } from '@/components/social-sign-in'
@@ -15,11 +14,11 @@ import { Eye, EyeOff, Mail, Lock, Building2, User, ArrowRight } from 'lucide-rea
 import { toast } from 'sonner'
 
 export default function RegisterPage() {
-  const router = useRouter()
   const { register } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [step, setStep] = useState(1)
+  const [sent, setSent] = useState(false)
   const [formData, setFormData] = useState({
     orgName: '',
     adminName: '',
@@ -51,16 +50,29 @@ export default function RegisterPage() {
 
     try {
       await register(formData.orgName, formData.email, formData.password)
-      toast.success('Account created successfully!', {
-        description: 'Welcome to RECRUIT.AI',
-      })
-      router.push('/dashboard')
+      setSent(true)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Registration failed'
       toast.error('Registration failed', { description: message })
     } finally {
       setIsLoading(false)
     }
+  }
+
+  if (sent) {
+    return (
+      <div className="text-center p-6 bg-muted/30 rounded-lg border border-border/50" role="status">
+        <Mail className="mx-auto h-8 w-8 text-primary" />
+        <h1 className="mt-4 text-2xl font-bold tracking-tight">Check your inbox</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          We sent an email to {formData.email}. Use the link in it within 24 hours to
+          finish setting up your account.
+        </p>
+        <Button asChild variant="outline" className="mt-6">
+          <Link href="/auth/login">Back to sign in</Link>
+        </Button>
+      </div>
+    )
   }
 
   return (
