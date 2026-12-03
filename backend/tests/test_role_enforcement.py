@@ -76,6 +76,8 @@ def test_no_organisation_write_is_left_unguarded():
     # writes (PATCH /me, the logo), and a prefix skip once hid them.
     exempt = {
         "/api/auth/register",
+        # Uses an emailed sign-up link to create a new organisation.
+        "/api/auth/verify-email",
         # The same as /register, for someone who came back from Google or
         # GitHub: it creates a new organisation, so there is no role yet.
         "/api/auth/oauth/signup",

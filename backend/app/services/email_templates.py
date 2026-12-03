@@ -449,6 +449,63 @@ def password_reset(*, to_name: str, reset_link: str, ttl_minutes: int) -> tuple[
     return "Reset your RECRUIT.AI password", html, text
 
 
+def confirm_signup(*, to_name: str, org_name: str, confirm_link: str, ttl_hours: int) -> tuple[str, str, str]:
+    heading = "Confirm your email"
+    intro = (
+        f"Hi {escape(to_name)}, confirm this address to finish creating "
+        f"{escape(org_name)} on RECRUIT.AI."
+    )
+    body = _detail_rows([("Link expires in", f"{ttl_hours} hours")])
+    body += _p(
+        "If you did not sign up, you can ignore this email — "
+        "no account is created unless the link is used."
+    )
+    html = _layout(
+        preheader="Confirm your email to finish signing up.",
+        heading=heading, intro=intro, body_html=body,
+        cta_label="Confirm and sign in", cta_url=confirm_link,
+        fallback_note="If the button does not work, paste this link into your browser:",
+    )
+    text = _text([
+        heading, "",
+        f"Hi {to_name}, confirm this address to finish creating {org_name} on RECRUIT.AI.",
+        "", f"Confirm and sign in: {confirm_link}",
+        f"This link expires in {ttl_hours} hours.",
+        "",
+        "If you did not sign up, you can ignore this email — no account is "
+        "created unless the link is used.",
+    ])
+    return "Confirm your RECRUIT.AI email", html, text
+
+
+def account_exists(*, login_link: str, reset_link: str) -> tuple[str, str, str]:
+    heading = "You already have an account"
+    intro = (
+        "Someone tried to sign up for RECRUIT.AI with this address, "
+        "which already has an account."
+    )
+    body = _p(
+        "If it was you, sign in instead. Forgotten your password? "
+        f"Reset it at {reset_link}"
+    )
+    body += _p("If it was not you, you can ignore this email — nothing has changed.")
+    html = _layout(
+        preheader="This address already has a RECRUIT.AI account.",
+        heading=heading, intro=intro, body_html=body,
+        cta_label="Sign in", cta_url=login_link,
+        fallback_note="If the button does not work, paste this link into your browser:",
+    )
+    text = _text([
+        heading, "",
+        "Someone tried to sign up for RECRUIT.AI with this address, which already has an account.",
+        "", f"Sign in: {login_link}",
+        f"Forgotten your password? Reset it: {reset_link}",
+        "",
+        "If it was not you, you can ignore this email — nothing has changed.",
+    ])
+    return "You already have a RECRUIT.AI account", html, text
+
+
 def interview_completed_for_recruiter(
     *, to_name: str, applicant_name: str, drive_name: str,
     total_score: int, review_url: str,

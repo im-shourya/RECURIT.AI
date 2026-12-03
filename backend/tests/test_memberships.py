@@ -19,8 +19,9 @@ from app.models.schemas import (
     OrgRegisterRequest,
     SwitchOrganisationRequest,
     TeamInviteRequest,
+    VerifyEmailRequest,
 )
-from app.routers.auth import login, register, switch_organisation
+from app.routers.auth import login, register, switch_organisation, verify_email
 from app.routers.team import invite_member
 from app.services.auth_service import (
     decode_token,
@@ -84,18 +85,23 @@ async def test_inviting_an_existing_member_of_the_same_organisation_is_refused(o
     assert exc.value.status_code == 400
 
 
+async def _register_and_confirm(body: OrgRegisterRequest):
+    tasks = BackgroundTasks()
+    await register(body, tasks)
+    link = tasks.tasks[0].kwargs.get("confirm_link")
+    if link is None:
+        return None
+    return await verify_email(VerifyEmailRequest(token=link.split("token=", 1)[1]), Response())
+
+
 async def test_registering_a_second_organisation_needs_the_existing_password(owner):
-    with pytest.raises(HTTPException) as exc:
-        await register(
-            OrgRegisterRequest(name="Second Club", email=owner.email, password="not-the-password"),
-            Response(),
-        )
-    assert exc.value.status_code == 400
+    assert await _register_and_confirm(
+        OrgRegisterRequest(name="Second Club", email=owner.email, password="not-the-password")
+    ) is None
     assert await Organisation.find(Organisation.name == "Second Club").count() == 0
 
-    profile = await register(
-        OrgRegisterRequest(name="Second Club", email=owner.email, password=PASSWORD),
-        Response(),
+    profile = await _register_and_confirm(
+        OrgRegisterRequest(name="Second Club", email=owner.email, password=PASSWORD)
     )
     assert profile.name == "Second Club"
     assert profile.role == "owner"
@@ -218,9 +224,8 @@ async def _actions(org_id) -> list[str]:
 
 
 async def test_registration_is_audited(db):
-    profile = await register(
-        OrgRegisterRequest(name="New Club", email="founder@example.com", password=PASSWORD),
-        Response(),
+    profile = await _register_and_confirm(
+        OrgRegisterRequest(name="New Club", email="founder@example.com", password=PASSWORD)
     )
     assert await _actions(profile.id) == ["org.registered"]
 
