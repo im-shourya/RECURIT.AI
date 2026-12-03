@@ -42,6 +42,13 @@ def event_loop():
     loop.close()
 
 
+@pytest.fixture(autouse=True)
+def no_real_llm(monkeypatch):
+    """Tests never call a paid model, even when keys sit in backend/.env."""
+    monkeypatch.setattr("app.services.llm._providers", lambda: iter(()))
+    monkeypatch.setattr("app.services.local_voice.enabled", lambda: False)
+
+
 @pytest_asyncio.fixture
 async def db():
     """A clean in-process database for each test."""

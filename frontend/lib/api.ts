@@ -171,6 +171,8 @@ export interface ApplicantResponse {
   applied_at: string;
   submission?: SubmissionResponse | null;
   interview?: InterviewSummary | null;
+  /** AI fit check after submission. Advisory: a fit auto-invites, a non-fit waits for you. */
+  screening?: { fit?: boolean; reason?: string; at?: string };
 }
 
 /**
@@ -313,17 +315,6 @@ export interface InterviewEndResponse {
   message: string;
 }
 
-export interface InterviewSummary {
-  id: string;
-  started_at: string | null;
-  ended_at: string | null;
-  recording_url: string;
-  score_intro: number;
-  score_project: number;
-  score_domain: number;
-  total_score: number;
-}
-
 /** Returned by the upload endpoint; `file_url` holds the stored object key. */
 export interface FileUploadResponse {
   file_url: string;
@@ -343,6 +334,24 @@ export interface InterviewDetail extends InterviewSummary {
   transcript: TranscriptEntry[];
   applicant_name: string;
   drive_name: string;
+}
+
+export interface InterviewSummary {
+  id: string;
+  started_at: string | null;
+  ended_at: string | null;
+  recording_url: string;
+  score_intro: number;
+  score_project: number;
+  score_domain: number;
+  total_score: number;
+  snapshot_count?: number;
+  /** "ai" when the model scored the answers; "completion" means answered/asked only. */
+  score_source?: 'ai' | 'completion';
+  ai_feedback?: Record<string, { score: number; reason: string }>;
+  consent_at?: string | null;
+  /** Integrity flags for a person to review, never an automatic fail. */
+  proctor_events?: Array<{ type: string; detail: string; at: string }>;
 }
 
 export interface ChartDataPoint {
@@ -659,26 +668,6 @@ export const api = {
     request<InterviewConfig>(`/api/interview/${token}`),
 
   /**
-   * Upload the captured interview recording.
-   *
-   * Not gated on link expiry server-side: a candidate finishing on the
-   * boundary must still be able to upload what they just recorded.
-   */
-  uploadInterviewRecording: async (token: string, file: Blob, filename = 'interview.webm') => {
-    const form = new FormData();
-    form.append('file', file, filename);
-
-    const res = await fetch(`${API_DIRECT_BASE}/api/interview/${token}/recording`, {
-      method: 'POST',
-      body: form,
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.detail || `Recording upload failed: ${res.status}`);
-    }
-  },
-
-  /**
    * Full interview detail for a recruiter — transcript, scores, flags.
    *
    * Keyed by applicant id: the API no longer hands recruiters the candidate's
@@ -688,7 +677,47 @@ export const api = {
     request<InterviewDetail>(`/api/applicants/${applicantId}/interview`, {}, true),
 
   startInterview: (token: string) =>
-    request<{ interview_id: string; message: string }>(`/api/interview/${token}/start`, { method: 'POST', body: '{}' }),
+    request<{
+      interview_id: string;
+      message: string;
+      first_question: string;
+      round_name: string;
+      total_questions: number;
+    }>(`/api/interview/${token}/start`, { method: 'POST', body: '{}' }),
+
+  /** The current question as speech (WAV), or null when voice is unavailable. */
+  getQuestionAudio: async (token: string): Promise<Blob | null> => {
+    const res = await fetch(`${API_DIRECT_BASE}/api/interview/${token}/question-audio`);
+    if (res.status !== 200) return null;
+    return res.blob();
+  },
+
+  /** One spoken answer in, its text out. Throws when transcription is unavailable. */
+  transcribeAnswer: async (token: string, audio: Blob): Promise<{ text: string }> => {
+    const form = new FormData();
+    form.append('file', audio, audio.type.includes('mp4') ? 'answer.m4a' : 'answer.webm');
+    const res = await fetch(`${API_DIRECT_BASE}/api/interview/${token}/transcribe`, { method: 'POST', body: form });
+    if (!res.ok) throw new Error(`Transcription failed: ${res.status}`);
+    return res.json();
+  },
+
+  /** One JPEG taken at a random moment; the server counts faces in camera frames. */
+  uploadInterviewSnapshot: async (token: string, image: Blob, kind: 'camera' | 'screen') => {
+    const form = new FormData();
+    form.append('file', image, `${kind}.jpg`);
+    const res = await fetch(`${API_DIRECT_BASE}/api/interview/${token}/snapshot?kind=${kind}`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!res.ok) throw new Error(`Snapshot upload failed: ${res.status}`);
+  },
+
+  /** Integrity flag (tab hidden, extra screen...). Fire-and-forget. */
+  reportInterviewEvent: (token: string, type: string, detail = '') =>
+    request<void>(`/api/interview/${token}/event`, {
+      method: 'POST',
+      body: JSON.stringify({ type, detail }),
+    }).catch(() => undefined),
 
   submitAnswer: (token: string, data: {
     question_text: string;
@@ -765,6 +794,13 @@ export const api = {
    */
   getRecordingFileLink: (id: string) =>
     request<StoredFileLink>(`/api/applicants/${id}/recording-file`, {}, true),
+
+  /** Interview snapshots with short-lived signed links. */
+  getInterviewSnapshots: (id: string) =>
+    request<{
+      snapshots: Array<{ kind: 'camera' | 'screen'; at: string; faces: number | null; url: string }>;
+      expires_in_seconds: number;
+    }>(`/api/applicants/${id}/snapshots`, {}, true),
 
   deleteApplicant: (id: string) =>
     request<void>(`/api/applicants/${id}`, { method: 'DELETE' }, true),

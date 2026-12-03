@@ -56,7 +56,7 @@ async def test_an_application_notifies_the_organisation(drive):
 
 
 async def test_a_submission_notifies_the_organisation(applicant):
-    await submit_task(applicant.submit_token, SubmissionCreateRequest(description="Done"))
+    await submit_task(applicant.submit_token, SubmissionCreateRequest(description="Done"), BackgroundTasks())
     assert await _kinds(applicant.org_id) == ["submission.received"]
 
 

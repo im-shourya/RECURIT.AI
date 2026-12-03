@@ -508,7 +508,7 @@ def account_exists(*, login_link: str, reset_link: str) -> tuple[str, str, str]:
 
 def interview_completed_for_recruiter(
     *, to_name: str, applicant_name: str, drive_name: str,
-    total_score: int, review_url: str,
+    total_score: int, review_url: str, score_label: str = "Questions answered",
 ) -> tuple[str, str, str]:
     """
     Sent to the recruiting organisation, not the candidate.
@@ -526,7 +526,7 @@ def interview_completed_for_recruiter(
     body = _detail_rows([
         ("Candidate", applicant_name),
         ("Role", drive_name),
-        ("Questions answered", f"{total_score}%"),
+        (score_label, f"{total_score}%"),
     ])
     body += _p("Review the transcript and evidence before making a decision.")
 
@@ -539,7 +539,7 @@ def interview_completed_for_recruiter(
     text = _text([
         heading, "",
         f"{applicant_name} has finished their interview for {drive_name}.",
-        "", f"Questions answered: {total_score}%",
+        "", f"{score_label}: {total_score}%",
         "", f"Review the candidate: {review_url}",
     ])
     return f"{applicant_name} completed their interview — {drive_name}", html, text

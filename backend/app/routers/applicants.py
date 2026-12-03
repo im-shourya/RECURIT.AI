@@ -22,6 +22,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.config import get_settings
 from app.models.documents import (
+    AuditAction,
     Applicant,
     ApplicantStatus,
     Drive,
@@ -45,7 +46,7 @@ from app.models.schemas import (
     SubmissionCreateRequest,
     SubmissionResponse,
 )
-from app.services import notifications, storage_service
+from app.services import audit, interview_ai, notifications, storage_service
 from app.services.email_service import send_application_email, send_interview_email
 from app.services.rate_limit import RateLimit
 
@@ -225,7 +226,7 @@ async def submit_application(
         if drive.task_type == TaskType.TASK:
             applicant.status = ApplicantStatus.TASK_SENT
         elif drive.task_type == TaskType.GITHUB and body.github_url:
-            applicant.status = ApplicantStatus.INTERVIEW_SENT
+            applicant.status = ApplicantStatus.SUBMITTED
         return ApplyAcceptedResponse(
             id=applicant.id,
             drive_id=applicant.drive_id,
@@ -257,11 +258,10 @@ async def submit_application(
 
     elif drive.task_type == TaskType.GITHUB:
         if body.github_url:
-            applicant.interview = new_interview()
-            applicant.status = ApplicantStatus.INTERVIEW_SENT
-            interview_log = EmailLogEntry(type=EmailType.INTERVIEW)
-            applicant.email_logs.append(interview_log)
-
+            # Same path as a task submission: wait for a recruiter, or the AI
+            # screen invites when the drive has auto_invite on.
+            applicant.submission = Submission(github_url=body.github_url)
+            applicant.status = ApplicantStatus.SUBMITTED
             background_tasks.add_task(
                 send_application_email,
                 to_email=applicant.email,
@@ -272,16 +272,8 @@ async def submit_application(
                 outbox_id=applied_log.outbox_id,
                 org_id=applicant.org_id,
             )
-            background_tasks.add_task(
-                send_interview_email,
-                to_email=applicant.email,
-                to_name=applicant.name,
-                drive_name=drive.name,
-                interview_link=f"{settings.FRONTEND_URL}/interview/{applicant.interview.token}",
-                outbox_id=interview_log.outbox_id,
-                org_id=applicant.org_id,
-            )
-            # TODO: trigger RepoLens analysis once the GitAnalyser service is wired in
+            if drive.auto_invite:
+                background_tasks.add_task(screen_and_invite, applicant.id)
         else:
             background_tasks.add_task(
                 send_application_email,
@@ -327,6 +319,7 @@ async def submit_application(
 async def submit_task(
     submit_token: str,
     body: SubmissionCreateRequest,
+    background_tasks: BackgroundTasks,
 ):
     """
     Keyed on an unguessable token rather than the applicant's id. The old
@@ -359,6 +352,8 @@ async def submit_task(
     applicant.status = ApplicantStatus.SUBMITTED
     await applicant.save()
     # TODO: trigger RepoLens analysis once the GitAnalyser service is wired in
+    # After the response, so the candidate never waits on the model.
+    background_tasks.add_task(screen_and_invite, applicant.id)
 
     await notifications.about_applicant(
         applicant,
@@ -377,6 +372,86 @@ async def submit_task(
         repolens_analysis=applicant.submission.repolens_analysis or {},
         submitted_at=applicant.submission.submitted_at,
     )
+
+
+async def screen_and_invite(applicant_id) -> None:
+    """
+    AI fit check after a submission. The verdict is always stored for the
+    recruiter. Only when the drive's recruiter turned on auto_invite does a fit
+    send the interview invitation, as the Invite button would. Not fit, or the
+    AI failed: the candidate stays submitted for a recruiter to decide.
+    """
+    applicant = await Applicant.get(applicant_id)
+    drive = await Drive.get(applicant.drive_id) if applicant else None
+    if not applicant or not drive or applicant.status != ApplicantStatus.SUBMITTED:
+        return
+
+    result = await interview_ai.screen_fit(drive, applicant)
+    screening = {
+        "fit": bool(result and result["fit"]),
+        "reason": result["reason"] if result else "AI check unavailable; review manually.",
+        "at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    # The AI's yes is not enough on its own: the drive must still be open and
+    # there must be real work to look at.
+    sub = applicant.submission
+    has_work = bool(sub and (sub.github_url or sub.file_url))
+    if screening["fit"] and drive.auto_invite and not has_work:
+        screening["reason"] += " Not invited automatically: no GitHub link or file was submitted."
+    if not screening["fit"] or not drive.auto_invite or drive.status != DriveStatus.ACTIVE or not has_work:
+        await Applicant.find_one(Applicant.id == applicant.id).update({"$set": {"screening": screening}})
+        return
+
+    interview = new_interview()
+    email_log = EmailLogEntry(type=EmailType.INTERVIEW)
+    # Conditional on still being "submitted": a recruiter who invited or
+    # decided in the meantime wins, and no second link is minted.
+    result = await Applicant.find_one(
+        Applicant.id == applicant.id, Applicant.status == ApplicantStatus.SUBMITTED
+    ).update({
+        "$set": {
+            "screening": screening,
+            "status": ApplicantStatus.INTERVIEW_SENT.value,
+            "interview": interview.model_dump(),
+        },
+        "$push": {"email_logs": email_log.model_dump()},
+    })
+    if not result or result.modified_count != 1:
+        return
+
+    await audit.record(
+        org_id=applicant.org_id,
+        action=AuditAction.APPLICANT_INVITED,
+        entity_type="applicant",
+        entity_id=applicant.id,
+        entity_label=applicant.name,
+        detail={"drive": drive.name, "by": "ai_screening", "reason": screening["reason"]},
+    )
+    await send_interview_email(
+        to_email=applicant.email,
+        to_name=applicant.name,
+        drive_name=drive.name,
+        interview_link=f"{settings.FRONTEND_URL}/interview/{interview.token}",
+        outbox_id=email_log.outbox_id,
+        org_id=applicant.org_id,
+    )
+
+
+async def screen_pending(limit: int = 10) -> int:
+    """Screen submissions the in-process task never finished (restart, crash)."""
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=60)
+    rows = await Applicant.find(
+        Applicant.status == ApplicantStatus.SUBMITTED,
+        {"submission.submitted_at": {"$lt": cutoff}},
+        {"$or": [{"screening": {}}, {"screening": None}]},
+    ).limit(limit).to_list()
+    for row in rows:
+        try:
+            await screen_and_invite(row.id)
+        except Exception as exc:
+            log.error("pending screening failed", extra={"error": type(exc).__name__})
+    return len(rows)
 
 
 # ──────────────────────────────────────────────
