@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://recruitai.shouryaparashar.in'
-const description = 'Run recruitment drives for college clubs and small teams: one apply link, task submissions, recorded interviews and recruiter decisions in one place.'
+const description = 'AI-assisted hiring for companies and teams of any size: one apply link, task and project submissions, AI voice interviews and recruiter decisions in one place.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   creator: 'Shourya Parashar',
   publisher: 'RECRUIT.AI',
   openGraph: {
-    title: 'RECRUIT.AI – Recruitment drives for clubs and small teams',
+    title: 'RECRUIT.AI – AI-assisted hiring for companies and teams',
     description,
     url: '/',
     siteName: 'RECRUIT.AI',

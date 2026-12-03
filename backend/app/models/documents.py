@@ -225,8 +225,8 @@ class User(Document):
     """
     One person's membership of one organisation.
 
-    The same email may appear once per organisation, so someone who runs one
-    club and helps with another holds two of these. Memberships the person has
+    The same email may appear once per organisation, so someone who hires for
+    one company and helps another holds two of these. Memberships the person has
     accepted (password set) share one password: setting it on one sets it on
     all, so there is a single credential per email however many
     organisations it opens. Signing in picks one membership, and

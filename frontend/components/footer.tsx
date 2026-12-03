@@ -99,8 +99,8 @@ export function Footer() {
               <span className="text-base font-extrabold tracking-tight text-foreground">AI</span>
             </Link>
             <p className="mt-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Recruitment drives for college clubs and small teams: one apply link, task
-              submissions, recorded interviews and your decision.
+              AI-assisted hiring for companies and teams of any size: one apply link,
+              project submissions, AI voice interviews and your decision.
             </p>
             <ul className="mt-6 flex gap-1" aria-label="Social links">
               {SOCIAL.map(({ icon: Icon, href, label }) => (

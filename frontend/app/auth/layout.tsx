@@ -77,7 +77,7 @@ export default function AuthLayout({
           </div>
 
           <p className="text-sm text-muted-foreground">
-            Built for college clubs and small teams.
+            Built for companies and teams of every size.
           </p>
         </div>
       </div>
