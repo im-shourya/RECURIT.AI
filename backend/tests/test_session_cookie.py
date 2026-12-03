@@ -142,6 +142,7 @@ def test_the_cookie_is_secure_in_production_unless_overridden(environment, overr
     settings = Settings(
         ENVIRONMENT=environment,
         SECRET_KEY="x" * 64,
+        REDIS_URL="redis://redis.internal:6379/0",
         SESSION_COOKIE_SECURE=override,
     )
     assert settings.session_cookie_secure is expected
