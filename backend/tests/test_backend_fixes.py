@@ -128,17 +128,46 @@ async def test_org_cascade_retry_after_midway_failure_leaves_nothing(org, owner,
     assert await User.find_all().count() == 0
 
 
-async def test_health_reports_failed_mail_count(db, monkeypatch):
+async def test_bulk_decision_survives_one_failed_write(org, drive, monkeypatch):
+    from fastapi import BackgroundTasks
+
+    from app.models.documents import AuditLog
+    from app.routers.applicant_admin import BulkDecisionRequest, bulk_decision
+
+    ids = []
+    for i in range(3):
+        a = Applicant(drive_id=drive.id, org_id=org.id, name=f"C{i}", email=f"c{i}@example.com",
+                      reg_no=f"R{i}", submit_token=f"f-{i}")
+        await a.insert()
+        ids.append(a.id)
+
+    real = Applicant.find_one
+    calls = {"n": 0}
+
+    def flaky(*a, **k):
+        q = real(*a, **k)
+        calls["n"] += 1
+        if calls["n"] == 2:
+            async def boom(*_a, **_k):
+                raise RuntimeError("write failed")
+            q.update = boom
+        return q
+
+    monkeypatch.setattr(Applicant, "find_one", flaky)
+    tasks = BackgroundTasks()
+    res = await bulk_decision(BulkDecisionRequest(applicant_ids=ids, decision="rejected"), tasks, org=org)
+
+    assert res.updated == 2 and len(res.skipped) == 1 and len(tasks.tasks) == 2
+    assert await AuditLog.find(AuditLog.org_id == org.id).count() == 2
+
+
+async def test_health_does_not_expose_failed_mail_count(db, monkeypatch):
     from fastapi import Response
 
     from app import main
-    from app.main import health_check
 
     async def ping():
         return True
     monkeypatch.setattr(main.db, "ping", ping)
-    await EmailOutbox(to_email="a@example.com", subject="s", html="h",
-                      status=EmailStatus.FAILED).insert()
-
-    body = await health_check(Response())
-    assert body["status"] == "healthy" and body["checks"]["failed_emails"] == 1
+    body = await main.health_check(Response())
+    assert "failed_emails" not in body["checks"]

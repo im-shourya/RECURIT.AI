@@ -218,6 +218,7 @@ async def sweep_once(limit: int = 20) -> int:
 
 async def close_expired_drives() -> None:
     """Close active drives past their apply deadline, so unopened ones do not stay "active"."""
+    # shortcut: runs only when OUTBOX_SWEEPER_ENABLED; give it its own loop if the sweeper is ever off.
     await Drive.find(
         Drive.status == DriveStatus.ACTIVE, Drive.apply_deadline < utc_today()
     ).update({"$set": {"status": DriveStatus.CLOSED.value}})

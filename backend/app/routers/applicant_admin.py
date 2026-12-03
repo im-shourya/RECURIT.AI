@@ -723,13 +723,16 @@ async def bulk_decision(
     # Concurrent writes (the batch is capped at 100) instead of a serial
     # load-and-save per applicant. Anyone whose write matched nothing lost a
     # race and is reported as skipped, so a retry is safe.
-    results = await asyncio.gather(*ops)
+    results = await asyncio.gather(*ops, return_exceptions=True)
     won = []
     for applicant, res in zip(updated, results):
-        if res and res.modified_count == 1:
+        if not isinstance(res, BaseException) and res and res.modified_count == 1:
             won.append(applicant)
         else:
-            skipped.append(f"{applicant.id}: already decided")
+            skipped.append(
+                f"{applicant.id}: could not be saved, retry"
+                if isinstance(res, BaseException) else f"{applicant.id}: already decided"
+            )
     updated = won
 
     # Audit and mail only after the writes have landed, so nobody is told an
