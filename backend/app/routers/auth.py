@@ -77,6 +77,8 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 # the real owner signing in normally never uses it up.
 _login_per_email = RateLimit("login_email", limit=20, window_seconds=900)
 
+_register_per_email = RateLimit("register_email", limit=5, window_seconds=3600)
+
 SIGNUP_TOKEN_TTL_HOURS = 24
 _CHECK_INBOX = {"detail": "Check your inbox to confirm your email address."}
 
@@ -95,13 +97,22 @@ async def register(body: OrgRegisterRequest, background_tasks: BackgroundTasks):
     used. The answer is identical whether or not the address already has an
     account, so this cannot be used to learn who is signed up (#179).
     """
+    # Per address too, so one inbox cannot be flooded from many callers.
+    _register_per_email.check(body.email)
+    # Every lookup, hash and write happens after the response, so how long
+    # this takes says nothing about the address or the password.
+    background_tasks.add_task(_start_signup, body)
+    return _CHECK_INBOX
+
+
+async def _start_signup(body: OrgRegisterRequest) -> None:
     # Someone who already belongs to an organisation may register another,
     # but only with their existing password: the new organisation shares
     # their one credential. Anyone else gets a notice, not a link.
     existing = await accepted_memberships(body.email)
     if existing and not verify_password(body.password, existing[0].password_hash or ""):
-        background_tasks.add_task(send_account_exists_email, to_email=body.email)
-        return _CHECK_INBOX
+        await send_account_exists_email(to_email=body.email)
+        return
 
     # Only the newest link works.
     await PendingSignup.find(PendingSignup.email == body.email).delete()
@@ -117,15 +128,13 @@ async def register(body: OrgRegisterRequest, background_tasks: BackgroundTasks):
         expires_at=datetime.now(timezone.utc) + timedelta(hours=SIGNUP_TOKEN_TTL_HOURS),
     ).insert()
 
-    background_tasks.add_task(
-        send_signup_confirmation_email,
+    await send_signup_confirmation_email(
         to_email=body.email,
         to_name=body.name,
         org_name=body.name,
         confirm_link=f"{settings.FRONTEND_URL}/auth/verify-email?token={plaintext}",
         ttl_hours=SIGNUP_TOKEN_TTL_HOURS,
     )
-    return _CHECK_INBOX
 
 
 @router.post(

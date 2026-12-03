@@ -122,7 +122,11 @@ async def test_register_waits_for_the_address_then_the_link_signs_in(browser, db
     from app.routers import auth
 
     sent = {}
-    monkeypatch.setattr(auth, "send_signup_confirmation_email", lambda **kw: sent.update(kw))
+
+    async def capture(**kwargs):
+        sent.update(kwargs)
+
+    monkeypatch.setattr(auth, "send_signup_confirmation_email", capture)
     response = browser.post(
         "/api/auth/register",
         json={"name": "New Org", "email": "new@example.com", "password": "battery-staple"},

@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 
@@ -12,25 +12,27 @@ import { api } from '@/lib/api'
 function VerifyEmail() {
   const token = useSearchParams().get('token') ?? ''
   const [error, setError] = useState(token ? '' : 'This link is not valid.')
-  // The token is single use; React's dev double-run must not spend it twice.
-  const started = useRef(false)
+  const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
-    if (!token || started.current) return
-    started.current = true
-    api
-      .verifyEmail({ token })
+  // Confirms on a click, never on load: a page that signed in by itself
+  // would let another site sign a visitor into an account it controls.
+  const confirm = async () => {
+    setLoading(true)
+    try {
+      await api.verifyEmail({ token })
       // A full load so the app picks up the new session cookie.
-      .then(() => window.location.assign('/dashboard'))
-      .catch((err: unknown) => setError(errMsg(err) || 'This link is invalid or has expired.'))
-  }, [token])
+      window.location.assign('/dashboard')
+    } catch (err: unknown) {
+      setError(errMsg(err) || 'This link is invalid or has expired.')
+      setLoading(false)
+    }
+  }
 
   if (!error) {
     return (
-      <div className="flex flex-col items-center gap-4" role="status">
-        <Spinner className="h-6 w-6" />
-        <p className="text-sm text-muted-foreground">Confirming your email…</p>
-      </div>
+      <Button onClick={confirm} disabled={loading} className="w-full">
+        {loading ? <Spinner className="h-4 w-4" /> : 'Confirm my email'}
+      </Button>
     )
   }
 

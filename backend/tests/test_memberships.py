@@ -86,11 +86,17 @@ async def test_inviting_an_existing_member_of_the_same_organisation_is_refused(o
 
 
 async def _register_and_confirm(body: OrgRegisterRequest):
-    tasks = BackgroundTasks()
-    await register(body, tasks)
-    link = tasks.tasks[0].kwargs.get("confirm_link")
-    if link is None:
+    """Sign up and use the emailed link; None when a notice was sent instead."""
+    from unittest.mock import AsyncMock, patch
+
+    with patch("app.routers.auth.send_signup_confirmation_email", AsyncMock()) as confirm, \
+            patch("app.routers.auth.send_account_exists_email", AsyncMock()):
+        tasks = BackgroundTasks()
+        await register(body, tasks)
+        await tasks()
+    if not confirm.await_count:
         return None
+    link = confirm.await_args.kwargs["confirm_link"]
     return await verify_email(VerifyEmailRequest(token=link.split("token=", 1)[1]), Response())
 
 
