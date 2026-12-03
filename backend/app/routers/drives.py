@@ -65,6 +65,7 @@ def _to_response(drive: Drive, applicant_count: int = 0) -> DriveResponse:
         question_level=drive.question_level.value,
         apply_deadline=drive.apply_deadline,
         task_deadline=drive.task_deadline,
+        auto_invite=drive.auto_invite,
         link_token=drive.link_token,
         status=drive.status.value,
         created_at=drive.created_at,
@@ -108,6 +109,12 @@ async def create_drive(
     body: DriveCreateRequest,
     org: Organisation = Depends(get_current_org),
 ):
+    if not org.profile_complete:
+        raise HTTPException(
+            status_code=409,
+            detail="Add a description and at least one domain tag to your "
+            "organisation profile before creating a drive",
+        )
     if body.task_type == "task" and not body.task_deadline:
         raise HTTPException(
             status_code=400, detail="task_deadline is required when task_type is 'task'"
@@ -123,6 +130,7 @@ async def create_drive(
         question_level=QuestionLevel(body.question_level),
         apply_deadline=body.apply_deadline,
         task_deadline=body.task_deadline,
+        auto_invite=body.auto_invite,
         link_token=link_token,
     )
     await drive.insert()

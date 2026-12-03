@@ -154,16 +154,18 @@ def _check(key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
         return True, int(window_seconds - (now - started)) + 1
 
 
-def _used(key: str, window_seconds: int) -> int:
-    """Hits counted against `key` in its current window, without adding one."""
+def _used(key: str, window_seconds: int) -> tuple[int, int]:
+    """(hits counted against `key` in its window, seconds left), adding none."""
     client = _redis()
     if client is not None:
         try:
-            return int(client.get(f"ratelimit:{key}") or 0)
+            count, ttl = client.pipeline().get(f"ratelimit:{key}").ttl(f"ratelimit:{key}").execute()
+            return int(count or 0), max(int(ttl), 1)
         except Exception:
             pass
     started, count = _buckets.get(key, (0.0, 0))
-    return count if time.monotonic() - started < window_seconds else 0
+    left = window_seconds - (time.monotonic() - started)
+    return (count, int(left) + 1) if left > 0 else (0, 0)
 
 
 def reset() -> None:
@@ -217,14 +219,53 @@ class RateLimit:
         Raise 429 if `subject` has used its window, without counting a hit.
         Pairs with check() for limits that count only failures.
         """
-        if settings.RATE_LIMIT_ENABLED and (
-            _used(f"{self.name}:{subject}", self.window_seconds) >= self.limit
-        ):
+        if not settings.RATE_LIMIT_ENABLED:
+            return
+        used, retry_after = _used(f"{self.name}:{subject}", self.window_seconds)
+        if used >= self.limit:
+            minutes = -(-retry_after // 60)
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many requests. Please wait and try again.",
-                headers={"Retry-After": str(self.window_seconds)},
+                detail=f"Too many attempts. Try again in {minutes} "
+                f"minute{'' if minutes == 1 else 's'}.",
+                headers={"Retry-After": str(retry_after)},
             )
+
+    def fail(self, subject: str) -> None:
+        """
+        Count one failure against `subject` and restart its window, so a
+        subject that reaches the limit stays refused for a full window after
+        its last failure. Pairs with refuse_if_exhausted() and clear().
+        """
+        if not settings.RATE_LIMIT_ENABLED:
+            return
+        key = f"{self.name}:{subject}"
+        client = _redis()
+        if client is not None:
+            try:
+                redis_key = f"ratelimit:{key}"
+                client.pipeline().incr(redis_key).expire(redis_key, self.window_seconds).execute()
+                return
+            except Exception:
+                pass
+        now = time.monotonic()
+        with _lock:
+            started, count = _buckets.get(key, (0.0, 0))
+            if now - started >= self.window_seconds:
+                count = 0
+            _buckets[key] = (now, count + 1)
+
+    def clear(self, subject: str) -> None:
+        """Forget every failure counted against `subject`."""
+        key = f"{self.name}:{subject}"
+        client = _redis()
+        if client is not None:
+            try:
+                client.delete(f"ratelimit:{key}")
+            except Exception:
+                pass
+        with _lock:
+            _buckets.pop(key, None)
 
     def check(self, subject: str) -> None:
         """

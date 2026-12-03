@@ -88,6 +88,11 @@ def test_no_organisation_write_is_left_unguarded():
         "/api/auth/logout",
         # Acts on the caller's own account, not the organisation.
         "/api/auth/change-password",
+        # The second sign-in step, and the caller's own authenticator.
+        "/api/auth/login/2fa",
+        "/api/auth/2fa/setup",
+        "/api/auth/2fa/enable",
+        "/api/auth/2fa/disable",
         # Moves the caller's own session to another of their memberships,
         # which carries its own role from then on.
         "/api/auth/switch",

@@ -54,7 +54,12 @@ async def db():
 
 @pytest_asyncio.fixture
 async def org(db) -> Organisation:
-    organisation = Organisation(name="Sparkles Ltd", email="org@example.com")
+    organisation = Organisation(
+        name="Sparkles Ltd",
+        email="org@example.com",
+        description="We make sparkles.",
+        domain_tags=["Web Development"],
+    )
     await organisation.insert()
     return organisation
 

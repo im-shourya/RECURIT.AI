@@ -21,6 +21,7 @@ from app.services import audit, cascade
 from app.services.auth_service import (
     generate_reset_token,
     get_current_user,
+    inherit_second_factor,
     require_role,
 )
 from app.services.email_service import send_password_reset_email
@@ -104,6 +105,7 @@ async def invite_member(
         role=UserRole(body.role),
         is_active=True,
     )
+    await inherit_second_factor(member)
     await member.insert()
 
     plaintext, token_hash = generate_reset_token()

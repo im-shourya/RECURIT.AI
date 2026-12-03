@@ -11,6 +11,8 @@ beanie==1.30.0
 motor==3.7.1
 python-jose[cryptography]==3.5.0
 bcrypt==5.0.0
+# Authenticator-app (TOTP) two-factor sign-in.
+pyotp==2.9.0
 python-multipart==0.0.22
 pydantic[email]==2.12.5
 pydantic-settings==2.13.1
@@ -20,5 +22,6 @@ boto3==1.42.81
 # is reachable; otherwise limits fall back to process memory.
 redis==6.4.0
 httpx==0.28.1
+opencv-python-headless==5.1.0.95  # local face count on interview snapshots
 # Optional: only used when SENTRY_DSN is set.
 sentry-sdk[fastapi]==2.77.0

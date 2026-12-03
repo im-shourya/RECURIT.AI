@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 from app.config import get_settings
 from app.models.documents import Organisation, User, UserRole
 from app.models.schemas import OrgProfileResponse
-from app.routers.auth import _aware, _profile
+from app.routers.auth import _aware, _profile, mfa_challenge
 from app.services import oauth
 from app.services.auth_service import (
     CSRF_HEADER, hash_password, memberships_for, set_session_cookie,
@@ -223,6 +223,12 @@ async def _sign_in(memberships: list[User]) -> RedirectResponse:
             break
     else:
         return _fail("failed")
+
+    if any(m.totp_enabled for m in memberships):
+        # The provider stands in for the password, not for the second factor.
+        response = RedirectResponse(_frontend("/auth/login", mfa="1"), status_code=302)
+        _clear_cookie(response, FLOW_COOKIE)
+        return mfa_challenge(response, user)
 
     user.last_login_at = datetime.now(timezone.utc)
     await user.save()
