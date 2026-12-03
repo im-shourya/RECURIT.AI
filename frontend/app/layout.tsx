@@ -33,10 +33,6 @@ export const metadata: Metadata = {
   ],
   creator: 'Shourya Parashar',
   publisher: 'RECRUIT.AI',
-  // Relative: resolved against metadataBase, so previews and custom domains canonicalise to themselves.
-  alternates: {
-    canonical: '/',
-  },
   openGraph: {
     title: 'RECRUIT.AI – Recruitment drives for clubs and small teams',
     description,

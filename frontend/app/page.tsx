@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+
 import { Navbar } from '@/components/navbar'
 import { Footer } from '@/components/footer'
 import { HeroSection } from '@/components/landing/hero-section'
@@ -10,6 +12,11 @@ import { ApplicantWorkflowSection } from '@/components/landing/applicant-workflo
 import { DecisionMomentSection } from '@/components/landing/decision-moment-section'
 import { CTASection } from '@/components/landing/cta-section'
 import { BackToTop } from '@/components/landing/back-to-top'
+
+// Only the homepage declares a canonical; a root-layout canonical would be inherited by every page.
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+}
 
 export default function HomePage() {
   return (
