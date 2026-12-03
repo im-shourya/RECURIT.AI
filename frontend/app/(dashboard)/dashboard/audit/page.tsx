@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -56,6 +57,8 @@ const ACTIONS: Record<string, { label: string; icon: typeof CheckSquare; tone: s
   'org.registered': { label: 'created organisation', icon: Building2, tone: 'text-primary' },
   'user.signed_in': { label: 'sign-in by', icon: LogIn, tone: 'text-muted-foreground' },
   'user.sign_in_failed': { label: 'failed sign-in for', icon: ShieldAlert, tone: 'text-destructive' },
+  'user.two_factor_enabled': { label: 'turned on two-factor for', icon: KeyRound, tone: 'text-primary' },
+  'user.two_factor_disabled': { label: 'turned off two-factor for', icon: ShieldAlert, tone: 'text-destructive' },
 }
 
 function when(iso: string): string {
@@ -114,15 +117,7 @@ export default function AuditPage() {
       className="space-y-6 max-w-4xl"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <ScrollText className="h-7 w-7 text-primary" />
-            Activity
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Who did what, and when. Entries cannot be edited or deleted.
-          </p>
-        </div>
+        <PageHeader title="Activity" description="Who did what, and when. Entries cannot be edited or deleted." />
 
         <Select value={action} onValueChange={changeAction}>
           <SelectTrigger className="w-[210px]">

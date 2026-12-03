@@ -23,7 +23,7 @@ const capabilities = [
   {
     id: '03',
     title: 'You Choose Who Interviews',
-    description: 'Nobody is interviewed automatically. A recruiter reviews the submitted work and invites the candidates worth talking to.',
+    description: 'Nobody is selected or rejected automatically. Interview invites are automatic only when you turn them on; otherwise a recruiter reviews the work and invites the candidates worth talking to.',
     icon: UserCheck
   },
   {

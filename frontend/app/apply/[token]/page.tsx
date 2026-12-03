@@ -252,7 +252,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
             <CardHeader className="pb-4">
               <div className="flex items-start justify-between">
                 <div>
-                  <CardTitle className="text-2xl">{drive.name}</CardTitle>
+                  <CardTitle className="text-2xl"><h1>{drive.name}</h1></CardTitle>
                   <CardDescription className="mt-1">
                     {drive.organisation_name}
                   </CardDescription>
@@ -422,6 +422,9 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                         Continue
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
+                      {!(formData.name && formData.email && formData.primaryDomain && (drive.task_type !== 'github' || formData.githubUrl)) && (
+                        <p className="mt-2 text-center text-sm text-muted-foreground">Fill in the required fields (*) to continue.</p>
+                      )}
                     </motion.div>
                   ) : (
                     <motion.div

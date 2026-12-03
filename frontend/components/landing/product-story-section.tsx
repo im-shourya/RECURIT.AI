@@ -21,7 +21,7 @@ function PanelWrapper({ children, title }: { children: React.ReactNode, title: s
           <div className="w-2.5 h-2.5 rounded-full bg-[#febc2e]" />
           <div className="w-2.5 h-2.5 rounded-full bg-[#28c840]" />
         </div>
-        <span className="flex-1 text-center text-[11px] font-medium text-muted-foreground tracking-wide">
+        <span className="flex-1 text-center text-2xs font-medium text-muted-foreground tracking-wide">
           {title}
         </span>
         <div className="w-[42px] shrink-0" />
@@ -66,8 +66,8 @@ function UI_Candidate() {
           <h3 className="text-sm font-semibold text-foreground">Alex Developer</h3>
           <p className="text-xs text-muted-foreground mb-2">alex@example.com</p>
           <div className="flex gap-2">
-            <span className="px-2 py-0.5 rounded-sm border border-border bg-muted text-[11px] font-medium text-muted-foreground">Frontend</span>
-            <span className="px-2 py-0.5 rounded-sm border border-border bg-muted text-[11px] font-medium text-muted-foreground">React</span>
+            <span className="px-2 py-0.5 rounded-sm border border-border bg-muted text-2xs font-medium text-muted-foreground">Frontend</span>
+            <span className="px-2 py-0.5 rounded-sm border border-border bg-muted text-2xs font-medium text-muted-foreground">React</span>
           </div>
         </div>
       </div>

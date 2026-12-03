@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { Badge } from '@/components/ui/badge'
 import {
   Users,
@@ -124,8 +125,8 @@ export default function DashboardPage() {
     >
       {/* Welcome Section */}
       <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="section-title">Overview</h2>
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold tracking-tight">Overview</h1>
           <p className="text-muted-foreground mt-1">
             Metrics and recent activity across all your recruitment drives.
           </p>
@@ -147,7 +148,7 @@ export default function DashboardPage() {
               <stat.icon className="h-4 w-4 text-muted-foreground" />
             </div>
             <div>
-              <div className="text-3xl font-bold font-mono tracking-tight text-foreground">{stat.value}</div>
+              <div className="text-3xl font-bold font-mono tabular-nums tracking-tight text-foreground">{stat.value}</div>
               <div className="text-xs text-muted-foreground mt-2">{stat.change}</div>
             </div>
           </div>
@@ -155,7 +156,7 @@ export default function DashboardPage() {
       </motion.div>
 
       {/* Main Content Area */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         {/* Recent Drives (Takes up 2 columns) */}
         <motion.div variants={itemVariants} className="lg:col-span-2">
           <div className="solid-panel h-full">
@@ -178,7 +179,7 @@ export default function DashboardPage() {
                   <div key={drive.id} className="p-4 sm:p-6 hover:bg-secondary/20 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-3 mb-1">
-                        <Link href={`/dashboard/drives/${drive.id}`} className="font-semibold text-foreground hover:text-primary transition-colors truncate">
+                        <Link href={`/dashboard/drives/${drive.id}`} className="font-semibold text-foreground hover:text-primary transition-colors truncate block min-w-0">
                           {drive.name}
                         </Link>
                         <Badge variant="outline" className={drive.status === 'active' ? 'bg-success-subtle border-success/20 font-medium' : 'bg-secondary text-muted-foreground'}>
@@ -199,7 +200,7 @@ export default function DashboardPage() {
                       </Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground">
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${drive.name}`} className="h-9 w-9 text-muted-foreground">
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -235,8 +236,8 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 recentApplicants.map((applicant) => (
-                  <div key={applicant.id} className="p-4 hover:bg-secondary/20 transition-colors flex items-center justify-between">
-                    <div className="flex items-center gap-3 min-w-0">
+                  <div key={applicant.id} className="p-4 hover:bg-secondary/20 transition-colors flex items-center justify-between gap-3">
+                    <div className="flex flex-1 items-center gap-3 min-w-0">
                       <div className="h-9 w-9 rounded-full bg-secondary flex items-center justify-center shrink-0 border border-border">
                         <span className="text-xs font-medium text-foreground">
                           {applicant.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
@@ -251,8 +252,8 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <StatusBadge status={applicant.status} />
-                      {applicant.interview?.total_score && (
-                        <span className="text-xs font-mono font-medium text-success">
+                      {applicant.interview?.total_score != null && (
+                        <span className="text-xs font-mono font-medium tabular-nums text-foreground">
                           {applicant.interview.total_score}%
                         </span>
                       )}
@@ -263,38 +264,12 @@ export default function DashboardPage() {
             </div>
             <div className="p-4 border-t border-border bg-secondary/10">
               <Button variant="ghost" className="w-full text-sm text-muted-foreground hover:text-foreground" asChild>
-                <Link href="/dashboard/drives">View all candidates</Link>
+                <Link href="/dashboard/applicants">View all candidates</Link>
               </Button>
             </div>
           </div>
         </motion.div>
       </div>
     </motion.div>
-  )
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const config = {
-    interviewed: {
-      className: 'bg-success-subtle border-success/20 text-success',
-      label: 'Interviewed',
-    },
-    submitted: {
-      className: 'bg-primary-subtle border-primary/20 text-primary',
-      label: 'Submitted',
-    },
-    applied: {
-      className: 'bg-secondary border-border text-muted-foreground',
-      label: 'Applied',
-    },
-  }[status] || {
-    className: 'bg-secondary text-muted-foreground',
-    label: status,
-  }
-
-  return (
-    <Badge variant="outline" className={`text-xs px-2 py-0.5 font-medium ${config.className}`}>
-      {config.label}
-    </Badge>
   )
 }

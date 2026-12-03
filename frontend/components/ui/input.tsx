@@ -7,8 +7,7 @@ function Input({ className, type, style, ...props }: React.ComponentProps<'input
   return (
     <div
       className={cn(
-        'relative flex h-9 w-full min-w-0 shadow-xs transition-[color,box-shadow]',
-        'focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]',
+        'group relative flex h-9 w-full min-w-0 shadow-xs transition-[color,box-shadow]',
         'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
         className
       )}
@@ -17,7 +16,7 @@ function Input({ className, type, style, ...props }: React.ComponentProps<'input
       <Squircle
         cornerRadius={10}
         cornerSmoothing={1}
-        borderClassName="stroke-input"
+        borderClassName="stroke-input group-focus-within:stroke-ring group-focus-within:stroke-[4px]"
         className="absolute inset-0 z-[0] pointer-events-none bg-transparent dark:bg-input/30"
       />
       <input

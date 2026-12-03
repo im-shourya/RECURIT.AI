@@ -85,8 +85,8 @@ export function ApplicantWorkflowSection() {
                     isActive
                       ? 'bg-surface border-border/70 shadow-elevation-1 opacity-100'
                       : isPast
-                        ? 'border-transparent opacity-60'
-                        : 'border-transparent opacity-35'
+                        ? 'border-transparent'
+                        : 'border-transparent'
                   }`}
                 >
                   <h3 className={`text-base font-semibold tracking-tight mb-2 transition-colors duration-500 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>

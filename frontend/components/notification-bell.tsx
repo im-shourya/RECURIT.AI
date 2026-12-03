@@ -100,7 +100,7 @@ export function NotificationBell({ className }: { className?: string }) {
         >
           <Bell className="h-5 w-5" />
           {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-primary-foreground">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold leading-none text-primary-foreground">
               {unread > 9 ? '9+' : unread}
             </span>
           )}
@@ -161,7 +161,7 @@ export function NotificationBell({ className }: { className?: string }) {
                             {item.body}
                           </span>
                         )}
-                        <span className="mt-1 block text-[11px] text-muted-foreground">
+                        <span className="mt-1 block text-2xs text-muted-foreground">
                           {formatDistanceToNow(new Date(item.created_at), { addSuffix: true })}
                         </span>
                       </span>

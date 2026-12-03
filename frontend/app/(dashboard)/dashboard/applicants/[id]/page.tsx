@@ -29,7 +29,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { api, ApplicantResponse } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import { safeExternalUrl, errMsg } from '@/lib/utils'
+import { cn, safeExternalUrl, errMsg } from '@/lib/utils'
 
 const STATUS_LABEL: Record<string, string> = {
   applied: 'Applied',
@@ -44,12 +44,24 @@ const STATUS_LABEL: Record<string, string> = {
 /** Decisions are terminal — the API rejects a second one. */
 const DECIDED = new Set(['selected', 'rejected'])
 
-function ScoreBar({ label, value }: { label: string; value: number }) {
+const FLAG_LABELS: Record<string, string> = {
+  tab_hidden: 'Left the interview tab',
+  window_blur: 'Switched to another window',
+  fullscreen_exit: 'Left full screen',
+  multiple_screens: 'Second screen connected',
+  screen_share_stopped: 'Stopped screen sharing',
+  camera_off: 'Camera turned off',
+  mic_off: 'Microphone turned off',
+  no_face: 'No face in view',
+  multiple_faces: 'More than one person in view',
+}
+
+function ScoreBar({ label, value, unit, reason }: { label: string; value: number; unit: string; reason?: string }) {
   return (
     <div>
       <div className="flex items-baseline justify-between mb-1.5">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-sm font-semibold tabular-nums">{value}% answered</span>
+        <span className="text-sm font-semibold tabular-nums">{value}{unit}</span>
       </div>
       <div className="h-1.5 rounded-full bg-muted overflow-hidden">
         <div
@@ -57,6 +69,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
           style={{ width: `${Math.min(Math.max(value, 0), 100)}%` }}
         />
       </div>
+      {reason && <p className="mt-1.5 text-xs text-muted-foreground">{reason}</p>}
     </div>
   )
 }
@@ -71,6 +84,10 @@ export default function ApplicantProfilePage() {
   const [deciding, setDeciding] = useState(false)
   const [inviting, setInviting] = useState(false)
   const [recordingUrl, setRecordingUrl] = useState('')
+  const [snapshots, setSnapshots] = useState<
+    Array<{ kind: 'camera' | 'screen'; at: string; faces: number | null; url: string }> | null
+  >(null)
+  const [loadingSnapshots, setLoadingSnapshots] = useState(false)
   const [loadingRecording, setLoadingRecording] = useState(false)
 
   const load = useCallback(async () => {
@@ -125,6 +142,18 @@ export default function ApplicantProfilePage() {
    * at page load would be dead by the time a recruiter finished reading the
    * transcript and scores above it.
    */
+  // Signed links expire in minutes, so these load on click too.
+  const loadSnapshots = async () => {
+    setLoadingSnapshots(true)
+    try {
+      setSnapshots((await api.getInterviewSnapshots(id)).snapshots)
+    } catch (err: unknown) {
+      toast.error('Could not load the snapshots', { description: errMsg(err) })
+    } finally {
+      setLoadingSnapshots(false)
+    }
+  }
+
   const loadRecording = async () => {
     setLoadingRecording(true)
     try {
@@ -207,9 +236,9 @@ export default function ApplicantProfilePage() {
 
       {/* Identity */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{applicant.name}</h1>
-          <p className="text-muted-foreground mt-1">{applicant.email}</p>
+        <div className="min-w-0 flex-1">
+          <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-bold tracking-tight">{applicant.name}</h1>
+          <p className="text-muted-foreground mt-1 [overflow-wrap:anywhere]">{applicant.email}</p>
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <Badge variant={decided ? 'default' : 'secondary'}>
               {STATUS_LABEL[applicant.status] ?? applicant.status}
@@ -222,7 +251,7 @@ export default function ApplicantProfilePage() {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" disabled={!can('admin')}>
+            <Button variant="outline" size="sm" className="shrink-0" disabled={!can('admin')}>
               <Mail className="mr-2 h-4 w-4" />
               Resend email
             </Button>
@@ -322,6 +351,21 @@ export default function ApplicantProfilePage() {
                       </Button>
                     )}
                   </div>
+                  {applicant.screening?.reason && (
+                    <div
+                      className={cn(
+                        'rounded-md border p-3 text-sm',
+                        applicant.screening.fit ? 'border-cyan/40 bg-cyan/5' : 'border-border',
+                      )}
+                    >
+                      <p className="font-medium">
+                        {applicant.screening.fit
+                          ? 'AI check: good fit. Interview sent automatically.'
+                          : 'AI check: needs your review. Not rejected.'}
+                      </p>
+                      <p className="text-muted-foreground mt-1">{applicant.screening.reason}</p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -342,13 +386,89 @@ export default function ApplicantProfilePage() {
                     <span className="text-4xl font-bold tabular-nums">
                       {interview.total_score}%
                     </span>
-                    <span className="text-muted-foreground">of questions answered</span>
+                    <span className="text-muted-foreground">
+                      {interview.score_source === 'ai'
+                        ? 'AI score: advice only, you decide'
+                        : 'of questions answered (not a quality score)'}
+                    </span>
                   </div>
 
                   <div className="space-y-3">
-                    <ScoreBar label="Introduction" value={interview.score_intro} />
-                    <ScoreBar label="Project" value={interview.score_project} />
-                    <ScoreBar label="Domain" value={interview.score_domain} />
+                    {(
+                      [
+                        ['intro', 'Introduction', interview.score_intro],
+                        ['project', 'Project', interview.score_project],
+                        ['domain', 'Domain', interview.score_domain],
+                      ] as const
+                    ).map(([key, label, value]) => (
+                      <ScoreBar
+                        key={key}
+                        label={label}
+                        value={value}
+                        unit={interview.score_source === 'ai' ? '/100' : '% answered'}
+                        reason={interview.ai_feedback?.[key]?.reason}
+                      />
+                    ))}
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-medium">Integrity flags</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Signals for you to review alongside the recordings. Each can have an innocent cause.
+                    </p>
+                    {interview.proctor_events?.length ? (
+                      <ul className="text-sm space-y-1">
+                        {Object.entries(
+                          interview.proctor_events.reduce<Record<string, number>>((acc, e) => {
+                            acc[e.type] = (acc[e.type] ?? 0) + 1
+                            return acc
+                          }, {}),
+                        ).map(([type, count]) => (
+                          <li key={type} className="flex justify-between">
+                            <span>{FLAG_LABELS[type] ?? type}</span>
+                            <span className="tabular-nums text-muted-foreground">{count}×</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No flags recorded.</p>
+                    )}
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-medium">
+                      Snapshots{interview.snapshot_count ? ` (${interview.snapshot_count})` : ''}
+                    </h3>
+                    {!interview.snapshot_count ? (
+                      <p className="text-sm text-muted-foreground">No snapshots were taken.</p>
+                    ) : snapshots ? (
+                      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {snapshots.map((snap) => {
+                          const flagged = snap.kind === 'camera' && snap.faces !== null && snap.faces !== 1
+                          return (
+                            <li key={snap.url} className={cn('rounded-md border overflow-hidden', flagged && 'border-rose')}>
+                              <a href={snap.url} target="_blank" rel="noreferrer">
+                                {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL */}
+                                <img src={snap.url} alt={`${snap.kind} snapshot at ${new Date(snap.at).toLocaleTimeString()}`} className="aspect-video w-full object-cover bg-muted" />
+                              </a>
+                              <p className={cn('px-2 py-1 text-xs', flagged ? 'text-rose' : 'text-muted-foreground')}>
+                                {snap.kind === 'camera' ? 'Camera' : 'Screen'} · {new Date(snap.at).toLocaleTimeString()}
+                                {snap.kind === 'camera' && snap.faces !== null && ` · ${snap.faces} face${snap.faces === 1 ? '' : 's'}`}
+                              </p>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={loadSnapshots} disabled={loadingSnapshots}>
+                        {loadingSnapshots && <Spinner className="mr-2 h-4 w-4" />}
+                        Load snapshots
+                      </Button>
+                    )}
                   </div>
 
                   <Separator />
@@ -358,7 +478,7 @@ export default function ApplicantProfilePage() {
 
                     {!interview.recording_url ? (
                       <p className="text-sm text-muted-foreground">
-                        No recording was captured for this interview.
+                        No continuous video: this interview uses random snapshots instead.
                       </p>
                     ) : recordingUrl ? (
                       <video
@@ -384,6 +504,7 @@ export default function ApplicantProfilePage() {
                         Load recording
                       </Button>
                     )}
+
                   </div>
                 </div>
               ) : interview ? (

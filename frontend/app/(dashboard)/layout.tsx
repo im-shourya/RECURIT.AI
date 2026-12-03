@@ -95,8 +95,10 @@ export default function DashboardLayout({
       {/* Nav Items */}
       <nav className="flex-1 py-6 space-y-1 px-3">
         {navItems.map((item) => {
-          const isActive = pathname === item.href || 
-            (item.href !== '/dashboard' && pathname.startsWith(item.href))
+          const activeHref = navItems
+            .filter((i) => pathname === i.href || pathname.startsWith(i.href + '/'))
+            .sort((x, y) => y.href.length - x.href.length)[0]?.href
+          const isActive = item.href === activeHref
           
           return (
             <Link
@@ -196,13 +198,13 @@ export default function DashboardLayout({
         {/* Desktop Top Bar */}
         <header className="hidden lg:flex items-center justify-between h-16 px-8 border-b liquid-glass-bar sticky top-0 z-30">
           <div>
-            <h1 className="text-lg font-semibold text-foreground">
+            <p className="text-lg font-semibold text-foreground">
               {(() => {
                 const hour = new Date().getHours()
                 const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
                 return `${greeting}${user?.name ? `, ${user.name}` : ''}`
               })()}
-            </h1>
+            </p>
           </div>
           <div className="flex items-center gap-4">
             <NotificationBell className="hover:bg-secondary/50" />
