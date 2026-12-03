@@ -107,6 +107,11 @@ def applicant_to_response(a: Applicant) -> ApplicantResponse:
             score_project=a.interview.score_project,
             score_domain=a.interview.score_domain,
             total_score=a.interview.total_score,
+            score_source=a.interview.score_source,
+            ai_feedback=a.interview.ai_feedback,
+            consent_at=a.interview.consent_at,
+            proctor_events=a.interview.proctor_events,
+            snapshot_count=len(a.interview.snapshots),
         )
         if a.interview
         else None
@@ -125,6 +130,7 @@ def applicant_to_response(a: Applicant) -> ApplicantResponse:
         applied_at=a.applied_at,
         submission=submission,
         interview=interview,
+        screening=a.screening,
     )
 
 
@@ -425,6 +431,28 @@ async def get_recording_file_link(
     return StoredFileLinkResponse(
         url=url, expires_in_seconds=storage_service.PRESIGNED_URL_TTL_SECONDS
     )
+
+
+# ──────────────────────────────────────────────
+# INTERVIEW SNAPSHOTS
+# ──────────────────────────────────────────────
+@router.get("/{applicant_id}/snapshots")
+async def get_interview_snapshots(
+    applicant_id: UUID,
+    org: Organisation = Depends(get_current_org),
+):
+    """Random camera and screen snapshots, each with a short-lived signed link."""
+    applicant = await _owned_applicant(applicant_id, org)
+    snaps = applicant.interview.snapshots if applicant.interview else []
+    out = []
+    for snap in snaps:
+        try:
+            url = storage_service.presigned_get_url(snap["key"])
+        except storage_service.StorageError:
+            url = None
+        if url:
+            out.append({"kind": snap["kind"], "at": snap["at"], "faces": snap.get("faces"), "url": url})
+    return {"snapshots": out, "expires_in_seconds": storage_service.PRESIGNED_URL_TTL_SECONDS}
 
 
 # ──────────────────────────────────────────────

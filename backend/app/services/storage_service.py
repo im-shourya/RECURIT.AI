@@ -78,7 +78,9 @@ MAX_LOGO_BYTES = 2 * 1024 * 1024  # 2 MB
 # Every prefix this service owns. Used to refuse signing or deleting anything
 # it did not write — a legacy row holding a plain URL must not be turned into
 # a delete against an arbitrary path.
-MANAGED_PREFIXES = ("submissions/", "recordings/", "logos/")
+MANAGED_PREFIXES = ("submissions/", "recordings/", "logos/", "snapshots/")
+
+MAX_SNAPSHOT_BYTES = 1024 * 1024  # 1 MB; a JPEG frame is ~50-150KB
 
 
 class StorageError(RuntimeError):
@@ -287,6 +289,24 @@ def upload_recording(interview_id, filename: str, stream: BinaryIO) -> str:
         content_type=RECORDING_EXTENSIONS[extension],
         noun="Recording",
         empty_message="Recording is empty",
+    )
+    return key
+
+
+def upload_snapshot(interview_id, kind: str, data: bytes) -> str:
+    """Store one JPEG interview snapshot (camera or screen) and return its key."""
+    if not is_configured():
+        raise StorageError("Object storage is not configured")
+    if kind not in ("camera", "screen"):
+        raise ValueError("Unknown snapshot kind")
+    key = f"snapshots/{interview_id}/{kind}-{uuid.uuid4().hex}.jpg"
+    _store(
+        key,
+        io.BytesIO(data),
+        limit=MAX_SNAPSHOT_BYTES,
+        content_type="image/jpeg",
+        noun="Snapshot",
+        empty_message="Snapshot is empty",
     )
     return key
 
