@@ -103,16 +103,35 @@ export default function RootLayout({
               dangerouslySetInnerHTML={{
                 __html: JSON.stringify({
                   "@context": "https://schema.org",
-                  "@type": "Organization",
-                  name: "RECRUIT.AI",
-                  description,
-                  url: siteUrl,
-                  logo: `${siteUrl}/icon.png`,
-                  sameAs: [
-                    "https://github.com/im-shourya",
-                    "https://x.com/im_SParashar",
-                    "https://www.linkedin.com/in/im-shourya/",
-                    "https://www.shouryaparashar.in/",
+                  "@graph": [
+                    {
+                      "@type": "Organization",
+                      "@id": `${siteUrl}/#organization`,
+                      name: "RECRUIT.AI",
+                      description,
+                      url: siteUrl,
+                      logo: `${siteUrl}/icon.png`,
+                      sameAs: [
+                        "https://github.com/im-shourya",
+                        "https://x.com/im_SParashar",
+                        "https://www.linkedin.com/in/im-shourya/",
+                        "https://www.shouryaparashar.in/",
+                      ],
+                    },
+                    {
+                      "@type": "WebSite",
+                      name: "RECRUIT.AI",
+                      url: siteUrl,
+                      publisher: { "@id": `${siteUrl}/#organization` },
+                    },
+                    {
+                      "@type": "SoftwareApplication",
+                      name: "RECRUIT.AI",
+                      description,
+                      url: siteUrl,
+                      applicationCategory: "BusinessApplication",
+                      operatingSystem: "Web",
+                    },
                   ],
                 }),
               }}

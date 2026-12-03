@@ -23,6 +23,7 @@ export function ThemeSwitcher({ labelled = false }: { labelled?: boolean }) {
   // The stored theme is only known after mount; until then nothing is
   // shown as selected, so the server and client render the same markup.
   const [mounted, setMounted] = useState(false)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- standard mounted flag to avoid hydration mismatch
   useEffect(() => setMounted(true), [])
 
   return (

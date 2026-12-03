@@ -111,6 +111,7 @@ function ApplicantsContent() {
   }, [driveId, status, query, offset])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount/param change; setState runs after await
     load()
   }, [load])
 
