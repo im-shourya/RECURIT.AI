@@ -182,7 +182,7 @@ export interface ApplyAcceptedResponse {
  * What a candidate may see about their own application.
  *
  * Mirrors the backend schema, which deliberately excludes interview scores,
- * the transcript and malpractice flags.
+ * the transcript.
  */
 export interface ApplicantStatusView {
   name: string;
@@ -312,7 +312,6 @@ export interface InterviewSummary {
   score_project: number;
   score_domain: number;
   total_score: number;
-  malpractice_flags: unknown[];
 }
 
 /** Returned by the upload endpoint; `file_url` holds the stored object key. */

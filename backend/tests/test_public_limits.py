@@ -267,7 +267,7 @@ def test_status_view_still_withholds_the_recruiters_evidence():
     from app.models.schemas import ApplicantStatusView
 
     fields = ApplicantStatusView.model_fields
-    for leaked in ("total_score", "score_intro", "transcript", "malpractice_flags"):
+    for leaked in ("total_score", "score_intro", "transcript"):
         assert leaked not in fields, f"{leaked} must not reach the candidate"
 
 

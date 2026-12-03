@@ -107,7 +107,6 @@ def applicant_to_response(a: Applicant) -> ApplicantResponse:
             score_project=a.interview.score_project,
             score_domain=a.interview.score_domain,
             total_score=a.interview.total_score,
-            malpractice_flags=a.interview.malpractice_flags or [],
         )
         if a.interview
         else None

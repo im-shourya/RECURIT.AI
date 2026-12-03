@@ -343,7 +343,7 @@ async def get_interview_detail(
     """
     This was unauthenticated despite its own docstring saying "for org
     dashboard": anyone holding an interview token could read the transcript,
-    the scores and the malpractice flags.
+    the scores.
 
     An unknown token and another organisation's token both return 404, so it
     cannot be used to probe for valid tokens.
@@ -371,7 +371,6 @@ def interview_detail_response(applicant: Applicant, drive_name: str) -> Intervie
         score_project=interview.score_project,
         score_domain=interview.score_domain,
         total_score=interview.total_score,
-        malpractice_flags=interview.malpractice_flags or [],
         applicant_name=applicant.name,
         drive_name=drive_name,
     )

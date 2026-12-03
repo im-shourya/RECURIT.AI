@@ -72,7 +72,6 @@ Here is what the code actually does today. Each gap is tracked as an issue.
 |:-----|:------|:-----:|
 | Interview questions | Nine fixed questions across three rounds (intro, project, domain). Nothing is generated per candidate. | [#44](https://github.com/im-shourya/RECURIT.AI/issues/44) |
 | Scoring | Counts how many answers were given in each round. It does not read what they say. | [#45](https://github.com/im-shourya/RECURIT.AI/issues/45) |
-| Proctoring | No face or gaze detection. The interview is recorded, and a recruiter can watch it. | [#46](https://github.com/im-shourya/RECURIT.AI/issues/46) |
 | GitHub analysis | `aiml/GitAnalyser` is a working standalone service, but the platform never calls it. | [#47](https://github.com/im-shourya/RECURIT.AI/issues/47) |
 | Speech | Answers are typed. There is no speech recognition or synthesis. | [#62](https://github.com/im-shourya/RECURIT.AI/issues/62) |
 
