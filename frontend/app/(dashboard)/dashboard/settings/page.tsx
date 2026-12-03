@@ -58,7 +58,7 @@ export default function SettingsPage() {
   const loadProfile = useCallback(async () => {
     try {
       setProfile(await api.getMe())
-    } catch (err: any) {
+    } catch {
       toast.error('Failed to load organisation profile')
     } finally {
       setLoading(false)
@@ -79,8 +79,8 @@ export default function SettingsPage() {
     try {
       setProfile(await api.uploadLogo(file))
       toast.success('Logo updated')
-    } catch (err: any) {
-      toast.error('Could not upload the logo', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not upload the logo', { description: (err as Error).message })
     } finally {
       setUploadingLogo(false)
     }
@@ -91,8 +91,8 @@ export default function SettingsPage() {
     try {
       setProfile(await api.removeLogo())
       toast.success('Logo removed')
-    } catch (err: any) {
-      toast.error('Could not remove the logo', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not remove the logo', { description: (err as Error).message })
     } finally {
       setUploadingLogo(false)
     }
@@ -119,8 +119,8 @@ export default function SettingsPage() {
       toast.success('Password changed', {
         description: 'You have been signed out everywhere else.',
       })
-    } catch (err: any) {
-      toast.error('Could not change the password', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not change the password', { description: (err as Error).message })
     } finally {
       setChangingPassword(false)
     }
@@ -134,8 +134,8 @@ export default function SettingsPage() {
       toast.success('Organisation deleted')
       await logout()
       router.push('/')
-    } catch (err: any) {
-      toast.error('Could not delete the organisation', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not delete the organisation', { description: (err as Error).message })
     } finally {
       setDeleting(false)
     }
@@ -155,8 +155,8 @@ export default function SettingsPage() {
       })
       setProfile(updated)
       toast.success('Settings saved successfully!')
-    } catch (err: any) {
-      toast.error('Failed to save settings', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Failed to save settings', { description: (err as Error).message })
     } finally {
       setSaving(false)
     }
