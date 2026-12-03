@@ -145,6 +145,10 @@ async def get_drive_for_apply(link_token: str):
 # ──────────────────────────────────────────────
 # SUBMIT AN APPLICATION
 # ──────────────────────────────────────────────
+# Resends of an existing submit link, per drive and email.
+_resend_limit = RateLimit("apply-resend", limit=3, window_seconds=3600)
+
+
 @router.post(
     "/apply/{link_token}",
     response_model=ApplyAcceptedResponse,
@@ -191,8 +195,42 @@ async def submit_application(
         # could both pass it. The unique index on (drive_id, email) is what
         # actually closes that window; a double-click reads the same as
         # applying twice.
-        raise HTTPException(
-            status_code=400, detail="You have already applied to this drive"
+        #
+        # A duplicate reads exactly like a first apply, so nobody can block a
+        # candidate or learn that an email applied (#193). The existing link
+        # goes back to that inbox only, a few times an hour at most.
+        existing = await Applicant.find_one(
+            Applicant.drive_id == drive.id, Applicant.email == applicant.email
+        )
+        try:
+            _resend_limit.check(f"{drive.id}:{applicant.email}")
+        except HTTPException:
+            existing = None
+        if existing and existing.submit_token:
+            log = EmailLogEntry(type=EmailType.APPLIED)
+            existing.email_logs.append(log)
+            await existing.save()
+            background_tasks.add_task(
+                send_application_email,
+                to_email=existing.email,
+                to_name=existing.name,
+                drive_name=drive.name,
+                org_name=org_name,
+                submission_link=f"{settings.FRONTEND_URL}/submit/{existing.submit_token}",
+                outbox_id=log.outbox_id,
+                org_id=existing.org_id,
+            )
+        if drive.task_type == TaskType.TASK:
+            applicant.status = ApplicantStatus.TASK_SENT
+        elif drive.task_type == TaskType.GITHUB and body.github_url:
+            applicant.status = ApplicantStatus.INTERVIEW_SENT
+        return ApplyAcceptedResponse(
+            id=applicant.id,
+            drive_id=applicant.drive_id,
+            name=applicant.name,
+            email=applicant.email,
+            status=applicant.status.value,
+            applied_at=applicant.applied_at,
         )
 
     submission_link = f"{settings.FRONTEND_URL}/submit/{applicant.submit_token}"

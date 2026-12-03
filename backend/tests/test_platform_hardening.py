@@ -188,7 +188,6 @@ def test_apply_handles_the_duplicate_key_error():
 
     source = inspect.getsource(applicants.submit_application)
     assert "DuplicateKeyError" in source
-    assert "already applied" in source
 
 
 # ──────────────────────────────────────────────
