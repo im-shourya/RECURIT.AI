@@ -16,6 +16,10 @@ Ordering is children-first throughout. Deleting a parent first would leave
 orphans behind if a later step fails, and an orphan is harder to find than a
 parent that is still there.
 
+Where the database supports transactions (a replica set) each cascade also
+runs in one, so it is all-or-nothing; elsewhere the children-first order above
+is what keeps a partial failure retryable.
+
 Stored files are the exception: their keys are collected first, but the
 objects are removed only after the documents are gone. A storage error must
 not leave a record in place, and an orphaned object is recoverable where a
@@ -23,12 +27,14 @@ half-deleted candidate is not.
 """
 
 import logging
+from contextlib import asynccontextmanager
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
 from anyio import to_thread
 from pydantic import BaseModel
 
+from app import db
 from app.models.documents import (
     Applicant,
     AuditLog,
@@ -105,6 +111,17 @@ async def delete_stored_files(keys: Iterable[str]) -> int:
     return await to_thread.run_sync(_delete_all, keys)
 
 
+@asynccontextmanager
+async def _atomic():
+    """A transaction session on a replica set, else None (children-first order applies)."""
+    if not db.transactions_supported:
+        yield None
+        return
+    async with await db.get_client().start_session() as session:
+        async with await session.start_transaction():
+            yield session
+
+
 async def delete_drive(drive: Drive) -> int:
     """
     Delete a drive and every applicant under it.
@@ -114,11 +131,11 @@ async def delete_drive(drive: Drive) -> int:
     """
     keys = await _keys_for(Applicant.find(Applicant.drive_id == drive.id))
 
-    result = await Applicant.find(Applicant.drive_id == drive.id).delete()
-    removed = getattr(result, "deleted_count", 0) or 0
-    await Notification.find(Notification.drive_id == drive.id).delete()
-
-    await drive.delete()
+    async with _atomic() as session:
+        result = await Applicant.find(Applicant.drive_id == drive.id).delete(session=session)
+        removed = getattr(result, "deleted_count", 0) or 0
+        await Notification.find(Notification.drive_id == drive.id).delete(session=session)
+        await drive.delete(session=session)
     await delete_stored_files(keys)
     log.info(
         "drive deleted",
@@ -148,40 +165,48 @@ async def delete_organisation(org: Organisation) -> dict[str, int]:
         # logo supplied as a plain URL is left alone.
         keys.append(org.logo_url)
 
-    for label, query in (
-        ("applicants", Applicant.find(Applicant.org_id == org.id)),
-        ("drives", Drive.find(Drive.org_id == org.id)),
-        ("reset_tokens", PasswordResetToken.find(PasswordResetToken.org_id == org.id)),
-        ("audit_entries", AuditLog.find(AuditLog.org_id == org.id)),
-        ("notifications", Notification.find(Notification.org_id == org.id)),
-        ("outbox", EmailOutbox.find(EmailOutbox.org_id == org.id)),
-        ("users", User.find(User.org_id == org.id)),
-    ):
-        result = await query.delete()
-        counts[label] = getattr(result, "deleted_count", 0) or 0
-
-    await org.delete()
+    async with _atomic() as session:
+        for label, query in (
+            ("applicants", Applicant.find(Applicant.org_id == org.id)),
+            ("drives", Drive.find(Drive.org_id == org.id)),
+            ("reset_tokens", PasswordResetToken.find(PasswordResetToken.org_id == org.id)),
+            ("audit_entries", AuditLog.find(AuditLog.org_id == org.id)),
+            ("notifications", Notification.find(Notification.org_id == org.id)),
+            ("outbox", EmailOutbox.find(EmailOutbox.org_id == org.id)),
+            ("users", User.find(User.org_id == org.id)),
+        ):
+            result = await query.delete(session=session)
+            counts[label] = getattr(result, "deleted_count", 0) or 0
+        await org.delete(session=session)
     await delete_stored_files(keys)
     counts["stored_files"] = len(keys)
     log.info("organisation deleted", extra={"org_id": str(org.id), **counts})
     return counts
 
 
-async def delete_applicant_notifications(applicant_id: UUID) -> None:
+async def delete_applicant_notifications(applicant_id: UUID, session=None) -> None:
     """
     Remove the notifications that name a candidate.
 
     They carry the candidate's name, so leaving them would undo an erasure
     request for as long as they lasted.
     """
-    await Notification.find(Notification.applicant_id == applicant_id).delete()
+    await Notification.find(Notification.applicant_id == applicant_id).delete(session=session)
 
 
-async def delete_applicant_outbox(applicant: Applicant) -> None:
+async def delete_applicant_outbox(applicant: Applicant, session=None) -> None:
     """Remove the queued and sent mail rows, which hold the candidate's email and name."""
     ids = [e.outbox_id for e in applicant.email_logs if e.outbox_id]
     if ids:
-        await EmailOutbox.find({"_id": {"$in": ids}}).delete()
+        await EmailOutbox.find({"_id": {"$in": ids}}).delete(session=session)
+
+
+async def delete_applicant(applicant: Applicant) -> None:
+    """Erase an applicant with their notifications and queued mail, all or nothing where supported."""
+    async with _atomic() as session:
+        await delete_applicant_notifications(applicant.id, session)
+        await delete_applicant_outbox(applicant, session)
+        await applicant.delete(session=session)
 
 
 async def delete_user(user: User) -> None:

@@ -114,7 +114,7 @@ def test_audit_is_recorded_before_the_row_is_deleted():
     from app.routers import applicant_admin
 
     source = inspect.getsource(applicant_admin.delete_applicant)
-    assert source.index("audit.record") < source.index("await applicant.delete()")
+    assert source.index("audit.record") < source.index("await cascade.delete_applicant(")
 
 
 def test_storage_delete_refuses_paths_that_are_not_ours():

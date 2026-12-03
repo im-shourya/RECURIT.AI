@@ -23,6 +23,9 @@ log = logging.getLogger("recruit.db")
 
 _client: Optional[AsyncIOMotorClient] = None
 
+# True on a replica set (Atlas), where multi-document transactions work.
+transactions_supported = False
+
 
 def get_client() -> AsyncIOMotorClient:
     """The process-wide Motor client."""
@@ -40,7 +43,7 @@ async def connect() -> None:
     uniqueness rules that used to be table constraints still hold: they are
     now unique indexes, created here on every boot.
     """
-    global _client
+    global _client, transactions_supported
 
     _client = AsyncIOMotorClient(
         settings.MONGODB_URL,
@@ -64,6 +67,10 @@ async def connect() -> None:
     await database[STATE_COLLECTION].update_one(
         {"_id": "state"}, {"$set": {"indexes": fingerprint}}, upsert=True
     )
+    try:
+        transactions_supported = "setName" in await database.command("hello")
+    except Exception:
+        transactions_supported = False
     log.info("connected to MongoDB", extra={"database": settings.MONGODB_DB})
 
 
