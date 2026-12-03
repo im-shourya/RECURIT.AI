@@ -61,9 +61,8 @@ async def connect() -> None:
     await init_beanie(
         database=database, document_models=ALL_DOCUMENTS, skip_indexes=not reindex
     )
-    version = await run_migrations(database, state.get("version", 0))
     await database[STATE_COLLECTION].update_one(
-        {"_id": "state"}, {"$set": {"indexes": fingerprint, "version": version}}, upsert=True
+        {"_id": "state"}, {"$set": {"indexes": fingerprint}}, upsert=True
     )
     log.info("connected to MongoDB", extra={"database": settings.MONGODB_DB})
 
@@ -105,7 +104,10 @@ STATE_COLLECTION = "schema_migrations"
 
 
 def index_fingerprint() -> str:
-    """Changes whenever a declared (or retired) index changes."""
+    """Changes whenever a declared (or retired) index changes.
+
+    Indexes must be declared in Settings.indexes: Indexed() fields are not covered.
+    """
     declared = [
         f"{d.__name__}:{m.document}"
         for d in ALL_DOCUMENTS
@@ -129,7 +131,9 @@ async def _backfill_outbox_org_id(database) -> None:
         )
 
 
-# Append only: a migration's position is its version number.
+# Append only: a migration's position is its version number. Every migration
+# must be idempotent: the version is stored only after all succeed, so a crash
+# reruns them.
 MIGRATIONS = [_backfill_outbox_org_id]
 
 
@@ -140,6 +144,19 @@ async def run_migrations(database, applied: int) -> int:
             await migration(database)
             log.info("migration applied", extra={"migration": migration.__name__})
     return len(MIGRATIONS)
+
+
+async def migrate() -> None:
+    """Run pending migrations; meant for a background task so boot stays fast. Never raises."""
+    try:
+        database = _client[settings.MONGODB_DB]
+        state = await database[STATE_COLLECTION].find_one({"_id": "state"}) or {}
+        version = await run_migrations(database, state.get("version", 0))
+        await database[STATE_COLLECTION].update_one(
+            {"_id": "state"}, {"$set": {"version": version}}, upsert=True
+        )
+    except Exception as exc:
+        log.error("migration failed", extra={"error": type(exc).__name__})
 
 
 async def disconnect() -> None:

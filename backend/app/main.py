@@ -14,7 +14,6 @@ from app import db
 from app.config import get_settings
 from app.error_tracking import configure_error_tracking
 from app.logging_config import configure_logging
-from app.models.documents import EmailOutbox, EmailStatus
 from app.routers import (
     analytics, applicant_admin, applicants, audit, auth, drives, interviews, notifications,
     oauth, team,
@@ -38,6 +37,8 @@ async def lifespan(app: FastAPI):
     # used to be table constraints, so this is not optional setup.
     await db.connect()
     log.info("database ready; indexes applied")
+    # Background so a large backfill cannot outlast the host's start timeout.
+    migration_task = asyncio.create_task(db.migrate())
 
     if settings.is_production and not email_service.is_configured():
         log.error(
@@ -61,6 +62,7 @@ async def lifespan(app: FastAPI):
         except (asyncio.TimeoutError, asyncio.CancelledError):
             sweeper_task.cancel()
 
+    migration_task.cancel()
     await db.disconnect()
     log.info("shutting down")
 
@@ -160,18 +162,6 @@ async def health_check(response: Response):
         logging.getLogger("recruit.health").error(
             "database health check failed", extra={"error": type(exc).__name__}
         )
-
-    if healthy:
-        # Reported, not gating: failed mail should be visible on the probe
-        # without taking the API out of rotation.
-        try:
-            checks["failed_emails"] = await EmailOutbox.find(
-                EmailOutbox.status == EmailStatus.FAILED
-            ).count()
-        except Exception as exc:
-            logging.getLogger("recruit.health").error(
-                "failed-mail count failed", extra={"error": type(exc).__name__}
-            )
 
     if not healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
