@@ -58,27 +58,38 @@ def issue_token(user: User) -> str:
     return create_access_token(data={"sub": str(user.id), "ver": user.token_version})
 
 
+# The session cookie is scoped to /api, so the frontend proxy cannot see it.
+# This hint only lets the proxy skip dashboard renders for signed-out
+# visitors; it proves nothing, and the API still checks every request (#93).
+SIGNED_IN_COOKIE = "recruit_signed_in"
+
+
 def set_session_cookie(response: Response, user: User) -> None:
     """Sign the user in on this browser. The token never reaches JavaScript."""
-    response.set_cookie(
-        key=settings.SESSION_COOKIE_NAME,
-        value=issue_token(user),
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        path="/api",
-        httponly=True,
-        secure=settings.session_cookie_secure,
-        samesite="lax",
-    )
+    for key, value, path in (
+        (settings.SESSION_COOKIE_NAME, issue_token(user), "/api"),
+        (SIGNED_IN_COOKIE, "1", "/"),
+    ):
+        response.set_cookie(
+            key=key,
+            value=value,
+            max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            path=path,
+            httponly=True,
+            secure=settings.session_cookie_secure,
+            samesite="lax",
+        )
 
 
 def clear_session_cookie(response: Response) -> None:
-    response.delete_cookie(
-        key=settings.SESSION_COOKIE_NAME,
-        path="/api",
-        httponly=True,
-        secure=settings.session_cookie_secure,
-        samesite="lax",
-    )
+    for key, path in ((settings.SESSION_COOKIE_NAME, "/api"), (SIGNED_IN_COOKIE, "/")):
+        response.delete_cookie(
+            key=key,
+            path=path,
+            httponly=True,
+            secure=settings.session_cookie_secure,
+            samesite="lax",
+        )
 
 
 def revoke_sessions(user: User) -> None:
