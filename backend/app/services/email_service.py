@@ -280,6 +280,7 @@ async def send_interview_completed_email(
     total_score: int,
     review_url: str,
     org_id: Optional[UUID] = None,
+    score_label: str = "Questions answered",
 ):
     """Tell the recruiting organisation that a candidate has finished."""
     subject, html, text = email_templates.interview_completed_for_recruiter(
@@ -288,5 +289,6 @@ async def send_interview_completed_email(
         drive_name=drive_name,
         total_score=total_score,
         review_url=review_url,
+        score_label=score_label,
     )
     return await send_durable(to_email=to_email, subject=subject, html=html, text=text, org_id=org_id)

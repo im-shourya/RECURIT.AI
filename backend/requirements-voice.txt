@@ -1,0 +1,6 @@
+# Optional self-hosted interview voice. Install on top of requirements.txt and
+# set LOCAL_VOICE=true. Needs ~800MB RAM (the Render free plan has 512MB).
+-r requirements.txt
+faster-whisper==1.2.1   # speech to text, MIT
+av==15.1.0              # faster-whisper 1.2.1 breaks on av>=16
+kokoro-onnx==0.6.1      # text to speech, MIT; model weights Apache-2.0

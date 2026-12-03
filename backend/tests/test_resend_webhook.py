@@ -74,7 +74,9 @@ async def test_unsigned_or_wrongly_signed_rejected(secret, sent):
     assert (await EmailOutbox.get(sent.id)).status == EmailStatus.SENT
 
 
-async def test_unconfigured_secret_rejects(db):
+async def test_unconfigured_secret_rejects(db, monkeypatch):
+    # Explicit, so a real secret in backend/.env does not change the outcome.
+    monkeypatch.setattr(get_settings(), "RESEND_WEBHOOK_SECRET", "")
     body, headers = _signed(EVENT)
     assert (await _post(body, headers)).status_code == 503
 
