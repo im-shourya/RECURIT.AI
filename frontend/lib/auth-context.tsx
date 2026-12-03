@@ -25,7 +25,11 @@ interface AuthContextType {
   /** True when the session check failed for a reason other than being signed out. */
   error: boolean
   isAuthenticated: boolean
-  login: (email: string, password: string) => Promise<void>
+  /** Resolves true when an authenticator code is still needed. */
+  login: (email: string, password: string) => Promise<boolean>
+  loginWithCode: (code: string) => Promise<void>
+  /** Re-read the profile, e.g. after settings change what it reports. */
+  refresh: () => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   switchOrganisation: (orgId: string) => Promise<void>
@@ -54,16 +58,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false))
   }, [])
 
-  // Protect dashboard routes
+  // Protect dashboard routes. An admin whose organisation profile is
+  // missing details finishes it first; the API refuses drives until then.
   useEffect(() => {
-    if (!isLoading && !error && !user && pathname?.startsWith('/dashboard')) {
-      router.replace('/auth/login')
-    }
+    if (isLoading || error || !pathname?.startsWith('/dashboard')) return
+    if (!user) router.replace('/auth/login')
+    else if (
+      user.profile_complete === false &&
+      user.role !== 'member' &&
+      pathname !== '/dashboard/settings'
+    ) router.replace('/dashboard/settings')
   }, [isLoading, error, user, pathname, router])
 
-  // Sets the session cookie and answers with the profile.
+  // Sets the session cookie and answers with the profile, unless the account
+  // has two-factor on: then the code step finishes it.
   const login = useCallback(async (email: string, password: string) => {
-    setUser(await api.login({ email, password }))
+    const result = await api.login({ email, password })
+    if ('mfa_required' in result) return true
+    setUser(result)
+    return false
+  }, [])
+
+  const loginWithCode = useCallback(async (code: string) => {
+    setUser(await api.loginTwoFactor(code))
+  }, [])
+
+  const refresh = useCallback(async () => {
+    setUser(await api.getMe())
   }, [])
 
   // Nothing is signed in yet: the account exists once the emailed link is used.
@@ -104,6 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error,
         isAuthenticated: !!user,
         login,
+        loginWithCode,
+        refresh,
         register,
         logout,
         switchOrganisation,

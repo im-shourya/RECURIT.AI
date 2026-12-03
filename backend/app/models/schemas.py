@@ -8,7 +8,9 @@ from typing import Annotated, Optional
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
+from pydantic import (
+    AfterValidator, BaseModel, EmailStr, Field, StringConstraints, field_validator,
+)
 
 MAX_URL_LENGTH = 2048
 
@@ -20,7 +22,7 @@ SHORT_TEXT = 255
 LONG_TEXT = 5_000
 TASK_TEXT = 20_000
 MAX_TAGS = 30
-Tag = Annotated[str, Field(max_length=50)]
+Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 # Accounts are found by email, so every way in must agree on one spelling of
 # an address. Otherwise "A@x.com" and "a@x.com" become two people.
 AccountEmail = Annotated[EmailStr, AfterValidator(str.lower)]
@@ -122,6 +124,10 @@ class OrgProfileResponse(BaseModel):
     # Every organisation this person belongs to, the current one included.
     organisations: list[MembershipSummary] = []
 
+    two_factor_enabled: bool = False
+    # False sends admins to finish the profile; drives are refused until then.
+    profile_complete: bool = True
+
     class Config:
         from_attributes = True
 
@@ -146,6 +152,33 @@ class AccountDeleteRequest(BaseModel):
     """
     current_password: Password = Field(..., min_length=1)
     confirm: bool = Field(..., description="Must be true")
+
+
+class TwoFactorCodeRequest(BaseModel):
+    """A 6-digit authenticator code, or one of the recovery codes."""
+    code: str = Field(..., min_length=6, max_length=32)
+
+
+class TwoFactorSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+    # Signed and short-lived; carries the secret back to /2fa/enable.
+    setup_token: str
+
+
+class TwoFactorEnableRequest(TwoFactorCodeRequest):
+    setup_token: str = Field(..., max_length=2048)
+    # So a borrowed session cannot put its own authenticator on the account.
+    password: Password = Field(..., min_length=1)
+
+
+class TwoFactorDisableRequest(TwoFactorCodeRequest):
+    password: Password = Field(..., min_length=1)
+
+
+class RecoveryCodesResponse(BaseModel):
+    """Shown once; only their hashes are kept."""
+    recovery_codes: list[str]
 
 
 class PasswordChangeRequest(BaseModel):
@@ -177,6 +210,7 @@ class DriveCreateRequest(BaseModel):
     question_level: str = Field(default="beginner", pattern="^(beginner|intermediate|advanced)$")
     apply_deadline: date
     task_deadline: Optional[date] = None
+    auto_invite: bool = False
 
 
 class DriveResponse(BaseModel):
@@ -189,6 +223,7 @@ class DriveResponse(BaseModel):
     question_level: str
     apply_deadline: date
     task_deadline: Optional[date]
+    auto_invite: bool = False
     link_token: str
     status: str
     created_at: datetime
@@ -217,6 +252,7 @@ class DriveUpdateRequest(BaseModel):
     apply_deadline: Optional[date] = None
     task_deadline: Optional[date] = None
     status: Optional[str] = Field(None, pattern="^(active|closed)$")
+    auto_invite: Optional[bool] = None
 
 
 class DriveStatusUpdate(BaseModel):
@@ -271,6 +307,7 @@ class ApplicantResponse(BaseModel):
     applied_at: datetime
     submission: Optional["SubmissionResponse"] = None
     interview: Optional["InterviewSummaryResponse"] = None
+    screening: dict = {}
 
     class Config:
         from_attributes = True
@@ -415,6 +452,20 @@ class InterviewConfigResponse(BaseModel):
 class InterviewStartResponse(BaseModel):
     interview_id: UUID
     message: str = "Interview session started. Good luck!"
+    first_question: str = ""
+    round_name: str = ""
+    total_questions: int = 0
+
+
+PROCTOR_EVENT_TYPES = (
+    "tab_hidden", "window_blur", "fullscreen_exit", "multiple_screens",
+    "no_face", "multiple_faces", "camera_off", "mic_off", "screen_share_stopped",
+)
+
+
+class InterviewEventRequest(BaseModel):
+    type: str = Field(..., pattern="^(" + "|".join(PROCTOR_EVENT_TYPES) + ")$")
+    detail: str = Field("", max_length=200)
 
 
 class InterviewAnswerRequest(BaseModel):
@@ -473,6 +524,13 @@ class InterviewSummaryResponse(BaseModel):
     score_project: int
     score_domain: int
     total_score: int
+    # "ai": advisory model score with reasons. "completion": answered/asked only.
+    score_source: str = "completion"
+    ai_feedback: dict = {}
+    consent_at: Optional[datetime] = None
+    # Integrity flags for a person to review, never an automatic fail.
+    proctor_events: list = []
+    snapshot_count: int = 0
 
     class Config:
         from_attributes = True

@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/lib/auth-context'
 import { SocialSignIn } from '@/components/social-sign-in'
@@ -11,12 +11,24 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Spinner } from '@/components/ui/spinner'
-import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 
 export default function LoginPage() {
+  // useSearchParams needs a Suspense boundary to keep the route static.
+  return (
+    <Suspense fallback={<div className="h-96" aria-hidden />}>
+      <LoginForm />
+    </Suspense>
+  )
+}
+
+function LoginForm() {
   const router = useRouter()
-  const { login } = useAuth()
+  const { login, loginWithCode } = useAuth()
+  // Google/GitHub sign-in lands here with ?mfa=1 when a code is still needed.
+  const [needsCode, setNeedsCode] = useState(useSearchParams().get('mfa') === '1')
+  const [code, setCode] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [formData, setFormData] = useState({
@@ -30,7 +42,11 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      await login(formData.email, formData.password)
+      if (needsCode) await loginWithCode(code)
+      else if (await login(formData.email, formData.password)) {
+        setNeedsCode(true)
+        return
+      }
       toast.success('Welcome back!', {
         description: 'Redirecting to your dashboard...',
       })
@@ -56,6 +72,35 @@ export default function LoginPage() {
         </p>
       </div>
 
+      {needsCode ? (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="code">Authenticator code</Label>
+            <div className="relative">
+              <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                placeholder="123456"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="pl-10"
+                required
+                minLength={6}
+                maxLength={32}
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+            </p>
+          </div>
+          <Button type="submit" disabled={isLoading} className="w-full border-0 h-11">
+            {isLoading ? <Spinner className="h-4 w-4" /> : 'Verify'}
+          </Button>
+        </form>
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-4">
           <div className="space-y-2">
@@ -138,8 +183,9 @@ export default function LoginPage() {
           )}
         </Button>
       </form>
+      )}
 
-      <SocialSignIn />
+      {!needsCode && <SocialSignIn />}
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{' '}

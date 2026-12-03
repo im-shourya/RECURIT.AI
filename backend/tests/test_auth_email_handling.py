@@ -42,10 +42,10 @@ async def test_login_is_limited_per_address_whatever_the_caller_address(owner, m
 
     statuses = [
         _login(client, "owner@example.com", "wrong", forwarded=f"10.0.0.{i}").status_code
-        for i in range(21)
+        for i in range(6)
     ]
-    assert statuses[:20] == [401] * 20
-    assert statuses[20] == 429
+    # The fifth failure locks the address, and says so.
+    assert statuses == [401] * 4 + [429, 429]
     rate_limit.reset()
 
 
@@ -63,9 +63,9 @@ async def test_successful_logins_do_not_use_up_the_per_address_limit(owner, monk
     # The failure budget is still whole.
     statuses = [
         _login(client, "owner@example.com", "wrong", forwarded=f"10.2.0.{i}").status_code
-        for i in range(20)
+        for i in range(4)
     ]
-    assert statuses == [401] * 20
+    assert statuses == [401] * 4
     rate_limit.reset()
 
 

@@ -151,6 +151,26 @@ class Settings(BaseSettings):
     # ── AI Service URL ──
     AI_SERVICE_URL: str = "http://localhost:8001"
 
+    # ── Interview AI (Gemini first, Groq as fallback; both optional) ──
+    # Encrypts authenticator secrets at rest. Falls back to SECRET_KEY; set it
+    # separately so rotating SECRET_KEY (to end sessions) keeps 2FA working.
+    TOTP_ENCRYPTION_KEY: str = ""
+
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
+    # Interview voice: Gemini speaks, Whisper on Groq listens.
+    GEMINI_TTS_MODEL: str = "gemini-2.5-flash-preview-tts"
+    GEMINI_TTS_VOICE: str = "Kore"
+    GROQ_STT_MODEL: str = "whisper-large-v3-turbo"
+    # Self-hosted voice (faster-whisper + Kokoro), tried before the APIs above.
+    # Needs requirements-voice.txt and ~800MB RAM, so it is off unless enabled.
+    LOCAL_VOICE: bool = False
+    LOCAL_STT_MODEL: str = "base"
+    LOCAL_TTS_VOICE: str = "af_heart"
+    VOICE_MODEL_DIR: str = "~/.cache/recruit-voice"
+
     @model_validator(mode="after")
     def _refuse_a_weak_signing_key_in_production(self):
         """

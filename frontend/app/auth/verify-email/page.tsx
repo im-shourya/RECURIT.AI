@@ -19,9 +19,10 @@ function VerifyEmail() {
   const confirm = async () => {
     setLoading(true)
     try {
-      await api.verifyEmail({ token })
-      // A full load so the app picks up the new session cookie.
-      window.location.assign('/dashboard')
+      const result = await api.verifyEmail({ token })
+      // A full load so the app picks up the new session cookie. With
+      // two-factor on, the code step signs in instead.
+      window.location.assign('mfa_required' in result ? '/auth/login?mfa=1' : '/dashboard')
     } catch (err: unknown) {
       setError(errMsg(err) || 'This link is invalid or has expired.')
       setLoading(false)

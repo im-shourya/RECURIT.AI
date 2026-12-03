@@ -3,18 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { 
-  Settings as SettingsIcon, 
   Building2, 
   Mail, 
   Tag, 
   AlignLeft,
   Save,
   KeyRound,
-  AlertTriangle
+  AlertTriangle,
+  ShieldCheck
 } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { toast } from 'sonner'
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -29,7 +31,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 export default function SettingsPage() {
   const router = useRouter()
-  const { can, logout } = useAuth()
+  const { can, logout, refresh } = useAuth()
 
   const [profile, setProfile] = useState<OrgProfile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -38,7 +40,7 @@ export default function SettingsPage() {
   const fileInput = useRef<HTMLInputElement>(null)
 
   /**
-   * Organisation details appear on every public apply page, so editing them is
+   * Organization details appear on every public apply page, so editing them is
    * an admin action. The API enforces this independently — disabling the
    * controls only stops a member being offered an action that would 403.
    */
@@ -50,6 +52,13 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [changingPassword, setChangingPassword] = useState(false)
 
+  // Two-factor
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauth_uri: string; setup_token: string } | null>(null)
+  const [totpCode, setTotpCode] = useState('')
+  const [totpPassword, setTotpPassword] = useState('')
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
+  const [totpBusy, setTotpBusy] = useState(false)
+
   // Delete account
   const [deletePassword, setDeletePassword] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState('')
@@ -59,7 +68,7 @@ export default function SettingsPage() {
     try {
       setProfile(await api.getMe())
     } catch {
-      toast.error('Failed to load organisation profile')
+      toast.error('Failed to load organization profile')
     } finally {
       setLoading(false)
     }
@@ -127,16 +136,44 @@ export default function SettingsPage() {
     }
   }
 
+  const handleTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setTotpBusy(true)
+    try {
+      if (profile?.two_factor_enabled) {
+        await api.twoFactorDisable({ password: totpPassword, code: totpCode })
+        toast.success('Two-factor sign-in is off')
+      } else if (totpSetup) {
+        const { recovery_codes } = await api.twoFactorEnable({
+          setup_token: totpSetup.setup_token, code: totpCode, password: totpPassword,
+        })
+        setRecoveryCodes(recovery_codes)
+        setTotpSetup(null)
+        toast.success('Two-factor sign-in is on')
+      } else {
+        setTotpSetup(await api.twoFactorSetup())
+        return
+      }
+      setTotpCode('')
+      setTotpPassword('')
+      setProfile(await api.getMe())
+    } catch (err: unknown) {
+      toast.error('Two-factor change failed', { description: (err as Error).message })
+    } finally {
+      setTotpBusy(false)
+    }
+  }
+
   const handleDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault()
     setDeleting(true)
     try {
       await api.deleteAccount({ current_password: deletePassword, confirm: true })
-      toast.success('Organisation deleted')
+      toast.success('Organization deleted')
       await logout()
       router.push('/')
     } catch (err: unknown) {
-      toast.error('Could not delete the organisation', { description: (err as Error).message })
+      toast.error('Could not delete the organization', { description: (err as Error).message })
     } finally {
       setDeleting(false)
     }
@@ -155,6 +192,8 @@ export default function SettingsPage() {
         notify_on_interview: profile.notify_on_interview ?? true,
       })
       setProfile(updated)
+      // The dashboard checks profile_complete from the shared session state.
+      await refresh()
       toast.success('Settings saved successfully!')
     } catch (err: unknown) {
       toast.error('Failed to save settings', { description: (err as Error).message })
@@ -180,22 +219,24 @@ export default function SettingsPage() {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-8 max-w-4xl"
     >
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <SettingsIcon className="h-8 w-8 text-primary" />
-          Organisation Settings
-        </h1>
-        <p className="text-muted-foreground mt-2">
-          Manage your account profile and organisation information.
-        </p>
-      </div>
+      <PageHeader title="Organization Settings" description="Manage your account profile and organization information." />
+
+      {profile.profile_complete === false && (
+        <div role="alert" className="rounded-lg border border-primary/40 bg-primary/5 p-4 text-sm">
+          <p className="font-medium">Finish your organization profile</p>
+          <p className="text-muted-foreground">
+            Candidates see these details on every application page. Add a description and at
+            least one domain tag, then save, before creating drives.
+          </p>
+        </div>
+      )}
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* Profile Card */}
         <Card className="border-border/50 bg-card/50">
           <CardHeader>
-            <CardTitle>Generals</CardTitle>
-            <CardDescription>Update your public facing organisation identity</CardDescription>
+            <CardTitle>General</CardTitle>
+            <CardDescription>Update your public facing organization identity</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex items-center gap-6 pb-6 border-b border-border/50">
@@ -206,7 +247,7 @@ export default function SettingsPage() {
                 </AvatarFallback>
               </Avatar>
               <div className="space-y-2">
-                <h3 className="font-medium text-sm">Organisation Logo</h3>
+                <h3 className="font-medium text-sm">Organization Logo</h3>
                 <p className="text-sm text-muted-foreground">
                   Shown on your public application form. PNG, JPEG, SVG or WebP,
                   up to 2MB.
@@ -247,7 +288,7 @@ export default function SettingsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                <div className="space-y-2">
                  <Label htmlFor="name" className="flex items-center gap-2">
-                   <Building2 className="h-4 w-4" /> Organisation Name
+                   <Building2 className="h-4 w-4" /> Organization Name
                  </Label>
                  <Input 
                    id="name" 
@@ -275,7 +316,7 @@ export default function SettingsPage() {
                  value={profile.description} 
                  onChange={e => setProfile({ ...profile, description: e.target.value })} 
                  rows={4} 
-                 placeholder="Tell candidates about your organisation..."
+                 placeholder="Tell candidates about your organization..."
                />
             </div>
           </CardContent>
@@ -285,7 +326,7 @@ export default function SettingsPage() {
         <Card className="border-border/50 bg-card/50">
           <CardHeader>
             <CardTitle>Tags & Domains</CardTitle>
-            <CardDescription>Categorize your organisation to help candidates find you</CardDescription>
+            <CardDescription>Categorize your organization to help candidates find you</CardDescription>
           </CardHeader>
           <CardContent>
              <div className="space-y-2">
@@ -306,7 +347,7 @@ export default function SettingsPage() {
         <Card className="border-border/50 bg-card/50">
           <CardHeader>
             <CardTitle>Email notifications</CardTitle>
-            <CardDescription>What the organisation&apos;s address is emailed about</CardDescription>
+            <CardDescription>What the organization&apos;s address is emailed about</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between gap-4">
@@ -337,7 +378,7 @@ export default function SettingsPage() {
         </div>
       </form>
 
-      {/* Appearance belongs to the person, not the organisation, so it applies
+      {/* Appearance belongs to the person, not the organization, so it applies
           at once, needs no Save and is open to every role. */}
       <Card className="border-border/50 bg-card/50">
         <CardHeader>
@@ -351,7 +392,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Password — applies to the signed-in user, not the organisation, so it
+      {/* Password — applies to the signed-in user, not the organization, so it
           is a separate form rather than part of Save Changes. */}
       <Card className="border-border/50 bg-card/50">
         <CardHeader>
@@ -418,12 +459,97 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* Two-factor belongs to the person, like the password. */}
+      <Card className="border-border/50 bg-card/50">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" /> Two-factor sign-in
+          </CardTitle>
+          <CardDescription>
+            {profile.two_factor_enabled
+              ? 'On. Signing in asks for a code from your authenticator app.'
+              : 'Off. Add a code from an authenticator app (such as Google Authenticator) to every sign-in.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {recoveryCodes.length > 0 && (
+            <div className="rounded-lg border border-border/50 p-4 text-sm space-y-2">
+              <p className="font-medium">
+                Recovery codes. Save them now: each works once if you lose your phone, and they
+                are not shown again.
+              </p>
+              <ul className="grid grid-cols-2 gap-1 font-mono">
+                {recoveryCodes.map((c) => <li key={c}>{c}</li>)}
+              </ul>
+            </div>
+          )}
+          <form onSubmit={handleTwoFactor} className="space-y-4">
+            {totpSetup && (
+              <div className="flex flex-col sm:flex-row gap-4 items-start">
+                <div className="rounded-lg bg-white p-2">
+                  <QRCodeSVG value={totpSetup.otpauth_uri} size={160} />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Scan this with your authenticator app, or enter the key by hand:
+                  <span className="block mt-1 font-mono break-all text-foreground">{totpSetup.secret}</span>
+                </p>
+              </div>
+            )}
+            {(totpSetup || profile.two_factor_enabled) && (
+              <div className="space-y-2">
+                <Label htmlFor="totp-password">Your password</Label>
+                <Input
+                  id="totp-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={totpPassword}
+                  onChange={(e) => setTotpPassword(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+            {(totpSetup || profile.two_factor_enabled) && (
+              <div className="space-y-2">
+                <Label htmlFor="totp-code">
+                  {profile.two_factor_enabled ? 'Authenticator or recovery code' : '6-digit code from the app'}
+                </Label>
+                <Input
+                  id="totp-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  required
+                  minLength={6}
+                  maxLength={32}
+                />
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              {totpSetup && !profile.two_factor_enabled && (
+                <Button type="button" variant="ghost" disabled={totpBusy} onClick={() => { setTotpSetup(null); setTotpPassword(''); setTotpCode('') }}>
+                  Cancel
+                </Button>
+              )}
+              <Button
+                type="submit"
+                variant={profile.two_factor_enabled ? 'destructive' : totpSetup ? 'default' : 'outline'}
+                disabled={totpBusy}
+              >
+                {totpBusy && <Spinner className="h-4 w-4 mr-2" />}
+                {profile.two_factor_enabled ? 'Turn off' : totpSetup ? 'Confirm and turn on' : 'Set up'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
       {/* Owner-only, and irreversible. */}
       {can('owner') && (
         <Card className="border-destructive/40">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" /> Delete this organisation
+              <AlertTriangle className="h-5 w-5" /> Delete this organization
             </CardTitle>
             <CardDescription>
               Permanently erases every drive, candidate, submission, interview
@@ -470,7 +596,7 @@ export default function SettingsPage() {
                   }
                 >
                   {deleting && <Spinner className="h-4 w-4 mr-2" />}
-                  Delete organisation permanently
+                  Delete organization permanently
                 </Button>
               </div>
             </form>

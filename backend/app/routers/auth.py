@@ -2,7 +2,11 @@
 RECRUIT.AI — Auth Router
 POST /auth/register          — Start a sign-up; emails a confirmation link
 POST /auth/verify-email      — Use that link: create the organisation, sign in
-POST /auth/login             — Sets the session cookie
+POST /auth/login             — Sets the session cookie, or asks for a 2FA code
+POST /auth/login/2fa         — The authenticator code; sets the session cookie
+POST /auth/2fa/setup         — A new authenticator secret to scan
+POST /auth/2fa/enable        — Confirm it with a code; returns recovery codes
+POST /auth/2fa/disable       — Turn it off with password and code
 POST /auth/logout            — Clears the session cookie
 POST /auth/switch            — Move the session to another of your organisations
 GET  /auth/me                — Current org profile
@@ -17,12 +21,16 @@ POST /auth/reset-password    — Consume a reset token, set a new password
 import logging
 from datetime import datetime, timedelta, timezone
 from functools import partial
+from typing import NoReturn
+from uuid import UUID
 
+import pyotp
 from anyio import to_thread
 from fastapi import (
-    APIRouter, BackgroundTasks, Depends, File, HTTPException, Response, UploadFile,
-    status,
+    APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, Response,
+    UploadFile, status,
 )
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.models.documents import (
@@ -43,12 +51,19 @@ from app.models.schemas import (
     OrgProfileUpdate,
     OrgRegisterRequest,
     PasswordChangeRequest,
+    RecoveryCodesResponse,
     ResetPasswordRequest,
     SwitchOrganisationRequest,
+    TwoFactorCodeRequest,
+    TwoFactorDisableRequest,
+    TwoFactorEnableRequest,
+    TwoFactorSetupResponse,
     VerifyEmailRequest,
 )
-from app.services import audit, cascade, storage_service
+from app.services import audit, cascade, oauth, storage_service
 from app.services.auth_service import (
+    CSRF_HEADER,
+    encrypt_totp_secret,
     accepted_memberships,
     clear_session_cookie,
     generate_reset_token,
@@ -56,9 +71,15 @@ from app.services.auth_service import (
     get_current_user,
     hash_password,
     hash_reset_token,
+    inherit_second_factor,
+    second_factor_holder,
     memberships_for,
+    new_recovery_codes,
     set_password,
+    set_second_factor,
     set_session_cookie,
+    totp_step,
+    use_second_factor,
     verify_password,
 )
 from app.services.email_service import (
@@ -72,10 +93,20 @@ settings = get_settings()
 log = logging.getLogger("recruit.auth")
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-# Per address, on top of the per-caller limit on the route: a password guesser
-# spread over many addresses still meets this one. Only failures count, so
-# the real owner signing in normally never uses it up.
-_login_per_email = RateLimit("login_email", limit=20, window_seconds=900)
+# Account lockout, on top of the per-caller limit on the route: a guesser
+# spread over many addresses still meets this one. Five failed passwords or
+# codes in a row lock the address for 15 minutes after the last one; a
+# successful sign-in clears it. Keyed on the address as typed, whether or not
+# an account has it, so being locked says nothing about who is signed up.
+_login_per_email = RateLimit("login_email", limit=5, window_seconds=900)
+
+# Proof of the password while the authenticator code is asked for. Held in a
+# cookie rather than the body so no script can read it.
+MFA_COOKIE = "recruit_mfa"
+MFA_PURPOSE = "mfa"
+MFA_TTL = timedelta(minutes=5)
+TOTP_SETUP_PURPOSE = "totp_setup"
+_DUMMY_HASH = hash_password("timing-equaliser")
 
 _register_per_email = RateLimit("register_email", limit=5, window_seconds=3600)
 
@@ -181,6 +212,8 @@ async def verify_email(body: VerifyEmailRequest, response: Response):
         # The link was mailed to the address, so using it proves the address.
         email_verified=True,
     )
+    # A new organisation is not a way around the person's second factor.
+    await inherit_second_factor(owner)
     await owner.insert()
 
     await audit.record(
@@ -192,6 +225,8 @@ async def verify_email(body: VerifyEmailRequest, response: Response):
         detail={"changed_by": owner.email},
     )
 
+    if owner.totp_enabled:
+        return mfa_challenge(JSONResponse({"mfa_required": True}, status_code=202), owner)
     set_session_cookie(response, owner)
     return await _profile(org, owner)
 
@@ -221,6 +256,9 @@ async def login(body: OrgLoginRequest, response: Response):
         m for m in accepted
         if verify_password(body.password, m.password_hash or "")
     ]
+    if not accepted:
+        # Same bcrypt cost as a real account, so timing does not tell them apart.
+        verify_password(body.password, _DUMMY_HASH)
     if not memberships:
         # Recorded in every organisation the address belongs to, so an owner
         # can see someone trying a colleague's password. An address with no
@@ -233,12 +271,20 @@ async def login(body: OrgLoginRequest, response: Response):
                 entity_id=m.id,
                 entity_label=m.email,
             )
-        _login_per_email.check(body.email)
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        _failed_attempt(body.email, HTTPException(401, "Invalid email or password"))
 
     active = [m for m in memberships if m.is_active]
     if not active:
         raise HTTPException(status_code=401, detail="This account is disabled")
+
+    # Only password signups from before #197 are unverified. Anyone could have
+    # typed that address, so the reset link proves it and replaces the password.
+    if not any(m.email_verified for m in memberships):
+        raise HTTPException(
+            status_code=403,
+            detail="Confirm your email address first: use \"Forgot password\" "
+            "to get a link.",
+        )
 
     # Someone in several organisations lands in the one they used last and
     # can switch from there.
@@ -251,8 +297,39 @@ async def login(body: OrgLoginRequest, response: Response):
     else:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    user.last_login_at = datetime.now(timezone.utc)
-    await user.save()
+    if any(m.totp_enabled for m in accepted):
+        return mfa_challenge(JSONResponse({"mfa_required": True}, status_code=202), user)
+    return await _finish_sign_in(response, user, org)
+
+
+def _failed_attempt(email: str, error: HTTPException) -> NoReturn:
+    """Count a failed password or code; the one that locks says so."""
+    _login_per_email.fail(email.lower())
+    _login_per_email.refuse_if_exhausted(email.lower())
+    raise error
+
+
+def mfa_challenge(response: Response, user: User) -> Response:
+    """Password (or provider) accepted; the code decides. Shared with oauth."""
+    response.set_cookie(
+        key=MFA_COOKIE,
+        value=oauth.sign(
+            MFA_PURPOSE, MFA_TTL,
+            uid=str(user.id), ver=user.token_version, round=user.mfa_round,
+        ),
+        max_age=int(MFA_TTL.total_seconds()),
+        path="/api/auth",
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite="lax",
+    )
+    return response
+
+
+async def _finish_sign_in(response: Response, user: User, org: Organisation):
+    _login_per_email.clear(user.email.lower())
+    # Only this field: a whole-document save would undo the used-code update.
+    await user.set({User.last_login_at: datetime.now(timezone.utc)})
 
     await audit.record(
         org_id=user.org_id,
@@ -264,6 +341,151 @@ async def login(body: OrgLoginRequest, response: Response):
 
     set_session_cookie(response, user)
     return await _profile(org, user)
+
+
+@router.post(
+    "/login/2fa",
+    response_model=OrgProfileResponse,
+    dependencies=[Depends(RateLimit("login_2fa", limit=10, window_seconds=300))],
+)
+async def login_second_factor(
+    body: TwoFactorCodeRequest, request: Request, response: Response
+):
+    # The challenge is an ambient cookie, so this needs the CSRF header too.
+    if not request.headers.get(CSRF_HEADER):
+        raise HTTPException(status_code=403, detail="Missing CSRF header")
+
+    expired = HTTPException(401, "Your sign-in has expired. Please sign in again.")
+    claims = oauth.verify(request.cookies.get(MFA_COOKIE), MFA_PURPOSE)
+    user = await User.get(UUID(claims["uid"])) if claims else None
+    # A password change, or a sign-in already finished with it, voids it.
+    if (
+        not user
+        or not user.is_active
+        or claims.get("ver") != user.token_version
+        or claims.get("round") != user.mfa_round
+    ):
+        raise expired
+    org = await Organisation.get(user.org_id)
+    if not org:
+        raise expired
+
+    _login_per_email.refuse_if_exhausted(user.email.lower())
+    if not await use_second_factor(user.email, body.code):
+        await audit.record(
+            org_id=user.org_id,
+            action=AuditAction.SIGN_IN_FAILED,
+            entity_type="user",
+            entity_id=user.id,
+            entity_label=user.email,
+        )
+        _failed_attempt(user.email, HTTPException(400, "That code is not right"))
+
+    # Single use: only the request that moves the round on gets a session.
+    burned = await User.find(
+        User.id == user.id, User.mfa_round == user.mfa_round
+    ).update({"$inc": {"mfa_round": 1}})
+    if not burned or not burned.modified_count:
+        raise expired
+
+    response.delete_cookie(MFA_COOKIE, path="/api/auth")
+    return await _finish_sign_in(response, user, org)
+
+
+# ──────────────────────────────────────────────
+# TWO-FACTOR SETTINGS
+# ──────────────────────────────────────────────
+@router.post(
+    "/2fa/setup",
+    response_model=TwoFactorSetupResponse,
+    dependencies=[Depends(RateLimit("totp_setup", limit=10, window_seconds=300))],
+)
+async def two_factor_setup(user: User = Depends(get_current_user)):
+    """A fresh secret to scan. Nothing is stored until a code confirms it."""
+    if await second_factor_holder(user.email):
+        raise HTTPException(status_code=409, detail="Two-factor is already on")
+    secret = pyotp.random_base32()
+    return TwoFactorSetupResponse(
+        secret=secret,
+        otpauth_uri=pyotp.TOTP(secret).provisioning_uri(
+            name=user.email, issuer_name="RECRUIT.AI"
+        ),
+        setup_token=oauth.sign(
+            TOTP_SETUP_PURPOSE, timedelta(minutes=15), uid=str(user.id), secret=secret
+        ),
+    )
+
+
+@router.post(
+    "/2fa/enable",
+    response_model=RecoveryCodesResponse,
+    dependencies=[Depends(RateLimit("totp_enable", limit=10, window_seconds=300))],
+)
+async def two_factor_enable(
+    body: TwoFactorEnableRequest, user: User = Depends(get_current_user)
+):
+    claims = oauth.verify(body.setup_token, TOTP_SETUP_PURPOSE)
+    if not claims or claims.get("uid") != str(user.id):
+        raise HTTPException(status_code=400, detail="Setup expired. Please start again.")
+    # Any membership: a newer one must not overwrite the person's secret.
+    if await second_factor_holder(user.email):
+        raise HTTPException(status_code=409, detail="Two-factor is already on")
+    _login_per_email.refuse_if_exhausted(user.email.lower())
+    if not verify_password(body.password, user.password_hash or ""):
+        _failed_attempt(user.email, HTTPException(400, "Password is incorrect"))
+    step = totp_step(claims["secret"], body.code.strip())
+    if step is None:
+        raise HTTPException(status_code=400, detail="That code is not right")
+
+    codes = new_recovery_codes()
+    await set_second_factor(
+        user.email,
+        totp_enabled=True,
+        totp_secret=encrypt_totp_secret(claims["secret"]),
+        totp_recovery_hashes=[hash_reset_token(c.replace("-", "")) for c in codes],
+        totp_last_step=step,
+    )
+    await audit.record(
+        org_id=user.org_id,
+        action=AuditAction.TWO_FACTOR_ENABLED,
+        entity_type="user",
+        entity_id=user.id,
+        entity_label=user.email,
+    )
+    return RecoveryCodesResponse(recovery_codes=codes)
+
+
+@router.post(
+    "/2fa/disable",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(RateLimit("totp_disable", limit=10, window_seconds=300))],
+)
+async def two_factor_disable(
+    body: TwoFactorDisableRequest, user: User = Depends(get_current_user)
+):
+    """Password and a code, so a borrowed session alone cannot remove it."""
+    _login_per_email.refuse_if_exhausted(user.email.lower())
+    if not (
+        verify_password(body.password, user.password_hash or "")
+        and await use_second_factor(user.email, body.code)
+    ):
+        _failed_attempt(user.email, HTTPException(400, "Password or code is incorrect"))
+
+    await set_second_factor(
+        user.email,
+        totp_enabled=False,
+        totp_secret=None,
+        totp_recovery_hashes=[],
+        totp_last_step=0,
+    )
+    await audit.record(
+        org_id=user.org_id,
+        action=AuditAction.TWO_FACTOR_DISABLED,
+        entity_type="user",
+        entity_id=user.id,
+        entity_label=user.email,
+    )
+    return None
 
 
 # ──────────────────────────────────────────────
@@ -363,6 +585,8 @@ async def _profile(org: Organisation, user: User) -> OrgProfileResponse:
         user_email=user.email,
         role=user.role.value,
         organisations=organisations,
+        two_factor_enabled=user.totp_enabled,
+        profile_complete=org.profile_complete,
     )
 
 

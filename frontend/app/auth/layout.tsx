@@ -18,7 +18,7 @@ const FACTS = [
   {
     icon: ShieldCheck,
     title: 'Recruiters decide',
-    body: 'Nobody is interviewed or selected automatically. Roles control who can invite and who can decide.',
+    body: 'Nobody is selected or rejected automatically. Interview invites are automatic only when you turn them on. Roles control who can invite and who can decide.',
   },
   {
     icon: ScrollText,

@@ -5,12 +5,15 @@ Password hashing, JWT creation/verification, and the request dependencies.
 The request dependencies are async and read through Beanie.
 """
 
+import base64
 import hashlib
+import logging
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
+import pyotp
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
@@ -19,6 +22,7 @@ from app.config import get_settings
 from app.models.documents import ROLE_RANK, Organisation, User, UserRole
 
 settings = get_settings()
+log = logging.getLogger("recruit.auth")
 
 # auto_error off: the browser authenticates with the session cookie, and the
 # bearer header is only a fallback for API clients and the docs page.
@@ -108,10 +112,13 @@ async def memberships_for(email: str) -> list[User]:
     still read "Name@Example.com"; an exact match would treat that person as
     a stranger.
     """
+    return await User.find(_same_email(email)).to_list()
+
+
+def _same_email(email: str) -> dict:
     # shortcut: a case-insensitive regex cannot use the email index tightly;
     # lower-case the stored rows and switch to equality if users grows large.
-    pattern = f"^{re.escape(email)}$"
-    return await User.find({"email": {"$regex": pattern, "$options": "i"}}).to_list()
+    return {"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}}
 
 
 async def accepted_memberships(email: str) -> list[User]:
@@ -151,6 +158,109 @@ async def set_password(user: User, password: str, *, proves_email: bool = False)
     if proves_email:
         user.email_verified = True
     await user.save()
+
+
+# ── Two-factor (authenticator app) ──
+RECOVERY_CODE_COUNT = 8
+
+
+_ENCRYPTED = "enc:v1:"
+
+
+def _totp_cipher():
+    from cryptography.fernet import Fernet
+
+    s = get_settings()
+    material = (s.TOTP_ENCRYPTION_KEY or s.SECRET_KEY).encode()
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"recruit-totp:" + material).digest()))
+
+
+def encrypt_totp_secret(secret: str) -> str:
+    """What is stored: a database leak alone does not hand out working codes."""
+    return _ENCRYPTED + _totp_cipher().encrypt(secret.encode()).decode()
+
+
+def decrypt_totp_secret(stored: str) -> str | None:
+    """The plain secret, or None when the key changed or the value is damaged."""
+    if not stored.startswith(_ENCRYPTED):
+        return None
+    from cryptography.fernet import InvalidToken
+
+    try:
+        return _totp_cipher().decrypt(stored[len(_ENCRYPTED):].encode()).decode()
+    except InvalidToken:
+        log.error("authenticator secret could not be decrypted; check TOTP_ENCRYPTION_KEY")
+        return None
+
+
+def totp_step(secret: str, code: str) -> int | None:
+    """The time step `code` is valid for, allowing one step of clock drift."""
+    totp = pyotp.TOTP(secret)
+    now = totp.timecode(datetime.now(timezone.utc))
+    for step in (now - 1, now, now + 1):
+        if secrets.compare_digest(totp.generate_otp(step), code):
+            return step
+    return None
+
+
+def new_recovery_codes() -> list[str]:
+    return [
+        "-".join(c[i:i + 5] for i in range(0, 20, 5))
+        for c in (secrets.token_hex(10) for _ in range(RECOVERY_CODE_COUNT))
+    ]
+
+
+def _normalise_code(code: str) -> str:
+    return re.sub(r"[\s-]", "", code).lower()
+
+
+TOTP_FIELDS = ("totp_enabled", "totp_secret", "totp_recovery_hashes", "totp_last_step")
+
+
+async def second_factor_holder(email: str) -> User | None:
+    """A membership carrying this person's two-factor, if they have it on."""
+    return next((m for m in await memberships_for(email) if m.totp_enabled), None)
+
+
+async def inherit_second_factor(user: User) -> None:
+    """
+    Give a membership about to be inserted the person's two-factor, so a new
+    organisation or invitation is not a way around it. The caller inserts.
+    """
+    holder = await second_factor_holder(user.email)
+    if holder is not None:
+        for field in TOTP_FIELDS:
+            setattr(user, field, getattr(holder, field))
+
+
+async def set_second_factor(email: str, **fields) -> None:
+    """Write two-factor state to every membership of this email."""
+    await User.find(_same_email(email)).update({"$set": fields})
+
+
+async def use_second_factor(email: str, code: str) -> bool:
+    """
+    Check an authenticator or recovery code for this person. Each is accepted
+    once: the update only matches while the step is newer, or the recovery
+    hash is still there, so two requests racing with one code cannot both win.
+    """
+    holder = await second_factor_holder(email)
+    if holder is None or not holder.totp_secret:
+        return False
+    code = _normalise_code(code)
+    mine = {**_same_email(email), "totp_enabled": True}
+    secret = decrypt_totp_secret(holder.totp_secret)
+    step = totp_step(secret, code) if secret else None
+    if step is not None:
+        result = await User.find({**mine, "totp_last_step": {"$lt": step}}).update(
+            {"$set": {"totp_last_step": step}}
+        )
+    else:
+        hashed = hash_reset_token(code)
+        result = await User.find({**mine, "totp_recovery_hashes": hashed}).update(
+            {"$pull": {"totp_recovery_hashes": hashed}}
+        )
+    return bool(result and result.modified_count)
 
 
 def decode_token(token: str) -> dict:

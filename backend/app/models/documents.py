@@ -121,6 +121,8 @@ class AuditAction(str, Enum):
     ORG_REGISTERED = "org.registered"
     SIGNED_IN = "user.signed_in"
     SIGN_IN_FAILED = "user.sign_in_failed"
+    TWO_FACTOR_ENABLED = "user.two_factor_enabled"
+    TWO_FACTOR_DISABLED = "user.two_factor_disabled"
 
 
 class NotificationKind(str, Enum):
@@ -158,6 +160,16 @@ class Interview(BaseModel):
     score_project: int = 0
     score_domain: int = 0
     total_score: int = 0
+    # AI-written questions as [round, text] pairs; empty means the fixed set.
+    questions: list = Field(default_factory=list)
+    # "ai" when the model scored the answers, "completion" when it could not.
+    score_source: str = "completion"
+    ai_feedback: dict = Field(default_factory=dict)
+    consent_at: Optional[datetime] = None
+    # Integrity flags (tab hidden, extra screen, no face...). A person reviews them.
+    proctor_events: list = Field(default_factory=list)
+    # Random camera and screen snapshots: {key, kind, at, faces}. Replace full video.
+    snapshots: list = Field(default_factory=list)
 
 
 class EmailLogEntry(BaseModel):
@@ -196,6 +208,15 @@ class Organisation(Document):
     notify_on_interview: bool = True
     created_at: datetime = Field(default_factory=_now)
 
+    @property
+    def profile_complete(self) -> bool:
+        """Candidates see these on every apply page, so drives wait for them."""
+        return bool(
+            self.name.strip()
+            and self.description.strip()
+            and any(t.strip() for t in self.domain_tags)
+        )
+
     class Settings:
         name = "organisations"
 
@@ -231,6 +252,17 @@ class User(Document):
     # so sign-in with a provider refuses to open it. Defaults to True so
     # memberships stored before this field existed keep working.
     email_verified: bool = True
+    # Authenticator-app second factor. Like the password it belongs to the
+    # person, so it is written to every membership of the email at once.
+    totp_enabled: bool = False
+    totp_secret: Optional[str] = None
+    # SHA-256 of each unused recovery code; one is removed when it is used.
+    totp_recovery_hashes: list[str] = Field(default_factory=list)
+    # Last time step a code was accepted for, so a code cannot be replayed.
+    totp_last_step: int = 0
+    # Bumped when a pending sign-in passes its code, so that challenge cookie
+    # (which carries the value it was issued at) cannot be used again.
+    mfa_round: int = 0
     created_at: datetime = Field(default_factory=_now)
     last_login_at: Optional[datetime] = None
 
@@ -257,6 +289,9 @@ class Drive(Document):
     domain: str
     task_type: TaskType
     task_description: str = ""
+    # Recruiter's choice: invite candidates the AI marks as a fit without waiting
+    # for someone to press Invite. Off by default.
+    auto_invite: bool = False
     question_level: QuestionLevel = QuestionLevel.BEGINNER
     apply_deadline: date
     task_deadline: Optional[date] = None
@@ -296,6 +331,9 @@ class Applicant(Document):
 
     submission: Optional[Submission] = None
     interview: Optional[Interview] = None
+    # AI fit check after submission: {fit, reason, at}. Advisory; a fit
+    # auto-sends the interview, a non-fit waits for a recruiter. Never rejects.
+    screening: dict = Field(default_factory=dict)
     email_logs: list[EmailLogEntry] = Field(default_factory=list)
 
     class Settings:

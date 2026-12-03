@@ -38,6 +38,10 @@ services:
       # every user out, so do not regenerate casually.
       - key: SECRET_KEY
         generateValue: true
+      # Encrypts authenticator secrets. Generated once; never rotate it
+      # with SECRET_KEY, or every user's two-factor stops working.
+      - key: TOTP_ENCRYPTION_KEY
+        generateValue: true
 
       # ── URLs ──
       # FRONTEND_URL builds every link emailed to a candidate; APP_URL is the
@@ -64,6 +68,15 @@ services:
         sync: false
 
       # ── Email (Resend) ──
+      # ── Interview AI and voice ──
+      # Gemini first, Groq as fallback. Without either, interviews use fixed
+      # questions and a completion score. LOCAL_VOICE stays off here: it needs
+      # ~800MB RAM and requirements-voice.txt.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM_EMAIL

@@ -124,6 +124,14 @@ export interface OrgProfile {
   role?: Role;
   // Every organisation this person belongs to, the current one included.
   organisations?: Membership[];
+  two_factor_enabled?: boolean;
+  /** False until the description and a domain tag are filled in. */
+  profile_complete?: boolean;
+}
+
+/** Answered by sign-in when an authenticator code is still needed. */
+export interface MfaRequired {
+  mfa_required: true;
 }
 
 export interface Membership {
@@ -142,6 +150,8 @@ export interface DriveResponse {
   question_level: 'beginner' | 'intermediate' | 'advanced';
   apply_deadline: string;
   task_deadline: string | null;
+  /** Invite candidates the AI marks as a fit without waiting for a recruiter. */
+  auto_invite?: boolean;
   link_token: string;
   status: 'active' | 'closed';
   created_at: string;
@@ -424,10 +434,25 @@ export const api = {
 
   /** Uses the emailed sign-up link: creates the organisation and signs in. */
   verifyEmail: (data: { token: string }) =>
-    request<OrgProfile>('/api/auth/verify-email', { method: 'POST', body: JSON.stringify(data) }),
+    request<OrgProfile | MfaRequired>('/api/auth/verify-email', { method: 'POST', body: JSON.stringify(data) }),
 
   login: (data: { email: string; password: string }) =>
-    request<OrgProfile>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+    request<OrgProfile | MfaRequired>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+
+  /** The second sign-in step: an authenticator or recovery code. */
+  loginTwoFactor: (code: string) =>
+    request<OrgProfile>('/api/auth/login/2fa', { method: 'POST', body: JSON.stringify({ code }) }),
+
+  twoFactorSetup: () =>
+    request<{ secret: string; otpauth_uri: string; setup_token: string }>(
+      '/api/auth/2fa/setup', { method: 'POST' }, true),
+
+  /** Answers with the recovery codes; they are shown only this once. */
+  twoFactorEnable: (data: { setup_token: string; code: string; password: string }) =>
+    request<{ recovery_codes: string[] }>('/api/auth/2fa/enable', { method: 'POST', body: JSON.stringify(data) }, true),
+
+  twoFactorDisable: (data: { password: string; code: string }) =>
+    request<void>('/api/auth/2fa/disable', { method: 'POST', body: JSON.stringify(data) }, true),
 
   /** Clears the session cookie; the only way to, since no script can see it. */
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
@@ -503,6 +528,7 @@ export const api = {
     question_level?: string;
     apply_deadline: string;
     task_deadline?: string | null;
+    auto_invite?: boolean;
   }) => request<DriveResponse>('/api/drives', { method: 'POST', body: JSON.stringify(data) }, true),
 
   listDrives: () => request<DriveResponse[]>('/api/drives', {}, true),
@@ -531,6 +557,7 @@ export const api = {
     apply_deadline?: string;
     task_deadline?: string | null;
     status?: 'active' | 'closed';
+    auto_invite?: boolean;
   }) => request<DriveResponse>(`/api/drives/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
