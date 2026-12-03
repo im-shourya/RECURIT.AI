@@ -68,6 +68,8 @@ services:
         sync: false
       - key: RESEND_FROM_EMAIL
         sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
       - key: RESEND_FROM_NAME
         value: RECRUIT.AI
       - key: SUPPORT_EMAIL

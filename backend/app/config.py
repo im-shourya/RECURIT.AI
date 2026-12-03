@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = ""
     RESEND_FROM_NAME: str = "RECRUIT.AI"
+    # Webhook signing secret ("whsec_..."); unset, the webhook refuses every call.
+    RESEND_WEBHOOK_SECRET: str = ""
     SUPPORT_EMAIL: str = "support@shouryaparashar.in"
 
     # Public base URL used for logo and footer links inside emails. Mail
