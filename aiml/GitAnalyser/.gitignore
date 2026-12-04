@@ -16,3 +16,6 @@ app.db
 
 # Cache
 *.sqlite3
+
+# Editor settings
+.vscode/

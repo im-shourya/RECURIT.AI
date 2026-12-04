@@ -1,6 +1,9 @@
 # GitHub Repository Analyzer
 
-A complete backend system that analyzes GitHub repositories to help new developers understand and contribute to projects.
+A backend service that analyses GitHub repositories with Gemini. It is part of
+[RECRUIT.AI](../../README.md): the RECRUIT.AI API calls it, with an `X-Api-Key`
+header, to analyse a candidate's submitted repository before fit screening.
+It also runs on its own, with a small web page at `/`.
 
 ## Features
 
@@ -58,13 +61,14 @@ All tables use TEXT for UUID and JSON fields (SQLite compatible):
 
 ### Prerequisites
 
-- Python 3.9 or higher
+- Python 3.11 (`runtime.txt`; the pinned SQLAlchemy does not run on 3.13)
 - pip
 
-### Step 1: Clone or Extract the Project
+### Step 1: Go to the service
 
 ```bash
-cd repo-analyzer
+git clone https://github.com/im-shourya/RECURIT.AI.git
+cd RECURIT.AI/aiml/GitAnalyser
 ```
 
 ### Step 2: Create Virtual Environment (Recommended)
@@ -334,6 +338,16 @@ When you ask a question:
 
 ## Testing Locally
 
+### Automated tests
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest --no-cov    # 37 tests
+```
+
+`pytest.ini` also enforces 70% coverage, which the suite does not reach yet,
+so a plain `pytest` run reports a coverage failure after the tests pass.
+
 ### Test 1: Analyze a Repository
 
 ```bash
@@ -513,7 +527,8 @@ python main.py  # Will recreate on startup
 
 ## License
 
-This is a demonstration project for educational purposes.
+Part of RECRUIT.AI. Proprietary, all rights reserved; see the repository's
+[LICENSE](../../LICENSE) and [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 
 ## Support
 

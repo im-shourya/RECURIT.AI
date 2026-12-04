@@ -6,6 +6,13 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- Rewritten README, plus `docs/ARCHITECTURE.md`, `docs/API.md`,
+  `docs/DEPLOYMENT.md` and `docs/ENVIRONMENT.md`.
+- `LICENSE` (proprietary, all rights reserved), `THIRD_PARTY_NOTICES.md`,
+  `SECURITY.md`, `CONTRIBUTING.md` and `.editorconfig`.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
