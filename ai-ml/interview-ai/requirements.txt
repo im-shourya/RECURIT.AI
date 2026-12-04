@@ -1,0 +1,13 @@
+# Interview AI service. Python 3.13.
+fastapi==0.135.3
+uvicorn[standard]==0.42.0
+pydantic==2.12.5
+pydantic-settings==2.14.2
+python-multipart==0.0.31
+# Gemini and Groq are called over HTTP; no SDK.
+httpx==0.28.1
+# Face (YuNet) and phone (NanoDet-Plus) detection on interview snapshots.
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+pypdf==7.2.0  # BSD-3-Clause; résumé PDFs
+python-docx==1.2.0  # MIT; résumé Word documents

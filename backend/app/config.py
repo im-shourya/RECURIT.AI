@@ -7,7 +7,7 @@ import logging
 from functools import lru_cache
 from urllib.parse import urlparse
 
-from pydantic import model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings
 
 logger = logging.getLogger(__name__)
@@ -148,30 +148,24 @@ class Settings(BaseSettings):
     GITHUB_CLIENT_ID: str = ""
     GITHUB_CLIENT_SECRET: str = ""
 
-    # ── AI Service URL ──
-    AI_SERVICE_URL: str = "http://localhost:8001"
-    # Shared with GitAnalyser (same value there). Empty = repo analysis off.
-    GITANALYSER_API_KEY: str = ""
+    # ── AI/ML services (ai-ml/) ──
+    # Each is a separate service; the backend only calls it over HTTP with the
+    # shared key in X-Api-Key. Unset URL or key = that feature off, with the
+    # non-AI fallback (fixed questions, completion score, typed answers).
+    INTERVIEW_AI_URL: str = ""
+    INTERVIEW_AI_API_KEY: str = ""
+    # The old names (AI_SERVICE_URL, GITANALYSER_API_KEY) still work.
+    GIT_ANALYZER_URL: str = Field(
+        "http://localhost:8001", validation_alias=AliasChoices("GIT_ANALYZER_URL", "AI_SERVICE_URL")
+    )
+    GIT_ANALYZER_API_KEY: str = Field(
+        "", validation_alias=AliasChoices("GIT_ANALYZER_API_KEY", "GITANALYSER_API_KEY")
+    )
 
-    # ── Interview AI (Gemini first, Groq as fallback; both optional) ──
+    # ── Two-factor ──
     # Encrypts authenticator secrets at rest. Falls back to SECRET_KEY; set it
     # separately so rotating SECRET_KEY (to end sessions) keeps 2FA working.
     TOTP_ENCRYPTION_KEY: str = ""
-
-    GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
-    GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "openai/gpt-oss-20b"
-    # Interview voice: Gemini speaks, Whisper on Groq listens.
-    GEMINI_TTS_MODEL: str = "gemini-2.5-flash-preview-tts"
-    GEMINI_TTS_VOICE: str = "Kore"
-    GROQ_STT_MODEL: str = "whisper-large-v3-turbo"
-    # Self-hosted voice (faster-whisper + Kokoro), tried before the APIs above.
-    # Needs requirements-voice.txt and ~800MB RAM, so it is off unless enabled.
-    LOCAL_VOICE: bool = False
-    LOCAL_STT_MODEL: str = "base"
-    LOCAL_TTS_VOICE: str = "af_heart"
-    VOICE_MODEL_DIR: str = "~/.cache/recruit-voice"
 
     @model_validator(mode="after")
     def _refuse_a_weak_signing_key_in_production(self):

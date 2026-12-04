@@ -1,0 +1,44 @@
+"""Settings for the interview AI service, read from the environment or `.env`."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Fails closed: only "development" or "test" allow calls without a key.
+    ENVIRONMENT: str = "production"
+    LOG_LEVEL: str = "INFO"
+
+    # Callers (the RECRUIT.AI backend) send this in X-Api-Key. Unset, every
+    # /v1 call is refused unless ENVIRONMENT is development or test.
+    INTERVIEW_AI_API_KEY: str = ""
+
+    # Text: Gemini first, Groq as fallback. Neither set = every call returns null.
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
+
+    # Voice: Gemini speaks, Whisper on Groq listens.
+    GEMINI_TTS_MODEL: str = "gemini-2.5-flash-preview-tts"
+    GEMINI_TTS_VOICE: str = "Kore"
+    GROQ_STT_MODEL: str = "whisper-large-v3-turbo"
+
+    # Self-hosted voice (faster-whisper + Kokoro), tried first when enabled.
+    # Needs requirements-voice.txt and ~800MB RAM.
+    LOCAL_VOICE: bool = False
+    LOCAL_STT_MODEL: str = "base"
+    LOCAL_TTS_VOICE: str = "af_heart"
+    VOICE_MODEL_DIR: str = "~/.cache/recruit-voice"
+
+    @property
+    def open_access(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() in ("development", "test")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

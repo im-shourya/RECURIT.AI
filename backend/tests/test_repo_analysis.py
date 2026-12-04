@@ -1,4 +1,4 @@
-"""GitAnalyser integration: start, poll, deadline, and screening that waits for it."""
+"""git-analyzer integration: start, poll, deadline, and screening that waits for it."""
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -7,7 +7,7 @@ import pytest
 
 from app.models.documents import Applicant, ApplicantStatus, Submission
 from app.routers import applicants as ar
-from app.services import interview_ai, repo_analysis
+from app.integrations import git_analyzer, interview_ai
 
 RESULT = {
     "purpose": "A job board API", "summary": "x", "architecture_pattern": "layered",
@@ -20,8 +20,8 @@ RESULT = {
 
 @pytest.fixture
 def svc(monkeypatch):
-    """Mock GitAnalyser; `state` drives the fake."""
-    monkeypatch.setattr(repo_analysis.settings, "GITANALYSER_API_KEY", "k")
+    """Mock git analyzer; `state` drives the fake."""
+    monkeypatch.setattr(git_analyzer.settings, "GIT_ANALYZER_API_KEY", "k")
     state = {"status": "processing", "start_ok": True, "calls": []}
 
     def handler(request):
@@ -33,7 +33,7 @@ def svc(monkeypatch):
         return httpx.Response(200, json=RESULT)
 
     real = httpx.AsyncClient
-    monkeypatch.setattr(repo_analysis, "_client", lambda: real(
+    monkeypatch.setattr(git_analyzer, "_client", lambda: real(
         base_url="http://svc", headers={"X-Api-Key": "k"}, transport=httpx.MockTransport(handler)))
     return state
 
@@ -95,20 +95,21 @@ async def test_deadline(applicant, svc):
 
 
 async def test_off_without_key(applicant, monkeypatch):
-    monkeypatch.setattr(repo_analysis.settings, "GITANALYSER_API_KEY", "")
+    monkeypatch.setattr(git_analyzer.settings, "GIT_ANALYZER_API_KEY", "")
     await _submitted(applicant)
     assert await ar.analyse_pending() == 0
-    assert await repo_analysis.start("https://github.com/x/y") is None
+    assert await git_analyzer.start("https://github.com/x/y") is None
 
 
 async def test_screening_waits_then_proceeds_with_summary(applicant, svc, monkeypatch):
     seen = []
 
-    async def fake(system, user, max_tokens=800):
-        seen.append(user)
-        return {"fit": False, "instructions_detected": False, "reason": "r"}
+    async def fake(drive, applicant):
+        # What the client would send the interview AI service.
+        seen.append(interview_ai._candidate(applicant)["submission"]["repo_summary"])
+        return {"fit": False, "reason": "r"}
 
-    monkeypatch.setattr(interview_ai, "chat_json", fake)
+    monkeypatch.setattr(interview_ai, "screen_fit", fake)
     await _submitted(applicant)
     await ar.screen_and_invite(applicant.id)
     assert not seen and not (await Applicant.get(applicant.id)).screening  # waits
@@ -116,7 +117,7 @@ async def test_screening_waits_then_proceeds_with_summary(applicant, svc, monkey
     svc["status"] = "completed"
     await ar.analyse_pending()
     await ar.screen_and_invite(applicant.id)
-    assert seen and '"repo_summary": "' in seen[0] and "Python" in seen[0]
+    assert seen and "Python" in seen[0]
     stored = await Applicant.get(applicant.id)
     assert stored.screening and "Python" not in stored.submission.description
 
@@ -124,13 +125,14 @@ async def test_screening_waits_then_proceeds_with_summary(applicant, svc, monkey
 async def test_failed_analysis_screens_as_before(applicant, svc, monkeypatch):
     seen = []
 
-    async def fake(system, user, max_tokens=800):
-        seen.append(user)
-        return {"fit": False, "instructions_detected": False, "reason": "r"}
+    async def fake(drive, applicant):
+        # What the client would send the interview AI service.
+        seen.append(interview_ai._candidate(applicant)["submission"]["repo_summary"])
+        return {"fit": False, "reason": "r"}
 
-    monkeypatch.setattr(interview_ai, "chat_json", fake)
+    monkeypatch.setattr(interview_ai, "screen_fit", fake)
     await _submitted(applicant)
     await Applicant.find_one(Applicant.id == applicant.id).update(
         {"$set": {"submission.repolens_analysis": {"status": "failed"}}})
     await ar.screen_and_invite(applicant.id)
-    assert seen and '"repo_summary": ""' in seen[0]
+    assert seen == [""]

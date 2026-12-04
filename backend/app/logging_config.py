@@ -52,6 +52,16 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, default=str)
 
 
+def _add_request_id(record: logging.LogRecord) -> bool:
+    """Tag every line with the request it belongs to (empty outside a request)."""
+    from app.integrations import request_id
+
+    rid = request_id.get()
+    if rid:
+        record.request_id = rid
+    return True
+
+
 def configure_logging() -> None:
     root = logging.getLogger()
     root.setLevel(settings.LOG_LEVEL.upper())
@@ -68,6 +78,7 @@ def configure_logging() -> None:
     else:
         handler.setFormatter(JsonFormatter())
 
+    handler.addFilter(_add_request_id)
     root.addHandler(handler)
 
     # Uvicorn installs its own handlers; let them flow through ours instead so
