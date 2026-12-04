@@ -11,9 +11,7 @@ import {
   Users,
   Brain,
   Link as LinkIcon,
-  CheckCircle,
   AlertCircle,
-  Clock,
   MoreHorizontal,
   Pencil,
   Trash2
@@ -21,10 +19,12 @@ import {
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
@@ -146,6 +146,17 @@ export default function DriveDetailsPage() {
     setEditOpen(true)
   }
 
+  const setAutoInvite = async (on: boolean) => {
+    if (!drive) return
+    try {
+      const updated = await api.updateDrive(drive.id, { auto_invite: on })
+      setDrive({ ...drive, ...updated })
+      toast.success(on ? 'Good fits will be invited automatically' : 'Invites now wait for you')
+    } catch (err: unknown) {
+      toast.error('Could not change the setting', { description: errMsg(err) })
+    }
+  }
+
   const saveEdit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSavingEdit(true)
@@ -192,8 +203,8 @@ export default function DriveDetailsPage() {
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight">{drive.name}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-bold tracking-tight">{drive.name}</h1>
             <Badge 
               variant="secondary" 
               className={drive.status === 'active' ? 'bg-emerald/10 text-emerald' : 'bg-muted text-muted-foreground'}
@@ -206,7 +217,7 @@ export default function DriveDetailsPage() {
           </p>
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={copyLink}>
             <Copy className="mr-2 h-4 w-4" />
             Copy Link
@@ -218,7 +229,7 @@ export default function DriveDetailsPage() {
                 Edit
               </Button>
               <Button
-                variant={drive.status === 'active' ? 'destructive' : 'default'}
+                variant={drive.status === 'active' ? 'outline' : 'default'}
                 onClick={toggleStatus}
               >
                 {drive.status === 'active' ? 'Close Drive' : 'Reopen Drive'}
@@ -340,7 +351,7 @@ export default function DriveDetailsPage() {
               <div className="space-y-1">
                 <span className="text-sm text-muted-foreground">Task Type</span>
                 <p className="font-medium capitalize flex items-center gap-2">
-                  <Brain className="h-4 w-4 text-primary" /> {drive.task_type}
+                  <Brain className="h-4 w-4 text-primary" /> {drive.task_type === 'github' ? 'GitHub project' : 'Custom task'}
                 </p>
               </div>
               <div className="space-y-1">
@@ -358,6 +369,21 @@ export default function DriveDetailsPage() {
                 </p>
               </div>
             </div>
+            <label htmlFor="auto-invite" className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border p-4">
+              <div>
+                <span className="text-sm font-medium">Invite good fits automatically</span>
+                <p className="text-sm text-muted-foreground mt-1">When on, candidates the AI judges a fit after they submit are emailed their interview link straight away. When off, the AI only suggests, and you press Invite. Candidates are never rejected automatically.</p>
+                {!can('admin') && (
+                  <p className="text-xs text-muted-foreground mt-1">Only admins can change this.</p>
+                )}
+              </div>
+              <Switch
+                id="auto-invite"
+                checked={!!drive.auto_invite}
+                onCheckedChange={setAutoInvite}
+                disabled={!can('admin')}
+              />
+            </label>
 
             {drive.task_description && (
               <div className="space-y-2 pt-4 border-t border-border/50">
@@ -370,7 +396,7 @@ export default function DriveDetailsPage() {
               <span className="text-sm text-muted-foreground">Public Apply Link</span>
               <div className="flex items-center gap-2">
                 <code className="text-sm bg-muted/50 p-2 rounded-md flex-1 truncate">{applyLink}</code>
-                <Button size="icon" variant="ghost" onClick={copyLink}><Copy className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" aria-label="Copy apply link" onClick={copyLink}><Copy className="h-4 w-4" /></Button>
               </div>
             </div>
           </CardContent>
@@ -416,7 +442,7 @@ export default function DriveDetailsPage() {
             <div className="space-y-4">
               {applicants.map((candidate) => (
                <div key={candidate.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-border/50 rounded-lg hover:border-primary/30 transition-colors gap-4">
-                 <div className="flex items-center gap-4">
+                 <div className="flex min-w-0 items-center gap-4">
                    <div className="h-10 w-10 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold">
                      {candidate.name.charAt(0)}
                    </div>
@@ -431,16 +457,16 @@ export default function DriveDetailsPage() {
                  <div className="flex items-center gap-4 justify-between sm:justify-end">
                    <div className="flex gap-2">
                      <StatusBadge status={candidate.status} />
-                     {candidate.interview?.total_score && (
-                       <Badge variant="outline" className="text-emerald border-emerald/20 bg-emerald/5">
-                         Answered: {candidate.interview.total_score}%
+                     {candidate.interview?.total_score != null && (
+                       <Badge variant="outline" className="tabular-nums">
+                         {candidate.interview.total_score}%
                        </Badge>
                      )}
                    </div>
                    
                    <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label="Candidate actions"><MoreHorizontal className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" aria-label={`Actions for ${candidate.name}`}><MoreHorizontal className="h-4 w-4" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         {safeExternalUrl(candidate.github_url) && (
@@ -472,36 +498,5 @@ export default function DriveDetailsPage() {
       </Card>
       
     </motion.div>
-  )
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const config = {
-    interviewed: {
-      icon: CheckCircle,
-      className: 'bg-emerald/10 text-emerald border-emerald/20',
-      label: 'Interviewed',
-    },
-    submitted: {
-      icon: Clock,
-      className: 'bg-primary/10 text-primary border-primary/20',
-      label: 'Submitted',
-    },
-    applied: {
-      icon: AlertCircle,
-      className: 'bg-cyan/10 text-cyan border-cyan/20',
-      label: 'Applied',
-    },
-  }[status] || {
-    icon: AlertCircle,
-    className: 'bg-muted text-muted-foreground',
-    label: status.replace('_', ' '),
-  }
-
-  return (
-    <Badge variant="secondary" className={config.className}>
-      <config.icon className="mr-1 h-3 w-3" />
-      <span className="capitalize">{config.label}</span>
-    </Badge>
   )
 }

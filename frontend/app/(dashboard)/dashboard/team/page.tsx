@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Mail, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
+import { Mail, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
+import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -125,15 +126,7 @@ export default function TeamPage() {
       className="space-y-6 max-w-4xl"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Users className="h-7 w-7 text-primary" />
-            Team
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            People who can sign in to this organisation.
-          </p>
-        </div>
+        <PageHeader title="Team" description="People who can sign in to this organization." />
 
         {can('owner') && (
         <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -259,7 +252,7 @@ export default function TeamPage() {
                     size="icon"
                     onClick={() => remove(m)}
                     // The owner cannot be removed — that would leave the
-                    // organisation with nobody able to manage it.
+                    // organization with nobody able to manage it.
                     disabled={m.role === 'owner' || !can('owner')}
                     aria-label={`Remove ${m.email}`}
                     className="text-muted-foreground hover:text-destructive"

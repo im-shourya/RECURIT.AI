@@ -1,5 +1,6 @@
 'use client'
 
+import { PageHeader } from '@/components/ui/page-header'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { 
@@ -169,18 +170,12 @@ export default function AnalyticsPage() {
       className="space-y-8 pb-10"
     >
       {/* Header */}
-      <motion.div variants={itemVariants}>
-        <h1 className="text-3xl font-bold tracking-tight">Analytics & Reports</h1>
-        <p className="text-muted-foreground mt-2">
-          Deep dive into your recruitment data and candidate insights.
-        </p>
-      </motion.div>
+      <motion.div variants={itemVariants}><PageHeader title="Analytics & Reports" description="Deep dive into your recruitment data and candidate insights." /></motion.div>
 
       {/* Highlights Grid */}
       <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {highlightCards.map((card, index) => (
           <Card key={index} className="card-hover border-border/50 bg-card/50 overflow-hidden relative group">
-            <div className="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 rounded-full bg-gradient-to-br from-transparent to-primary/5 opacity-50 group-hover:scale-150 transition-transform duration-700 ease-in-out" />
             <CardContent className="p-6 relative z-10">
               <div className="flex items-center justify-between">
                 <div className={`p-3 rounded-xl ${card.bgColor}`}>
@@ -225,13 +220,13 @@ export default function AnalyticsPage() {
                       dataKey="name" 
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }} 
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} 
                       dy={10}
                     />
-                    <YAxis 
+                    <YAxis allowDecimals={false}
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }} 
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} 
                     />
                     <Tooltip content={<CustomTooltip />} />
                     <Area 
@@ -261,6 +256,16 @@ export default function AnalyticsPage() {
               <CardDescription>Candidate primary skills</CardDescription>
             </CardHeader>
             <CardContent className="flex-1 flex flex-col items-center justify-center pb-8">
+              {data.domain_distribution.length < 2 ? (
+                <ul className="w-full space-y-2 text-sm">
+                  {data.domain_distribution.map((d) => (
+                    <li key={d.name} className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">
+                      <span>{d.name}</span>
+                      <span className="font-medium tabular-nums">{d.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
               <div className="h-[250px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -288,6 +293,7 @@ export default function AnalyticsPage() {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
+              )}
             </CardContent>
           </Card>
         </motion.div>
@@ -315,13 +321,13 @@ export default function AnalyticsPage() {
                       dataKey="name" 
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }} 
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} 
                       dy={10}
                     />
-                    <YAxis 
+                    <YAxis allowDecimals={false}
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }} 
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} 
                     />
                     <Tooltip 
                       cursor={{ fill: 'currentColor', opacity: 0.05 }}
@@ -360,18 +366,18 @@ export default function AnalyticsPage() {
                     layout="vertical"
                   >
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="currentColor" className="opacity-10" />
-                    <XAxis 
+                    <XAxis allowDecimals={false}
                       type="number"
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }} 
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} 
                     />
                     <YAxis 
                       type="category"
                       dataKey="name" 
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: 'currentColor', opacity: 0.8, fontSize: 12 }} 
+                      tick={{ fill: 'var(--foreground)', fontSize: 12 }} 
                       width={100}
                     />
                     <Tooltip 

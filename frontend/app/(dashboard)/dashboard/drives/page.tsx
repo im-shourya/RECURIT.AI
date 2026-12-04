@@ -4,10 +4,10 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Card, CardContent } from '@/components/ui/card'
+import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Progress } from '@/components/ui/progress'
 import {
   Select,
   SelectContent,
@@ -84,12 +84,7 @@ export default function DrivesPage() {
     >
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">All Drives</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage your recruitment drives
-          </p>
-        </div>
+        <PageHeader title="All Drives" description="Manage your recruitment drives" />
         {can('admin') && (
           <Button asChild className="border-0">
             <Link href="/dashboard/drives/new">
@@ -204,27 +199,13 @@ export default function DrivesPage() {
                     <div className="text-xs text-muted-foreground">Applicants</div>
                   </div>
                   <div className="text-center p-3 rounded-lg bg-muted/50">
-                    <div className="text-2xl font-bold">{drive.task_type}</div>
+                    <div className="text-2xl font-bold">{drive.task_type === 'github' ? 'GitHub' : 'Custom'}</div>
                     <div className="text-xs text-muted-foreground">Task Type</div>
                   </div>
                   <div className="text-center p-3 rounded-lg bg-muted/50">
                     <div className="text-2xl font-bold capitalize">{drive.question_level}</div>
                     <div className="text-xs text-muted-foreground">Level</div>
                   </div>
-                </div>
-
-                {/* Progress */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between text-xs mb-2">
-                    <span className="text-muted-foreground">Applicant count</span>
-                    <span className="font-medium">
-                      {drive.applicant_count}
-                    </span>
-                  </div>
-                  <Progress
-                    value={drive.applicant_count > 0 ? 100 : 0}
-                    className="h-2"
-                  />
                 </div>
 
                 {/* Meta */}

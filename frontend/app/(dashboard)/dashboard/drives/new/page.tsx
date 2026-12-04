@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
@@ -68,6 +69,7 @@ type DriveForm = {
   applyDeadline: string
   taskDeadline: string
   questionLevel: (typeof questionLevels)[number]
+  autoInvite: boolean
 }
 
 export default function CreateDrivePage() {
@@ -86,9 +88,10 @@ export default function CreateDrivePage() {
     applyDeadline: '',
     taskDeadline: '',
     questionLevel: 'intermediate',
+    autoInvite: false,
   })
 
-  const updateFormData = (field: string, value: string | number) => {
+  const updateFormData = (field: string, value: string | number | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -132,6 +135,7 @@ export default function CreateDrivePage() {
         question_level: formData.questionLevel,
         apply_deadline: formData.applyDeadline,
         task_deadline: formData.taskDeadline || null,
+        auto_invite: formData.autoInvite,
       })
       
       setGeneratedLink(`${window.location.origin}/apply/${res.link_token}`)
@@ -245,7 +249,7 @@ export default function CreateDrivePage() {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back
         </Button>
-        <h1 className="text-2xl font-bold">Create New Drive</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Create New Drive</h1>
         <p className="text-muted-foreground mt-1">
           Set up a new recruitment drive in a few simple steps.
         </p>
@@ -283,6 +287,9 @@ export default function CreateDrivePage() {
           </AnimatePresence>
 
           {/* Navigation */}
+          {currentStep < 4 && !canProceed() && (
+            <p className="mt-6 text-sm text-muted-foreground text-right">Fill in the required fields to continue.</p>
+          )}
           <div className="flex items-center justify-between mt-8 pt-6 border-t border-border/50">
             <Button
               variant="outline"
@@ -399,6 +406,7 @@ function StepTwo({ formData, updateFormData }: {
       <div className="grid grid-cols-2 gap-4">
         <button
           type="button"
+          aria-pressed={formData.taskType === 'github'}
           onClick={() => updateFormData('taskType', 'github')}
           className={cn(
             'flex flex-col items-center gap-3 p-6 rounded-xl border-2 transition-all',
@@ -426,6 +434,7 @@ function StepTwo({ formData, updateFormData }: {
 
         <button
           type="button"
+          aria-pressed={formData.taskType === 'task'}
           onClick={() => updateFormData('taskType', 'task')}
           className={cn(
             'flex flex-col items-center gap-3 p-6 rounded-xl border-2 transition-all',
@@ -501,7 +510,7 @@ function StepTwo({ formData, updateFormData }: {
 
 function StepThree({ formData, updateFormData }: {
   formData: DriveForm
-  updateFormData: (field: string, value: string) => void
+  updateFormData: (field: string, value: string | boolean) => void
 }) {
   const levelIndex = questionLevels.indexOf(formData.questionLevel)
 
@@ -523,6 +532,7 @@ function StepThree({ formData, updateFormData }: {
 
           <div className="px-4">
             <Slider
+              aria-label="Question difficulty"
               value={[levelIndex]}
               onValueChange={([value]) => updateFormData('questionLevel', questionLevels[value])}
               max={2}
@@ -568,6 +578,18 @@ function StepThree({ formData, updateFormData }: {
             </div>
           </CardContent>
         </Card>
+
+        <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
+          <div>
+            <Label htmlFor="auto-invite">Invite good fits automatically</Label>
+            <p className="text-sm text-muted-foreground mt-1">When on, candidates the AI judges a fit after they submit are emailed their interview link straight away. When off, the AI only suggests, and you press Invite. Candidates are never rejected automatically.</p>
+          </div>
+          <Switch
+            id="auto-invite"
+            checked={formData.autoInvite}
+            onCheckedChange={(v) => updateFormData('autoInvite', v)}
+          />
+        </div>
 
         {/* Interview Preview */}
         <div className="space-y-3">

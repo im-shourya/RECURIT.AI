@@ -68,7 +68,7 @@ const errorVariants: Record<number, ErrorVariant> = {
     code: 404,
     title: 'Page Not Found',
     description: "This page doesn't exist. It may have been moved or the link may be incorrect.",
-    primary: { label: 'Go to Dashboard', action: 'dashboard' },
+    primary: { label: 'Go home', action: 'dashboard' },
     secondary: { label: 'Go back', action: 'back' },
   },
   408: {

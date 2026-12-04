@@ -4,10 +4,11 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { CheckSquare, Download, Search, Users, XSquare } from 'lucide-react'
+import { CheckSquare, Download, Search, XSquare } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -187,15 +188,7 @@ function ApplicantsContent() {
       className="space-y-6"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Users className="h-7 w-7 text-primary" />
-            Candidates
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            {loading ? 'Loading…' : `Showing ${applicants.length} of ${total}`}
-          </p>
-        </div>
+        <PageHeader title="Candidates" description={<>{loading ? 'Loading…' : `Showing ${applicants.length} of ${total}`}</>} />
         <Button variant="outline" onClick={exportCsv} disabled={!total}>
           <Download className="mr-2 h-4 w-4" />
           Export CSV
@@ -289,7 +282,7 @@ function ApplicantsContent() {
               />
               <span className="flex-1">Candidate</span>
               <span className="w-28 hidden sm:block">Status</span>
-              <span className="w-16 text-right hidden sm:block">Answered</span>
+              <span className="w-16 text-right hidden sm:block">AI score</span>
             </div>
 
             {applicants.map((a) => (
@@ -304,14 +297,9 @@ function ApplicantsContent() {
                   <p className="font-medium truncate">{a.name}</p>
                   <p className="text-sm text-muted-foreground truncate">{a.email}</p>
                 </Link>
-                <Badge
-                  variant={DECIDED.has(a.status) ? 'default' : 'secondary'}
-                  className="w-28 justify-center hidden sm:flex"
-                >
-                  {LABEL[a.status] ?? a.status}
-                </Badge>
+                <StatusBadge status={a.status} className="w-28 hidden sm:flex" />
                 <span className="w-16 text-right text-sm tabular-nums hidden sm:block">
-                  {a.interview?.ended_at ? a.interview.total_score : '—'}
+                  {a.interview?.ended_at && a.interview.total_score != null ? `${a.interview.total_score}%` : '—'}
                 </span>
               </div>
             ))}

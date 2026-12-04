@@ -30,7 +30,7 @@
   --secondary: #EDEDF0;
   --secondary-foreground: #1D1D1F;
   --muted: #F5F5F7;
-  --muted-foreground: #6E6E73;      /* 4.9:1 on background (was 3.3:1) */
+  --muted-foreground: #6B6B70;      /* >=4.9:1 on background, headroom on card/muted */
   /* shadcn uses "accent" as the hover/selected surface, so it stays neutral */
   --accent: #EEEEF1;
   --accent-foreground: #1D1D1F;
@@ -160,6 +160,7 @@
   --font-mono: ui-monospace, "SF Mono", var(--font-jetbrains-mono, 'JetBrains Mono'), monospace;
 
   /* Type scale — 17px body, as on Apple platforms */
+  --text-2xs: 11px;
   --text-xs: 13px;
   --text-sm: 15px;
   --text-base: 17px;
@@ -342,7 +343,7 @@
   .hero-title {
     font-size: clamp(4rem, 8vw, 8rem);
     line-height: 0.95;
-    letter-spacing: -0.055em;
+    letter-spacing: -0.045em;
     font-weight: 600;
   }
   
@@ -371,7 +372,7 @@
   }
   
   .data-value {
-    @apply font-mono font-medium tracking-tight;
+    @apply font-mono font-medium tracking-tight tabular-nums;
   }
 
   /* Structural elements */
@@ -431,7 +432,7 @@
 
   /* Lift on hover for interactive cards */
   .lift {
-    transition: transform 500ms var(--ease-apple-out), box-shadow 500ms var(--ease-apple-out);
+    transition: transform 220ms var(--ease-apple-out), box-shadow 220ms var(--ease-apple-out);
   }
   .lift:hover {
     transform: translateY(-4px);
@@ -440,7 +441,7 @@
 
   /* Status backgrounds */
   .bg-success-subtle { @apply bg-success/10 text-success; }
-  .bg-warning-subtle { @apply bg-warning/10 text-warning; }
+  .bg-warning-subtle { @apply bg-warning/10 text-[#8A5D00] dark:text-warning; }
   .bg-destructive-subtle { @apply bg-destructive/10 text-destructive; }
   .bg-primary-subtle { @apply bg-primary/10 text-primary; }
 

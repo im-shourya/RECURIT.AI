@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react'
 
+import { statusLabel } from '@/components/ui/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -95,7 +96,20 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
   const selected = view.decision === 'selected'
 
   return (
-    <div id="main-content" className="min-h-screen bg-background p-4 py-10 sm:py-16">
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/50 bg-card/50 backdrop-blur-sm">
+        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
+          <Link href="/" className="text-lg font-extrabold tracking-tight">
+            RECRUIT<span className="text-primary">.</span>AI
+          </Link>
+          {view.organisation_name && (
+            <Badge variant="secondary" className="bg-primary/10 text-foreground border-primary/20">
+              {view.organisation_name}
+            </Badge>
+          )}
+        </div>
+      </header>
+      <main id="main-content" className="p-4 py-10 sm:py-16">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -146,14 +160,14 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
             <div className="flex items-center justify-between">
               <h2 className="font-medium">Progress</h2>
               <Badge variant="secondary" role="status" aria-live="polite">
-                {view.status.replace(/_/g, ' ')}
+                {statusLabel(view.status)}
               </Badge>
             </div>
 
             <ol className="space-y-0">
               {STEPS.map((step, index) => {
-                const done = index < current
-                const active = index === current && !decided
+                const done = index <= current
+                const active = index === current + 1 && !decided
 
                 return (
                   <li key={step.key} className="flex gap-3">
@@ -188,7 +202,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
                       </p>
                       {active && (
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          In progress
+                          Under review
                         </p>
                       )}
                     </div>
@@ -228,6 +242,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
           Applied {new Date(view.applied_at).toLocaleDateString()}.
         </p>
       </motion.div>
+      </main>
     </div>
   )
 }

@@ -136,7 +136,7 @@ export function Footer() {
         </div>
 
         {/* Bottom bar: copyright, policies, version and appearance */}
-        <div className="flex flex-col gap-4 border-t py-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-4 border-t py-6 text-xs text-foreground/75 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <p>&copy; {new Date().getFullYear()} RECRUIT.AI. All rights reserved.</p>
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
