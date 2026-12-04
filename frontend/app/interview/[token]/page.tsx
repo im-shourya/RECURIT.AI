@@ -1,12 +1,11 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback, use } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import {
   Mic,
@@ -25,7 +24,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { api, type InterviewConfig } from '@/lib/api'
+import { api } from '@/lib/api'
 
 // Interview configuration
 const TOTAL_TIME = 300 // 5 minutes in seconds
@@ -33,9 +32,9 @@ const TOTAL_TIME = 300 // 5 minutes in seconds
 // names it finds in source, so a name assembled at runtime such as
 // `bg-${color}/10` is never generated and renders with no colour.
 const ROUNDS = [
-  { id: 'intro', name: 'Introduction', duration: 60, badge: 'bg-primary/10 text-primary border-primary/20' },
-  { id: 'project', name: 'Project Round', duration: 90, badge: 'bg-indigo/10 text-indigo border-indigo/20' },
-  { id: 'domain', name: 'Domain Knowledge', duration: 90, badge: 'bg-cyan/10 text-cyan border-cyan/20' },
+  { id: 'intro', name: 'Introduction', badge: 'bg-primary/10 text-primary border-primary/20' },
+  { id: 'project', name: 'Project Round', badge: 'bg-indigo/10 text-indigo border-indigo/20' },
+  { id: 'domain', name: 'Domain Knowledge', badge: 'bg-cyan/10 text-cyan border-cyan/20' },
 ]
 
 // Keeps a five-minute session well under the server's 200MB recording cap.
@@ -59,7 +58,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     'checking' | 'unavailable' | 'setup' | 'ready' | 'interview' | 'processing' | 'complete' | 'failed' | 'error'
   >('checking')
   const [currentRound, setCurrentRound] = useState(0)
-  const [currentQuestion, setCurrentQuestion] = useState(0)
   const [timeRemaining, setTimeRemaining] = useState(TOTAL_TIME)
   const [isRecording, setIsRecording] = useState(false)
   const [isMicOn, setIsMicOn] = useState(true)
@@ -67,10 +65,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const [isAISpeaking, setIsAISpeaking] = useState(false)
   const [messages, setMessages] = useState<Array<{ role: 'ai' | 'user'; text: string }>>([])
   const [userResponse, setUserResponse] = useState('')
-  const [showMalpracticeWarning, setShowMalpracticeWarning] = useState(false)
   const [endError, setEndError] = useState('')
   const [recordingSaved, setRecordingSaved] = useState<boolean | null>(null)
-  const [interviewConfig, setInterviewConfig] = useState<InterviewConfig | null>(null)
   const [linkError, setLinkError] = useState('')
   
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -101,9 +97,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
     api
       .getInterviewConfig(token)
-      .then((config) => {
+      .then(() => {
         if (!active) return
-        setInterviewConfig(config)
         setStage('setup')
       })
       .catch((err) => {
@@ -286,9 +281,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           // Round changed
           const nextRoundIndex = ROUNDS.findIndex(r => r.id === res.round_name)
           if (nextRoundIndex >= 0) setCurrentRound(nextRoundIndex)
-          setCurrentQuestion(0)
-        } else {
-          setCurrentQuestion(prev => prev + 1)
         }
         setMessages((prev) => [...prev, { role: 'ai', text: res.next_question }])
       }
@@ -456,9 +448,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 outcome by email.
               </p>
 
-              <Button variant="outline" onClick={() => window.close()}>
-                Close Window
-              </Button>
+              <p className="text-sm text-muted-foreground">You can close this tab.</p>
             </CardContent>
           </Card>
         </motion.div>
@@ -523,23 +513,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           </div>
         </div>
       )}
-
-      {/* Malpractice Warning */}
-      <AnimatePresence>
-        {showMalpracticeWarning && (
-          <motion.div
-            initial={{ y: -100, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -100, opacity: 0 }}
-            className="fixed top-20 left-1/2 -translate-x-1/2 z-50"
-          >
-            <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber text-black">
-              <AlertCircle className="h-4 w-4" />
-              <span className="text-sm font-medium">Please stay in frame</span>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col lg:flex-row p-4 gap-4">
@@ -638,7 +611,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                             variant="secondary"
                             className={round.badge}
                           >
-                            {round.name} ({round.duration}s)
+                            {round.name}
                           </Badge>
                         ))}
                       </div>
