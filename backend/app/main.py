@@ -88,7 +88,7 @@ def docs_urls(production: bool) -> dict:
 app = FastAPI(
     title="RECRUIT.AI",
     description="AI-assisted hiring platform for companies and teams",
-    version="1.0.0-beta.1",
+    version="1.1.0",
     lifespan=lifespan,
     **docs_urls(settings.is_production),
 )
