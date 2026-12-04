@@ -83,7 +83,7 @@ export default function AuthLayout({
       </div>
 
       {/* Right Panel - Form */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
+      <main id="main-content" className="flex-1 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
           <div className="lg:hidden mb-8 flex justify-center">
@@ -96,7 +96,7 @@ export default function AuthLayout({
 
           {children}
         </div>
-      </div>
+      </main>
     </div>
   )
 }
