@@ -40,7 +40,9 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 - Next.js 16.5.0, which fixes a critical advisory.
 - python-multipart 0.0.31 and pydantic-settings 2.14.2. Session tokens are
-  signed with PyJWT instead of the unmaintained python-jose.
+  signed with PyJWT instead of the unmaintained python-jose, and
+  `cryptography` (51.0.1, used to encrypt 2FA secrets) is now a direct
+  dependency.
 - GitAnalyser moves to FastAPI 0.135.3, which fixes several starlette
   advisories.
 - Candidate email addresses are masked in logs.
