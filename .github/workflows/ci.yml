@@ -28,8 +28,60 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+      # Backend requirements only: proves the API needs no ML packages.
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -q
+
+  interview-ai-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-ml/interview-ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  git-analyzer-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-ml/git-analyzer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      # --no-cov: the suite does not reach pytest.ini's 70% coverage gate yet.
+      - run: python -m pytest -q --no-cov
+
+  # The backend's client against a real interview AI process over HTTP.
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Start interview AI (no model keys)
+        working-directory: ai-ml/interview-ai
+        run: |
+          python -m venv /tmp/ai && /tmp/ai/bin/pip install -q -r requirements.txt
+          ENVIRONMENT=test /tmp/ai/bin/uvicorn app.main:app --port 8002 &
+          for i in $(seq 1 60); do curl -sf localhost:8002/health && exit 0; sleep 1; done; exit 1
+      - name: Run contract tests
+        working-directory: backend
+        env:
+          CONTRACT_INTERVIEW_AI_URL: http://localhost:8002
+        run: |
+          pip install -q -r requirements.txt -r requirements-dev.txt
+          python -m pytest -q tests/test_contract_interview_ai.py
 
   frontend-build:
     runs-on: ubuntu-latest

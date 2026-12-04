@@ -6,6 +6,32 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-05
+
+### Changed
+
+- **AI/ML moved out of the backend.** All AI code now lives in `ai-ml/`, as two
+  services deployed separately on Render: `ai-ml/interview-ai` (questions,
+  follow-ups, scoring, fit screening, résumé reading, voice, face and phone
+  detection) and `ai-ml/git-analyzer` (moved from `aiml/GitAnalyser`, and from
+  Railway to Render). The backend calls them over HTTPS with a shared key
+  through `backend/app/integrations/`, and keeps a non-AI fallback for every
+  feature when a service is unavailable.
+- The backend no longer installs OpenCV, pypdf or python-docx, and holds no
+  model keys.
+- Requests carry an `X-Request-ID`, logged by the backend and the AI services.
+
+### Upgrade notes
+
+- Sync the Render Blueprint: it adds `recruit-ai-interview` and
+  `recruit-ai-git-analyzer`. Set their model keys, then set `INTERVIEW_AI_URL`
+  and `GIT_ANALYZER_URL` on the API. Details: `docs/DEPLOYMENT.md`.
+- Move `GEMINI_API_KEY` and `GROQ_API_KEY` from the API to the AI services.
+  `AI_SERVICE_URL` and `GITANALYSER_API_KEY` still work on the API as aliases
+  of `GIT_ANALYZER_URL` and `GIT_ANALYZER_API_KEY`.
+- Interview snapshots are not stored while the interview AI service is down,
+  because only its re-encoding removes image metadata.
+
 ### Documentation
 
 - Rewritten README, plus `docs/ARCHITECTURE.md`, `docs/API.md`,
@@ -191,6 +217,7 @@ The MongoDB release: the move from PostgreSQL, membership of several
 organisations, the email outbox, roles and the audit trail. Recorded in the
 pull request history up to #155.
 
+[1.1.1]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.1
 [1.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.0
 [2.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v2.1.0
 [2.0.0]: https://github.com/im-shourya/RECURIT.AI/commits/c1e7709c

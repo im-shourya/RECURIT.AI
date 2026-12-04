@@ -10,7 +10,7 @@ Only the fields the model needs are sent, each trimmed to a fixed length.
 import json
 import re
 
-from app.services.llm import chat_json, defang
+from app.llm import chat_json, defang
 
 ROUNDS = ("intro", "project", "domain")
 # Ten questions fit a 30-minute interview at ~2-3 minutes per answer; most
@@ -51,7 +51,7 @@ async def generate_questions(
     sub = applicant.submission
     user = (
         f"<context>Role: {defang(drive.name, 120)}\nDomain: {defang(drive.domain, 120)}\n"
-        f"Level: {drive.question_level.value}\n"
+        f"Level: {drive.question_level}\n"
         f"Task set by the drive: {defang(drive.task_description, 600)}\n"
         f"Project analysis: {defang(repo_summary, 800)}</context>\n"
         "<candidate>" + json.dumps({
@@ -92,7 +92,7 @@ async def screen_fit(drive, applicant) -> dict | None:
     )
     user = (
         f"<context>Role: {defang(drive.name, 120)}\nDomain: {defang(drive.domain, 120)}\n"
-        f"Level: {drive.question_level.value}\n"
+        f"Level: {drive.question_level}\n"
         f"Task: {defang(drive.task_description, 800)}</context>\n"
         # JSON-encoded, so candidate text is a quoted value and never prompt structure.
         "<candidate>" + json.dumps({
@@ -100,8 +100,8 @@ async def screen_fit(drive, applicant) -> dict | None:
             "primary_domain": defang(applicant.primary_domain or "", 120),
             "github": defang((sub.github_url if sub else "") or applicant.github_url or "", 200),
             "submission_notes": defang(sub.description if sub else "", 1500),
-            "repo_summary": defang(str(((sub.repolens_analysis or {}).get("summary") or "") if sub else ""), 800),
-            "submitted_file": bool(sub and sub.file_url),
+            "repo_summary": defang(sub.repo_summary if sub else "", 800),
+            "submitted_file": bool(sub and sub.has_file),
         }) + "</candidate>"
     )
     data = await chat_json(system, user, max_tokens=600)
@@ -161,7 +161,7 @@ async def parse_resume(drive, text: str) -> dict | None:
     )
     user = (
         f"<context>Role: {defang(drive.name, 120)}\nDomain: {defang(drive.domain, 120)}\n"
-        f"Level: {drive.question_level.value}\n"
+        f"Level: {drive.question_level}\n"
         f"Task: {defang(drive.task_description, 800)}</context>\n"
         # JSON-encoded, so résumé text is a quoted value and never prompt structure.
         f"<candidate>{json.dumps(defang(text, RESUME_PROMPT_LIMIT))}</candidate>"

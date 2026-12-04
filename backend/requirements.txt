@@ -24,8 +24,5 @@ boto3==1.42.81
 # is reachable; otherwise limits fall back to process memory.
 redis==6.4.0
 httpx==0.28.1
-opencv-python-headless==5.1.0.95  # local face count on interview snapshots
-pypdf==7.2.0  # BSD-3-Clause; reads text from résumé PDFs at apply
-python-docx==1.2.0  # MIT; reads text from résumé Word documents at apply
 # Optional: only used when SENTRY_DSN is set.
 sentry-sdk[fastapi]==2.77.0

@@ -15,7 +15,7 @@ import httpx
 from anyio import CapacityLimiter, to_thread
 
 from app.config import get_settings
-from app.services import local_voice
+from app import local_voice
 
 log = logging.getLogger("recruit.voice")
 

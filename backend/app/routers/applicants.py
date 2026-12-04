@@ -48,7 +48,8 @@ from app.models.schemas import (
     SubmissionCreateRequest,
     SubmissionResponse,
 )
-from app.services import audit, interview_ai, notifications, repo_analysis, storage_service
+from app.integrations import git_analyzer, interview_ai
+from app.services import audit, notifications, storage_service
 from app.services import resume as resume_service
 from app.services.email_service import send_application_email, send_interview_email
 from app.services.rate_limit import RateLimit
@@ -114,7 +115,9 @@ def new_interview() -> Interview:
     dependencies=[Depends(RateLimit("apply_view", limit=120, window_seconds=3600,
                                     key_param="link_token"))],
 )
-async def get_drive_for_apply(link_token: str):
+async def get_drive_for_apply(link_token: str, background_tasks: BackgroundTasks):
+    # Wake a sleeping AI instance while the candidate fills in the form.
+    background_tasks.add_task(interview_ai.wake)
     drive = await Drive.find_one(Drive.link_token == link_token)
     if not drive:
         raise HTTPException(status_code=404, detail="Recruitment drive not found")
@@ -189,9 +192,12 @@ async def submit_application(
     data = await resume.read(resume_service.MAX_BYTES + 1)
     if len(data) > resume_service.MAX_BYTES:
         raise HTTPException(status_code=400, detail="Your résumé must be 5 MB or smaller")
+    if not data.startswith(resume_service.MAGIC[ext]):
+        raise HTTPException(status_code=400, detail=resume_service.UNREADABLE)
     try:
-        text = await to_thread.run_sync(resume_service.extract_text, data, ext)
-    except resume_service.Unreadable as exc:
+        # Read and scrubbed by the AI service; None when it is unavailable.
+        text = await interview_ai.extract_resume(data, ext, body.name)
+    except interview_ai.Unreadable as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
     org = await Organisation.get(drive.org_id)
@@ -213,9 +219,10 @@ async def submit_application(
         resume={
             "filename": (resume.filename or "").replace("\\", "/").split("/")[-1][:120],
             "uploaded_at": datetime.now(timezone.utc),
-            "status": "queued",
-            # Contact details removed before storing; deleted once parsed.
-            "text": resume_service.scrub(text, body.name),
+            # Unreadable by the service right now: the original file is still kept.
+            "status": "queued" if text else "failed",
+            # Contact details already removed by the service; deleted once parsed.
+            **({"text": text} if text else {}),
         },
     )
 
@@ -417,7 +424,7 @@ def _analysis_blocks(applicant) -> bool:
     """True while a GitHub repo analysis is still expected (feature on, not done/failed)."""
     sub = applicant.submission
     return bool(
-        repo_analysis.enabled() and sub and sub.github_url
+        git_analyzer.enabled() and sub and sub.github_url
         and (sub.repolens_analysis or {}).get("status") not in ("done", "failed")
     )
 
@@ -427,8 +434,8 @@ _ANALYSIS_DEADLINE = timedelta(minutes=30)
 
 
 async def analyse_pending(limit: int = 5) -> int:
-    """Start and poll GitAnalyser jobs for submitted GitHub repos. Never raises per row."""
-    if not repo_analysis.enabled():
+    """Start and poll git analyzer jobs for submitted GitHub repos. Never raises per row."""
+    if not git_analyzer.enabled():
         return 0
     rows = await Applicant.find(
         Applicant.status == ApplicantStatus.SUBMITTED,
@@ -443,14 +450,14 @@ async def analyse_pending(limit: int = 5) -> int:
             started = datetime.fromisoformat(state["started_at"]) if state.get("started_at") else now
             repo_id = state.get("repo_id")
             if repo_id:
-                outcome, result = await repo_analysis.fetch(repo_id)
+                outcome, result = await git_analyzer.fetch(repo_id)
                 if outcome == "done":
-                    summary, data = repo_analysis.summarise(result)
+                    summary, data = git_analyzer.summarise(result)
                     state = {"status": "done", "summary": summary, "data": data}
                 elif outcome == "failed":
                     attempts, repo_id = attempts + 1, None
             else:
-                repo_id = await repo_analysis.start(row.submission.github_url)
+                repo_id = await git_analyzer.start(row.submission.github_url)
                 attempts += 1
                 started = now
             if state.get("status") != "done":

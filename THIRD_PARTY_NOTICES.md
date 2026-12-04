@@ -15,9 +15,9 @@ These third-party files are committed to the repository itself.
 
 | File | What it is | Source | Owner | Licence | Modified |
 |:--|:--|:--|:--|:--|:--|
-| `backend/app/assets/face_detection_yunet_2023mar.onnx` | YuNet face-detection model | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) | Shiqi Yu and the YuNet authors | MIT | No |
-| `backend/app/assets/object_detection_nanodet_2022nov.onnx` | NanoDet-Plus object-detection model (used to detect phones) | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet), based on [NanoDet](https://github.com/RangiLyu/nanodet) | RangiLyu and the NanoDet authors | Apache-2.0 | No |
-| `backend/tests/phone_cc0.jpg` | Test photo, "Black smartphone in hand (Unsplash)" (tests only) | Wikimedia Commons | Dedicated to the public domain | CC0-1.0 | Not recorded |
+| `ai-ml/interview-ai/artifacts/face_detection_yunet_2023mar.onnx` | YuNet face-detection model | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) | Shiqi Yu and the YuNet authors | MIT | No |
+| `ai-ml/interview-ai/artifacts/object_detection_nanodet_2022nov.onnx` | NanoDet-Plus object-detection model (used to detect phones) | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet), based on [NanoDet](https://github.com/RangiLyu/nanodet) | RangiLyu and the NanoDet authors | Apache-2.0 | No |
+| `ai-ml/interview-ai/tests/phone_cc0.jpg` | Test photo, "Black smartphone in hand (Unsplash)" (tests only) | Wikimedia Commons | Dedicated to the public domain | CC0-1.0 | Not recorded |
 | `frontend/components/ui/*` | UI components created with shadcn/ui (`components.json`) and then edited | [shadcn/ui](https://github.com/shadcn-ui/ui) | shadcn | MIT | Yes |
 
 **Apache-2.0 notice for NanoDet-Plus.** The model is redistributed unmodified
@@ -105,16 +105,28 @@ or Apache-2.0 and are not shipped to users.
 | boto3 | 1.42.81 | Apache-2.0 |
 | redis | 6.4.0 | MIT |
 | httpx | 0.28.1 | BSD-3-Clause |
-| opencv-python-headless | 5.1.0.95 | Apache-2.0 (the wheel bundles third-party libraries under their own licences) |
-| pypdf | 7.2.0 | BSD-3-Clause |
-| python-docx | 1.2.0 | MIT |
 | sentry-sdk | 2.77.0 | MIT |
 
 Transitive packages are permissive (MIT, BSD, Apache-2.0, ISC, PSF-2.0,
 Unlicense), except **certifi** (MPL-2.0), which is used unmodified as a CA
 certificate bundle. Source: <https://github.com/certifi/python-certifi>.
 
-### Optional local voice (`backend/requirements-voice.txt`)
+## Interview AI (`ai-ml/interview-ai/requirements.txt`)
+
+| Package | Version | Licence |
+|:--|:--|:--|
+| fastapi | 0.135.3 | MIT |
+| uvicorn | 0.42.0 | BSD-3-Clause |
+| pydantic | 2.12.5 | MIT |
+| pydantic-settings | 2.14.2 | MIT |
+| python-multipart | 0.0.31 | Apache-2.0 |
+| httpx | 0.28.1 | BSD-3-Clause |
+| opencv-python-headless | 5.1.0.95 | Apache-2.0 (the wheel bundles third-party libraries under their own licences) |
+| numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| pypdf | 7.2.0 | BSD-3-Clause |
+| python-docx | 1.2.0 | MIT |
+
+### Optional local voice (`ai-ml/interview-ai/requirements-voice.txt`)
 
 Not installed by default, and not installed by `render.yaml`.
 
@@ -130,7 +142,7 @@ server is not distribution. Shipping them to someone else, for example in an
 on-premises package or a Docker image, brings the GPL's obligations. Review
 this before distributing any build with `LOCAL_VOICE` enabled.
 
-## GitAnalyser (`aiml/GitAnalyser/requirements.txt`)
+## Git Analyzer (`ai-ml/git-analyzer/requirements.txt`)
 
 | Package | Version | Licence |
 |:--|:--|:--|
@@ -151,11 +163,11 @@ this before distributing any build with `LOCAL_VOICE` enabled.
 These are called over their APIs and are not redistributed. Their own terms
 of service apply to each deployment's account: MongoDB Atlas, Redis (Render),
 Amazon S3 or another S3-compatible store, Resend, Google Gemini, Groq, Google
-and GitHub sign-in, Sentry, Vercel, Render and Railway.
+and GitHub sign-in, Sentry, Vercel and Render.
 
 ## Trademarks
 
 Product names and logos named in this repository (for example Next.js, React,
-FastAPI, MongoDB, AWS, Resend, Gemini, Groq, GitHub, Google, Vercel, Render,
-Railway) are trademarks of their respective owners. Their use here identifies
+FastAPI, MongoDB, AWS, Resend, Gemini, Groq, GitHub, Google, Vercel and
+Render) are trademarks of their respective owners. Their use here identifies
 the technology and does not imply endorsement.

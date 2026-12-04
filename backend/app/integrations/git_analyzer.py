@@ -1,7 +1,7 @@
 """
-Client for the GitAnalyser service (aiml/GitAnalyser). Never raises: callers get
+Client for the git-analyzer service (ai-ml/git-analyzer). Never raises: callers get
 None / "pending" / "failed" and fall back to screening without repo insight.
-Off when GITANALYSER_API_KEY is empty.
+Off when GIT_ANALYZER_API_KEY is empty.
 """
 import json
 import logging
@@ -9,19 +9,20 @@ import logging
 import httpx
 
 from app.config import get_settings
+from app.integrations import request_id_header
 
 log = logging.getLogger(__name__)
 settings = get_settings()
 
 
 def enabled() -> bool:
-    return bool(settings.GITANALYSER_API_KEY)
+    return bool(settings.GIT_ANALYZER_API_KEY)
 
 
 def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        base_url=settings.AI_SERVICE_URL.rstrip("/"),
-        headers={"X-Api-Key": settings.GITANALYSER_API_KEY},
+        base_url=settings.GIT_ANALYZER_URL.rstrip("/"),
+        headers={"X-Api-Key": settings.GIT_ANALYZER_API_KEY, **request_id_header()},
         timeout=10,
     )
 

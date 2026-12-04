@@ -6,8 +6,8 @@ Presence only: the result is a number. Nothing identifies who a face belongs
 to, and no face measurements are stored. Images never leave this server.
 Phones are found the same way, locally, with NanoDet-Plus (COCO "cell phone").
 Models (opencv_zoo):
-  assets/face_detection_yunet_2023mar.onnx (MIT)
-  assets/object_detection_nanodet_2022nov.onnx (Apache-2.0, 3.8MB)
+  artifacts/face_detection_yunet_2023mar.onnx (MIT)
+  artifacts/object_detection_nanodet_2022nov.onnx (Apache-2.0, 3.8MB)
     sha256 4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186
 """
 
@@ -19,12 +19,12 @@ from pathlib import Path
 # A 1MB JPEG can claim 65k x 65k pixels; cap decoding before cv2 is imported.
 os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(4_000_000))
 
-log = logging.getLogger("recruit.face_count")
+log = logging.getLogger("interview_ai.vision")
 
-MODEL = Path(__file__).resolve().parent.parent / "assets" / "face_detection_yunet_2023mar.onnx"
+MODEL = Path(__file__).resolve().parent.parent / "artifacts" / "face_detection_yunet_2023mar.onnx"
 MIN_SCORE = 0.8
 
-PHONE_MODEL = Path(__file__).resolve().parent.parent / "assets" / "object_detection_nanodet_2022nov.onnx"
+PHONE_MODEL = Path(__file__).resolve().parent.parent / "artifacts" / "object_detection_nanodet_2022nov.onnx"
 # Tuned on CC0 phone-in-hand photos: real phones score 0.4-0.8; 0.4 keeps false alarms rare.
 PHONE_SCORE = 0.4
 _PHONE_CLASS = 67  # COCO 80-class index of "cell phone"

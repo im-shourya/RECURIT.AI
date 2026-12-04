@@ -39,7 +39,8 @@ from app.models.schemas import (
     InterviewEventRequest,
     InterviewStartResponse,
 )
-from app.services import face_count, interview_ai, notifications, storage_service, voice
+from app.integrations import interview_ai
+from app.services import notifications, storage_service
 from app.services.auth_service import get_current_org
 from app.services.rate_limit import RateLimit
 from app.services.email_service import send_interview_completed_email
@@ -200,8 +201,10 @@ async def _active(token: str) -> Applicant:
     dependencies=[Depends(RateLimit("interview_config", limit=60, window_seconds=3600,
                                     key_param="token"))],
 )
-async def get_interview_config(token: str):
+async def get_interview_config(token: str, background_tasks: BackgroundTasks):
     applicant = await _active(token)
+    # A free AI instance sleeps when idle; wake it while the candidate reads the consent screen.
+    background_tasks.add_task(interview_ai.wake)
     drive = await Drive.get(applicant.drive_id)
     if not drive:
         raise HTTPException(status_code=404, detail="Drive not found")
@@ -247,7 +250,7 @@ async def start_interview(token: str):
     repo = (applicant.submission.repolens_analysis if applicant.submission else None) or {}
     summary = str(repo.get("summary") or "")
     generated = await interview_ai.generate_questions(
-        drive, applicant, summary, interview_ai.resume_summary(applicant.resume)
+        drive, applicant, summary, applicant.resume
     ) if drive else None
 
     iv = applicant.interview
@@ -483,7 +486,7 @@ async def _spoken(text: str) -> bytes | None:
         return _AUDIO_CACHE[text]
     task = _AUDIO_PENDING.get(text)
     if task is None:
-        task = _AUDIO_PENDING[text] = asyncio.create_task(voice.speak(text))
+        task = _AUDIO_PENDING[text] = asyncio.create_task(interview_ai.speak(text))
         task.add_done_callback(lambda _t: _AUDIO_PENDING.pop(text, None))
     audio = await asyncio.shield(task)
     if audio:
@@ -537,8 +540,7 @@ async def transcribe_answer(token: str, file: UploadFile = File(...)):
     if len(audio) > MAX_ANSWER_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="Answer audio is too long")
     drive = await Drive.get(applicant.drive_id)
-    hint = voice.stt_hint(drive.domain if drive else "")
-    text = await voice.transcribe(audio, file.filename or "answer.webm", hint)
+    text = await interview_ai.transcribe(audio, file.filename or "answer.webm", drive.domain if drive else "")
     if text is None:
         raise HTTPException(status_code=503, detail="Voice transcription is unavailable; please type")
     return {"text": text}
@@ -578,9 +580,13 @@ async def upload_snapshot(
         raise HTTPException(status_code=400, detail="Snapshot must be a JPEG")
 
     # Re-encoded from pixels, so EXIF (location, device) in the upload is never stored.
-    cleaned = await to_thread.run_sync(face_count.analyse_snapshot, data)
-    if cleaned is None:
+    try:
+        cleaned = await interview_ai.analyse_snapshot(data)
+    except interview_ai.Unreadable:
         raise HTTPException(status_code=400, detail="Snapshot could not be read")
+    if cleaned is None:
+        # Never stored unchecked: only the service's re-encode strips EXIF (location, device).
+        raise HTTPException(status_code=503, detail="Snapshot checks are unavailable")
     jpeg, faces, phones = cleaned
     if kind != "camera":
         faces = phones = None

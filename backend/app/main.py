@@ -5,12 +5,13 @@ Registers routers, configures CORS, and manages the MongoDB connection.
 
 import asyncio
 import logging
+import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import db
+from app import db, integrations
 from app.config import get_settings
 from app.error_tracking import configure_error_tracking
 from app.logging_config import configure_logging
@@ -88,7 +89,7 @@ def docs_urls(production: bool) -> dict:
 app = FastAPI(
     title="RECRUIT.AI",
     description="AI-assisted hiring platform for companies and teams",
-    version="1.1.0",
+    version="1.1.1",
     lifespan=lifespan,
     **docs_urls(settings.is_production),
 )
@@ -113,6 +114,19 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
 )
+
+@app.middleware("http")
+async def request_id(request: Request, call_next):
+    """One ID per request, kept from the caller if sent, passed on to the AI services."""
+    rid = request.headers.get("x-request-id", "")[:64] or uuid.uuid4().hex
+    token = integrations.request_id.set(rid)
+    try:
+        response = await call_next(request)
+    finally:
+        integrations.request_id.reset(token)
+    response.headers["X-Request-ID"] = rid
+    return response
+
 
 # Added after CORS, so it wraps it and CORS preflight responses carry the
 # headers too.

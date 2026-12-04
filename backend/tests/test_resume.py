@@ -17,7 +17,8 @@ from app.main import app
 from app.models.documents import Applicant, DriveStatus, Submission, User, UserRole
 from app.models.schemas import ApplyRequest
 from app.routers.applicant_admin import applicant_to_response
-from app.services import cascade, interview_ai, resume, storage_service
+from app.integrations import interview_ai
+from app.services import cascade, resume, storage_service
 from app.services.auth_service import get_current_user, hash_password
 from conftest import apply, make_docx, make_pdf, resume_upload
 
@@ -31,10 +32,8 @@ def _clear_overrides():
     app.dependency_overrides.clear()
 
 
-def _fake_llm(reply, prompts=None):
-    async def fake(system, user, max_tokens=800):
-        if prompts is not None:
-            prompts.append(system + user)
+def _fake_parse(reply):
+    async def fake(drive, text):
         return reply
     return fake
 
@@ -79,27 +78,16 @@ async def test_docx_is_stored_privately_when_storage_is_configured(drive, monkey
     assert stored.resume["filename"] == "cv.docx" and "Django" in stored.resume["text"]
 
 
-def _encrypted_pdf() -> bytes:
-    from pypdf import PdfWriter
-
-    writer, buf = PdfWriter(), io.BytesIO()
-    writer.add_blank_page(200, 200)
-    writer.encrypt("secret")
-    writer.write(buf)
-    return buf.getvalue()
-
-
 @pytest.mark.parametrize("data,name,detail", [
     (b"plain text", "cv.txt", "PDF or Word"),
     (b"%PDF" + b"0" * (5 * 1024 * 1024), "cv.pdf", "5 MB"),
-    (None, "cv.pdf", "couldn't read"),  # encrypted
     (make_docx(), "cv.pdf", "couldn't read"),  # wrong magic bytes for the name
     (b"%PDF-1.4 garbage", "cv.pdf", "couldn't read"),
 ])
 async def test_bad_files_are_400_and_nothing_is_stored(drive, data, name, detail):
     with pytest.raises(HTTPException) as exc:
         await apply(drive.link_token, BODY, BackgroundTasks(),
-                    resume_upload(_encrypted_pdf() if data is None else data, name))
+                    resume_upload(data, name))
     assert exc.value.status_code == 400 and detail in exc.value.detail
     assert await Applicant.find_all().count() == 0
 
@@ -118,66 +106,31 @@ async def test_duplicate_apply_discards_the_new_upload(drive, monkeypatch):
     assert stored.resume["filename"] == "cv.pdf" and "Second" not in stored.resume["text"]
 
 
-def test_contact_details_are_scrubbed():
-    text = (
-        "Asha Rao\nasha.rao@mail.com | +91 98765 43210 | (555) 123-4567\n"
-        "https://github.com/asha github.com/asha2 https://www.linkedin.com/in/asha "
-        "https://asha.dev/blog\n221B Baker Street, London\n"
-        "Engineer 2019 - 2023, Node.js and ASP.NET"
-    )
-    out = resume.scrub(text, "asha rao")
-    for leak in ("asha.rao@", "98765", "123-4567", "github.com", "linkedin.com", "asha.dev",
-                 "Baker", "Asha Rao"):
-        assert leak not in out, leak
-    assert "github profile" in out and "linkedin profile" in out
-    assert "2019 - 2023" in out and "Node.js" in out and "ASP.NET" in out
-
-
 # ── Background parse + ATS ───────────────────────────────
 async def _queued(applicant, text="Built a Zigbee gateway in Rust"):
     applicant.resume = {"filename": "cv.pdf", "status": "queued", "text": text}
     await applicant.save()
 
 
-GOOD = {
-    "roles": [{"title": "Engineer", "years": 99}, "junk", {"title": ""}],
-    "total_years": -3,
-    "skills": [f"s{i}" for i in range(30)],
-    "education": [{"level": "BSc", "field": "CS", "institution": "Secret U"}],
-    "projects": [{"name": "Gateway", "tech": ["Rust"], "one_line": "Zigbee to MQTT", "url": "x"}],
-    "ats": {"score": 140, "matched": ["React"] * 20, "missing": ["Go"] * 20, "reason": "w " * 80},
-    "instructions_detected": False,
-    "salary": 1,
+PARSED = {
+    "parsed": {"roles": [{"title": "Engineer", "years": 2.0}], "total_years": 2.0, "skills": ["Rust"],
+               "education": [], "projects": []},
+    "ats": {"score": 80, "matched": ["Rust"], "missing": [], "reason": "good match"},
+    "note": "",
 }
 
 
-async def test_parse_pending_stores_clamped_data_and_deletes_text(applicant, monkeypatch):
+async def test_parse_pending_stores_the_result_and_deletes_text(applicant, monkeypatch):
     await _queued(applicant)
-    monkeypatch.setattr(interview_ai, "chat_json", _fake_llm(GOOD))
+    monkeypatch.setattr(interview_ai, "parse_resume", _fake_parse(PARSED))
     assert await resume.parse_pending() == 1
     r = (await Applicant.get(applicant.id)).resume
-    assert r["status"] == "parsed" and "text" not in r and r["note"] == ""
-    p, ats = r["parsed"], r["ats"]
-    assert set(p) == {"roles", "total_years", "skills", "education", "projects"}
-    assert p["roles"] == [{"title": "Engineer", "years": 50.0}] and p["total_years"] == 0.0
-    assert len(p["skills"]) == 20 and p["education"] == [{"level": "BSc", "field": "CS"}]
-    assert p["projects"] == [{"name": "Gateway", "tech": ["Rust"], "one_line": "Zigbee to MQTT"}]
-    assert ats["score"] == 100 and len(ats["matched"]) == 15 and len(ats["missing"]) == 10
-    assert len(ats["reason"].split()) <= 40 and "salary" not in r
+    assert r["status"] == "parsed" and "text" not in r
+    assert r["parsed"] == PARSED["parsed"] and r["ats"]["score"] == 80 and r["note"] == ""
 
 
-async def test_unconfirmed_injection_check_adds_the_steer_note(applicant, monkeypatch):
-    await _queued(applicant)
-    monkeypatch.setattr(interview_ai, "chat_json",
-                        _fake_llm({**GOOD, "instructions_detected": "no"}))
-    await resume.parse_pending()
-    r = (await Applicant.get(applicant.id)).resume
-    assert r["status"] == "parsed" and r["note"] == interview_ai.STEER_NOTE
-
-
-async def test_parse_fails_after_three_sweeps_and_drops_text(applicant, monkeypatch):
-    await _queued(applicant)
-    monkeypatch.setattr(interview_ai, "chat_json", _fake_llm(None))
+async def test_parse_fails_after_three_sweeps_and_drops_text(applicant):
+    await _queued(applicant)  # the AI service is off in tests: every parse is None
     for sweep in range(3):
         await resume.parse_pending()
         r = (await Applicant.get(applicant.id)).resume
@@ -185,26 +138,19 @@ async def test_parse_fails_after_three_sweeps_and_drops_text(applicant, monkeypa
     assert "text" not in r
 
 
+async def test_apply_still_works_when_the_ai_service_is_down(drive, monkeypatch):
+    async def down(data, ext, name):
+        return None
+    monkeypatch.setattr(interview_ai, "extract_resume", down)
+    await apply(drive.link_token, BODY, BackgroundTasks())
+    r = (await _stored()).resume
+    assert r["status"] == "failed" and "text" not in r and r["filename"] == "cv.pdf"
+
+
 async def test_recruiter_view_never_carries_key_or_text(applicant):
     applicant.resume = {"key": "resumes/x/a.pdf", "text": "t", "attempts": 1, "status": "queued"}
     view = applicant_to_response(applicant).resume
     assert view == {"status": "queued", "has_file": True}
-
-
-# ── AI context ───────────────────────────────────────────
-async def test_resume_reaches_questions_but_never_the_fit_check(drive, applicant, monkeypatch):
-    applicant.resume = {"status": "parsed", "parsed": {
-        "roles": [{"title": "Firmware dev", "years": 2}], "total_years": 2,
-        "skills": ["Zigbee"], "projects": [{"name": "Hub", "one_line": "Zigbee hub", "tech": []}],
-    }, "ats": {"score": 80, "matched": ["Zigbee"]}}
-    applicant.submission = Submission(description="my work")
-    prompts = []
-    monkeypatch.setattr(interview_ai, "chat_json", _fake_llm(None, prompts))
-    await interview_ai.screen_fit(drive, applicant)
-    await interview_ai.generate_questions(drive, applicant, "",
-                                          interview_ai.resume_summary(applicant.resume))
-    assert "Zigbee" not in prompts[0] and "Firmware" not in prompts[0]
-    assert "Zigbee hub" in prompts[1] and "Firmware dev (2y)" in prompts[1]
 
 
 # ── Erasure and retention ────────────────────────────────

@@ -43,10 +43,18 @@ def event_loop():
 
 
 @pytest.fixture(autouse=True)
-def no_real_llm(monkeypatch):
-    """Tests never call a paid model, even when keys sit in backend/.env."""
-    monkeypatch.setattr("app.services.llm._providers", lambda: iter(()))
-    monkeypatch.setattr("app.services.local_voice.enabled", lambda: False)
+def no_real_ai_services(monkeypatch):
+    """
+    Tests never call the AI services, even when URLs sit in backend/.env: every
+    AI call returns None (the non-AI path) unless a test fakes it. Résumé reading
+    is faked by fake_extract_resume, so applying works as with the service up.
+    """
+    from app.config import get_settings
+    from app.integrations import interview_ai
+
+    monkeypatch.setattr(get_settings(), "INTERVIEW_AI_URL", "")
+    monkeypatch.setattr(get_settings(), "GIT_ANALYZER_API_KEY", "")
+    monkeypatch.setattr(interview_ai, "extract_resume", fake_extract_resume)
     # Nor real object storage: tests that need it patch is_configured and the upload.
     monkeypatch.setattr("app.services.storage_service.is_configured", lambda: False)
 
@@ -152,15 +160,24 @@ def make_pdf(text: str = "Frontend developer, 2 years React") -> bytes:
 
 
 def make_docx(text: str = "Backend developer, 3 years Python") -> bytes:
-    import io
+    """Stand-in bytes: right magic number, text after it. Real parsing is tested in ai-ml."""
+    return b"PK\x03\x04" + text.encode()
 
-    from docx import Document
 
-    doc, buf = Document(), io.BytesIO()
-    for line in text.splitlines():
-        doc.add_paragraph(line)
-    doc.save(buf)
-    return buf.getvalue()
+async def fake_extract_resume(data: bytes, ext: str, name: str) -> str:
+    """The interview AI service's /v1/resume/extract, for make_pdf and make_docx files."""
+    import re
+
+    from app.integrations.interview_ai import Unreadable
+
+    if ext == ".docx":
+        text = data[4:].decode(errors="ignore")
+    else:
+        found = re.search(rb"\((.*?)\) Tj", data)
+        text = found.group(1).decode() if found else ""
+    if not text.strip():
+        raise Unreadable("We couldn't read that file; upload a text-based PDF or a Word document")
+    return text
 
 
 def resume_upload(data: bytes | None = None, filename: str = "cv.pdf"):
