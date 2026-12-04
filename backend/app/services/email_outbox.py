@@ -235,8 +235,12 @@ async def run_sweeper(stop: asyncio.Event) -> None:
         try:
             await sweep_once()
             await close_expired_drives()
-            from app.routers.applicants import screen_pending  # late: routers import this module
+            from app.routers.applicants import analyse_pending, screen_pending  # late: routers import this module
+            await analyse_pending()
             await screen_pending()
+            from app.services import resume  # late, like the routers above
+            await resume.parse_pending()
+            await resume.purge_expired()
         except Exception as exc:
             log.error("outbox sweeper iteration failed", extra={"error": type(exc).__name__})
 

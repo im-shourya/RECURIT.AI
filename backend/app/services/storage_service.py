@@ -48,20 +48,6 @@ ALLOWED_EXTENSIONS: dict[str, str] = {
 
 PRESIGNED_URL_TTL_SECONDS = 300  # 5 minutes
 
-# Interview recordings are captured by the browser's MediaRecorder, which
-# produces webm almost everywhere and mp4 on Safari. Kept separate from the
-# submission allowlist: a candidate should not be able to post a .docx as a
-# "recording", and a recording is written by our own player, not chosen from
-# a file picker.
-RECORDING_EXTENSIONS: dict[str, str] = {
-    ".webm": "video/webm",
-    ".mp4": "video/mp4",
-    ".m4a": "audio/mp4",
-    ".ogg": "audio/ogg",
-}
-
-MAX_RECORDING_BYTES = 200 * 1024 * 1024  # 200 MB
-
 # Organisation logos. Images only, and a tight cap: this renders in an avatar
 # and at the top of the public apply page, so a multi-megabyte original would
 # be paid for by every candidate who opens the form.
@@ -78,9 +64,10 @@ MAX_LOGO_BYTES = 2 * 1024 * 1024  # 2 MB
 # Every prefix this service owns. Used to refuse signing or deleting anything
 # it did not write — a legacy row holding a plain URL must not be turned into
 # a delete against an arbitrary path.
-MANAGED_PREFIXES = ("submissions/", "recordings/", "logos/", "snapshots/")
+MANAGED_PREFIXES = ("submissions/", "recordings/", "logos/", "snapshots/", "resumes/")
 
 MAX_SNAPSHOT_BYTES = 1024 * 1024  # 1 MB; a JPEG frame is ~50-150KB
+MAX_RESUME_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
 class StorageError(RuntimeError):
@@ -121,6 +108,10 @@ def _client():
         kwargs["aws_secret_access_key"] = settings.AWS_SECRET_ACCESS_KEY
     if settings.S3_ENDPOINT_URL:
         kwargs["endpoint_url"] = settings.S3_ENDPOINT_URL
+    elif settings.S3_REGION:
+        # The global host signs links for us-east-1 only; buckets elsewhere
+        # reject presigned GETs, so address the bucket's own region.
+        kwargs["endpoint_url"] = f"https://s3.{settings.S3_REGION}.amazonaws.com"
     return boto3.client("s3", **kwargs)
 
 
@@ -261,38 +252,6 @@ def upload_submission_file(applicant_id, filename: str, stream: BinaryIO) -> str
     return key
 
 
-def upload_recording(interview_id, filename: str, stream: BinaryIO) -> str:
-    """
-    Store an interview recording and return its object key.
-
-    Same guarantees as a submission upload — allowlisted extension, key built
-    only from server-side values, private object — with a larger cap and a
-    video/audio allowlist.
-    """
-    if not is_configured():
-        raise StorageError("Object storage is not configured")
-
-    name = (filename or "").strip().lower()
-    dot = name.rfind(".")
-    extension = name[dot:] if dot != -1 else ""
-    if extension not in RECORDING_EXTENSIONS:
-        raise UnsupportedFileType(
-            f"Unsupported recording format. Allowed: {', '.join(sorted(RECORDING_EXTENSIONS))}"
-        )
-
-    key = f"recordings/{interview_id}/{uuid.uuid4().hex}{extension}"
-
-    _store(
-        key,
-        stream,
-        limit=MAX_RECORDING_BYTES,
-        content_type=RECORDING_EXTENSIONS[extension],
-        noun="Recording",
-        empty_message="Recording is empty",
-    )
-    return key
-
-
 def upload_snapshot(interview_id, kind: str, data: bytes) -> str:
     """Store one JPEG interview snapshot (camera or screen) and return its key."""
     if not is_configured():
@@ -307,6 +266,24 @@ def upload_snapshot(interview_id, kind: str, data: bytes) -> str:
         content_type="image/jpeg",
         noun="Snapshot",
         empty_message="Snapshot is empty",
+    )
+    return key
+
+
+def upload_resume(applicant_id, extension: str, data: bytes) -> str:
+    """Store the original résumé (.pdf or .docx, already checked by the caller) and return its key."""
+    if not is_configured():
+        raise StorageError("Object storage is not configured")
+    if extension not in (".pdf", ".docx"):
+        raise UnsupportedFileType("Résumé must be a PDF or Word document")
+    key = f"resumes/{applicant_id}/{uuid.uuid4().hex}{extension}"
+    _store(
+        key,
+        io.BytesIO(data),
+        limit=MAX_RESUME_BYTES,
+        content_type=ALLOWED_EXTENSIONS[extension],
+        noun="Résumé",
+        empty_message="Résumé is empty",
     )
     return key
 

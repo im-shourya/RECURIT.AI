@@ -6,13 +6,26 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
 ### Added
 
+- **Résumés at apply.** Candidates upload a PDF or Word résumé. Contact details
+  are scrubbed, the text is parsed in the background for an advisory keyword
+  match and interview context, and the file is stored privately. It never ranks
+  or screens anyone.
+- **Repository analysis.** A submission with a GitHub link is analysed by
+  GitAnalyser before screening when `GITANALYSER_API_KEY` and `AI_SERVICE_URL`
+  are set.
+- **Interview proctoring signals.** Spoken answers are sent after a pause, and
+  camera and screen snapshots are taken at random intervals. Snapshots are
+  checked locally for extra faces and phones.
 - An Appearance card in Settings (light, dark or system), alongside the
   switchers in the account menu and footer.
 - A real scroll button in the hero, and a back-to-top button once the hero is
   out of view.
 - Categorical chart colour tokens that follow the theme.
+- CI runs frontend lint and unit tests.
 
 ### Changed
 
@@ -22,6 +35,34 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 - Sentence-case eyebrows instead of letter-spaced capitals; tighter headlines.
 - Text sizes, radii, chart colours, the QR code and the global error page all
   come from the design tokens.
+
+### Security
+
+- Next.js 16.5.0, which fixes a critical advisory.
+- python-multipart 0.0.31 and pydantic-settings 2.14.2. Session tokens are
+  signed with PyJWT instead of the unmaintained python-jose, and
+  `cryptography` (51.0.1, used to encrypt 2FA secrets) is now a direct
+  dependency.
+- GitAnalyser moves to FastAPI 0.135.3, which fixes several starlette
+  advisories.
+- Candidate email addresses are masked in logs.
+
+### Fixed
+
+- `render.yaml` sets `AI_SERVICE_URL`; without it every repository analysis
+  called localhost and failed.
+- The API root no longer points to `/docs` in production, where the docs are off.
+
+### Removed
+
+- Unused icons and logos, the `autoprefixer` dependency, a stray root
+  lockfile, and unused GitAnalyser development dependencies.
+
+### Upgrade notes
+
+- Set `AI_SERVICE_URL` on Render to the GitAnalyser URL.
+- Optional new settings are listed in `backend/.env.example`, including
+  `RESEND_WEBHOOK_SECRET` and `TRUSTED_PROXY_HOPS`.
 
 ## [1.0.0-beta.1] - 2026-12-04
 
@@ -143,5 +184,6 @@ The MongoDB release: the move from PostgreSQL, membership of several
 organisations, the email outbox, roles and the audit trail. Recorded in the
 pull request history up to #155.
 
+[1.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.0
 [2.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v2.1.0
 [2.0.0]: https://github.com/im-shourya/RECURIT.AI/commits/c1e7709c

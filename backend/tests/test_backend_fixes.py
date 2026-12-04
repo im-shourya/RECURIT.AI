@@ -11,7 +11,7 @@ from app.models.documents import (
     Interview, User,
 )
 from app.models.schemas import InterviewAnswerRequest
-from app.routers.interviews import MAX_TRANSCRIPT_ENTRIES, QUESTIONS, submit_answer
+from app.routers.interviews import MAX_CLOSING_TURNS, MAX_TRANSCRIPT_ENTRIES, QUESTIONS, submit_answer
 from app.services import cascade, email_outbox
 
 
@@ -34,7 +34,9 @@ async def test_concurrent_answers_are_both_stored(applicant):
 async def test_answers_stop_at_the_size_guard(applicant):
     applicant.interview = Interview(
         token="full", started_at=datetime.now(timezone.utc),
-        transcript=[{"round": "x", "question": "q", "answer": "a"}] * MAX_TRANSCRIPT_ENTRIES,
+        # Every question answered and every closing turn used.
+        transcript=[{"round": "x", "question": "q", "answer": "a"}] * MAX_TRANSCRIPT_ENTRIES
+        + [{"round": "closing", "question": "q", "answer": "a"}] * MAX_CLOSING_TURNS,
     )
     await applicant.save()
     with pytest.raises(Exception) as exc:

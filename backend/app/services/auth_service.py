@@ -16,7 +16,7 @@ import bcrypt
 import pyotp
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+import jwt
 
 from app.config import get_settings
 from app.models.documents import ROLE_RANK, Organisation, User, UserRole
@@ -266,7 +266,7 @@ async def use_second_factor(email: str, code: str) -> bool:
 def decode_token(token: str) -> dict:
     try:
         return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",

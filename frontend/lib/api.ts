@@ -173,6 +173,24 @@ export interface ApplicantResponse {
   interview?: InterviewSummary | null;
   /** AI fit check after submission. Advisory: a fit auto-invites, a non-fit waits for you. */
   screening?: { fit?: boolean; reason?: string; at?: string };
+  /** Résumé from the apply form. The ATS match is advice only, never a ranking. */
+  resume?: ResumeView;
+}
+
+export interface ResumeView {
+  filename?: string;
+  uploaded_at?: string;
+  status?: 'queued' | 'parsed' | 'failed';
+  has_file?: boolean;
+  note?: string;
+  parsed?: {
+    roles: { title: string; years: number }[];
+    total_years: number;
+    skills: string[];
+    education: { level: string; field: string }[];
+    projects: { name: string; tech: string[]; one_line: string }[];
+  };
+  ats?: { score: number; matched: string[]; missing: string[]; reason: string };
 }
 
 /**
@@ -249,9 +267,6 @@ export interface StoredFileLink {
   expires_in_seconds: number;
 }
 
-/** @deprecated Use StoredFileLink; kept so existing imports keep resolving. */
-export type SubmissionFileLink = StoredFileLink;
-
 /** A page of applicants plus the total, read from the X-Total-Count header. */
 export interface ApplicantPage {
   items: ApplicantResponse[];
@@ -304,9 +319,15 @@ export interface InterviewConfig {
   max_duration_seconds: number;
 }
 
+/** What the interviewer says next. The server owns every line. */
+export type InterviewPhase =
+  | 'greeting' | 'question' | 'follow_up' | 'wrap_up' | 'more' | 'confirm_end';
+
 export interface InterviewAnswerResponse {
   next_question: string;
   round_name: string;
+  phase: InterviewPhase;
+  /** On confirm_end: no more comments can be added, only ending is left. */
   is_last: boolean;
 }
 
@@ -323,7 +344,12 @@ export interface FileUploadResponse {
 
 /** One question-and-answer pair as stored on the interview transcript. */
 export interface TranscriptEntry {
+  /**
+   * intro | project | domain; "follow_up" (asked after the answer at index `parent`, scored with it);
+   * or "closing": the candidate's questions and comments after the last question, never scored.
+   */
   round: string;
+  parent?: number;
   question: string;
   answer: string;
   timestamp: string;
@@ -611,14 +637,23 @@ export const api = {
   getDriveForApply: (token: string) =>
     request<DrivePublicResponse>(`/api/apply/${token}`),
 
-  submitApplication: (token: string, data: {
+  submitApplication: async (token: string, data: {
     name: string;
     email: string;
     reg_no?: string;
     skills: string[];
     primary_domain: string;
     github_url?: string;
-  }) => request<ApplyAcceptedResponse>(`/api/apply/${token}`, { method: 'POST', body: JSON.stringify(data) }),
+  }, resume: File): Promise<ApplyAcceptedResponse> => {
+    // Multipart with a résumé of up to 5 MB, so it goes straight to the API
+    // like the other public uploads rather than through the size-capped proxy.
+    const form = new FormData();
+    form.append('payload', JSON.stringify(data));
+    form.append('resume', resume);
+    const res = await fetch(`${API_DIRECT_BASE}/api/apply/${token}`, { method: 'POST', body: form });
+    if (!res.ok) throw new ApiError(await failureMessage(res, 'Application failed'), res.status);
+    return res.json();
+  },
 
   // ── Submit (public) ──
   // Keyed on the submission token from the emailed link, never an applicant id.
@@ -683,9 +718,10 @@ export const api = {
       first_question: string;
       round_name: string;
       total_questions: number;
+      phase: InterviewPhase;
     }>(`/api/interview/${token}/start`, { method: 'POST', body: '{}' }),
 
-  /** The current question as speech (WAV), or null when voice is unavailable. */
+  /** What the interviewer says now, as speech (WAV), or null when voice is unavailable. */
   getQuestionAudio: async (token: string): Promise<Blob | null> => {
     const res = await fetch(`${API_DIRECT_BASE}/api/interview/${token}/question-audio`);
     if (res.status !== 200) return null;
@@ -719,13 +755,9 @@ export const api = {
       body: JSON.stringify({ type, detail }),
     }).catch(() => undefined),
 
-  submitAnswer: (token: string, data: {
-    question_text: string;
-    answer_text: string;
-    round_name: string;
-  }) => request<InterviewAnswerResponse>(`/api/interview/${token}/answer`, { method: 'POST', body: JSON.stringify(data) }),
+  /** intent "more": at the end-interview question, the candidate has something to add. */
+  submitAnswer: (token: string, data: { answer_text: string; intent?: 'more' }) => request<InterviewAnswerResponse>(`/api/interview/${token}/answer`, { method: 'POST', body: JSON.stringify(data) }),
 
-  /** The recording is uploaded separately, before this is called. */
   endInterview: (token: string) =>
     request<InterviewEndResponse>(`/api/interview/${token}/end`, {
       method: 'POST',
@@ -794,6 +826,10 @@ export const api = {
    */
   getRecordingFileLink: (id: string) =>
     request<StoredFileLink>(`/api/applicants/${id}/recording-file`, {}, true),
+
+  /** Short-lived signed link to the applicant's original résumé. */
+  getResumeFileLink: (id: string) =>
+    request<StoredFileLink>(`/api/applicants/${id}/resume-file`, {}, true),
 
   /** Interview snapshots with short-lived signed links. */
   getInterviewSnapshots: (id: string) =>

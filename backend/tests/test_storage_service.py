@@ -542,3 +542,15 @@ def test_logo_keys_are_signable_and_deletable():
     # Refuses anything outside the managed prefixes, as before.
     assert storage_service.delete_object("../../secrets") is False
     assert storage_service.delete_object("https://evil.test/x.png") is False
+
+
+def test_aws_client_uses_the_buckets_regional_host(monkeypatch):
+    """The global host only signs us-east-1 links; other regions need their own."""
+    from app.services import storage_service
+
+    monkeypatch.setattr(storage_service.settings, "S3_ENDPOINT_URL", "")
+    monkeypatch.setattr(storage_service.settings, "S3_REGION", "ap-southeast-2")
+    assert storage_service._client().meta.endpoint_url == "https://s3.ap-southeast-2.amazonaws.com"
+
+    monkeypatch.setattr(storage_service.settings, "S3_ENDPOINT_URL", "https://acc.r2.cloudflarestorage.com")
+    assert storage_service._client().meta.endpoint_url == "https://acc.r2.cloudflarestorage.com"

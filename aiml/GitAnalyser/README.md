@@ -30,6 +30,9 @@ A complete backend system that analyzes GitHub repositories to help new develope
 - **CI/CD Pipeline**: Automated testing with GitHub Actions
 - **Deployment Ready**: Docker support, multiple deployment options
 
+> SQLite here is a cache only; the backend (Mongo) holds the results it keeps.
+> If a redeploy loses a job, the backend sees `not_found` and its retry/30-minute deadline re-queues it.
+
 ## Tech Stack
 
 - **Backend**: Python, FastAPI

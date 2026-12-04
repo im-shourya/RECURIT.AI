@@ -391,3 +391,10 @@ async def test_sweep_skips_rows_with_a_live_lease(db, monkeypatch):
     await row.save()
 
     assert await email_outbox.sweep_once() == 0
+
+
+def test_logged_recipient_is_masked():
+    from app.services.email_service import _masked
+
+    assert _masked("jane.doe@example.com") == "j***@example.com"
+    assert _masked("not-an-address") == "***"

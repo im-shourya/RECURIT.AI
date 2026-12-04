@@ -150,6 +150,8 @@ class Settings(BaseSettings):
 
     # ── AI Service URL ──
     AI_SERVICE_URL: str = "http://localhost:8001"
+    # Shared with GitAnalyser (same value there). Empty = repo analysis off.
+    GITANALYSER_API_KEY: str = ""
 
     # ── Interview AI (Gemini first, Groq as fallback; both optional) ──
     # Encrypts authenticator secrets at rest. Falls back to SECRET_KEY; set it

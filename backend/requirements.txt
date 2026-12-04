@@ -9,13 +9,15 @@ uvicorn[standard]==0.42.0
 # supports it.
 beanie==1.30.0
 motor==3.7.1
-python-jose[cryptography]==3.5.0
+PyJWT==2.15.1
+# Fernet encryption of authenticator (2FA) secrets at rest.
+cryptography==51.0.1
 bcrypt==5.0.0
 # Authenticator-app (TOTP) two-factor sign-in.
 pyotp==2.9.0
-python-multipart==0.0.22
+python-multipart==0.0.31
 pydantic[email]==2.12.5
-pydantic-settings==2.13.1
+pydantic-settings==2.14.2
 python-dotenv==1.2.2
 boto3==1.42.81
 # Shared rate-limit counters (app/services/rate_limit.py). Used when REDIS_URL
@@ -23,5 +25,7 @@ boto3==1.42.81
 redis==6.4.0
 httpx==0.28.1
 opencv-python-headless==5.1.0.95  # local face count on interview snapshots
+pypdf==7.2.0  # BSD-3-Clause; reads text from résumé PDFs at apply
+python-docx==1.2.0  # MIT; reads text from résumé Word documents at apply
 # Optional: only used when SENTRY_DSN is set.
 sentry-sdk[fastapi]==2.77.0

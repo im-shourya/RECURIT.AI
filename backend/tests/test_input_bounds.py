@@ -22,7 +22,7 @@ from app.models.schemas import (
     OrgRegisterRequest,
     SubmissionCreateRequest,
 )
-from app.routers.interviews import MAX_TRANSCRIPT_ENTRIES, submit_answer
+from app.routers.interviews import MAX_CLOSING_TURNS, MAX_TRANSCRIPT_ENTRIES, submit_answer
 
 BIG = "x" * 100_000
 
@@ -77,7 +77,8 @@ async def test_answers_stop_once_the_transcript_is_full(applicant):
         expires_at=datetime.now(timezone.utc) + timedelta(days=1),
         transcript=[
             {"round": "intro", "question": "q", "answer": "a"}
-        ] * MAX_TRANSCRIPT_ENTRIES,
+        ] * MAX_TRANSCRIPT_ENTRIES
+        + [{"round": "closing", "question": "q", "answer": "a"}] * MAX_CLOSING_TURNS,
     )
     await applicant.save()
 
@@ -89,4 +90,4 @@ async def test_answers_stop_once_the_transcript_is_full(applicant):
 
     assert exc.value.status_code == 409
     stored = await Applicant.get(applicant.id)
-    assert len(stored.interview.transcript) == MAX_TRANSCRIPT_ENTRIES
+    assert len(stored.interview.transcript) == MAX_TRANSCRIPT_ENTRIES + MAX_CLOSING_TURNS

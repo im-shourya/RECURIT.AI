@@ -18,7 +18,7 @@
 
 ## Contents
 
-- [Beta](#beta)
+- [Status](#status)
 - [What it does](#what-it-does)
 - [Current limitations](#current-limitations)
 - [How it works](#how-it-works)
@@ -35,10 +35,9 @@
 
 ---
 
-## Beta
+## Status
 
-This is `v1.0.0-beta.1`, the first beta. It works end to end, but expect rough
-edges, and see [Current limitations](#current-limitations) before relying on
+This is `v1.1.0`. It works end to end, but expect rough edges, and see [Current limitations](#current-limitations) before relying on
 it. Interview scores and fit screening are advice for a recruiter, never a
 decision.
 

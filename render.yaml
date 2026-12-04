@@ -67,16 +67,23 @@ services:
       - key: GITHUB_CLIENT_SECRET
         sync: false
 
-      # ── Email (Resend) ──
       # ── Interview AI and voice ──
       # Gemini first, Groq as fallback. Without either, interviews use fixed
       # questions and a completion score. LOCAL_VOICE stays off here: it needs
       # ~800MB RAM and requirements-voice.txt.
+      # Public URL of the GitAnalyser service (Railway). Unset, it defaults
+      # to localhost and every repo analysis fails.
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: GITANALYSER_API_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
         sync: false
 
+      # ── Email (Resend) ──
+      # RESEND_FROM_EMAIL must be on a domain verified in Resend.
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM_EMAIL
