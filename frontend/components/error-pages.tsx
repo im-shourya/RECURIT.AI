@@ -325,15 +325,3 @@ export function Error404() {
 export function Error500({ onRetry }: { onRetry?: () => void }) {
   return <ErrorPage code={500} onRetry={onRetry} />
 }
-
-export function Error401() {
-  return <ErrorPage code={401} />
-}
-
-export function Error403() {
-  return <ErrorPage code={403} />
-}
-
-export function Error503() {
-  return <ErrorPage code={503} />
-}

@@ -2,7 +2,7 @@
 Rate limiting middleware for FastAPI.
 Prevents API abuse and ensures fair resource allocation.
 """
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from fastapi import Request

@@ -40,6 +40,12 @@ def is_configured() -> bool:
     return bool(settings.RESEND_API_KEY and settings.RESEND_FROM_EMAIL)
 
 
+def _masked(email: str) -> str:
+    """Enough of a recipient to trace a delivery in logs without storing the address."""
+    local, _, domain = email.partition("@")
+    return f"{local[:1]}***@{domain}" if domain else "***"
+
+
 def _from_header() -> str:
     name = settings.RESEND_FROM_NAME.strip()
     email = settings.RESEND_FROM_EMAIL.strip()
@@ -78,7 +84,7 @@ async def send_durable(
         # rather than dropping the message entirely.
         log.error(
             "could not queue email, sending inline",
-            extra={"to": to_email, "error": type(exc).__name__},
+            extra={"to": _masked(to_email), "error": type(exc).__name__},
         )
         return await send_email(to_email=to_email, subject=subject, html=html, text=text)
 
@@ -105,7 +111,7 @@ async def send_email(
     if not is_configured():
         log.warning(
             "email skipped: Resend is not configured",
-            extra={"to": to_email, "subject": subject},
+            extra={"to": _masked(to_email), "subject": subject},
         )
         return SKIPPED_NO_CONFIG
 
@@ -139,7 +145,7 @@ async def send_email(
         log.error(
             "email rejected by Resend",
             extra={
-                "to": to_email,
+                "to": _masked(to_email),
                 "subject": subject,
                 "status": exc.response.status_code,
                 # Resend's message, truncated. Never the payload or the key.
@@ -150,7 +156,7 @@ async def send_email(
     except (httpx.HTTPError, ValueError) as exc:
         log.error(
             "email transport failed",
-            extra={"to": to_email, "subject": subject, "error": type(exc).__name__},
+            extra={"to": _masked(to_email), "subject": subject, "error": type(exc).__name__},
         )
         return "failed"
 

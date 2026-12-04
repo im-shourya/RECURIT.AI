@@ -2,7 +2,7 @@
 Production V2 Database Models - Split Table Architecture
 Stores data in normalized tables for better queries and flexibility.
 """
-from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Float, Integer
+from sqlalchemy import Column, Text, ForeignKey, DateTime, Float, Integer
 from sqlalchemy.sql import func
 from db.database import Base
 

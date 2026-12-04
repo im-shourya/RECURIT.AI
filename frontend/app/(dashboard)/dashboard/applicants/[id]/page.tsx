@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
-import { api, ApplicantResponse } from '@/lib/api'
+import { api, ApplicantResponse, type TranscriptEntry } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { cn, safeExternalUrl, errMsg } from '@/lib/utils'
 
@@ -54,6 +54,7 @@ const FLAG_LABELS: Record<string, string> = {
   mic_off: 'Microphone turned off',
   no_face: 'No face in view',
   multiple_faces: 'More than one person in view',
+  phone_detected: 'Phone visible in camera',
 }
 
 function ScoreBar({ label, value, unit, reason }: { label: string; value: number; unit: string; reason?: string }) {
@@ -89,10 +90,15 @@ export default function ApplicantProfilePage() {
   >(null)
   const [loadingSnapshots, setLoadingSnapshots] = useState(false)
   const [loadingRecording, setLoadingRecording] = useState(false)
+  const [transcript, setTranscript] = useState<TranscriptEntry[] | null>(null)
 
   const load = useCallback(async () => {
     try {
-      setApplicant(await api.getApplicant(id))
+      const found = await api.getApplicant(id)
+      setApplicant(found)
+      if (found.interview?.ended_at) {
+        setTranscript((await api.getInterviewDetail(id).catch(() => null))?.transcript ?? null)
+      }
     } catch (err: unknown) {
       toast.error('Could not load this candidate', { description: errMsg(err) })
     } finally {
@@ -177,6 +183,15 @@ export default function ApplicantProfilePage() {
     }
   }
 
+  const openResume = async () => {
+    try {
+      const { url } = await api.getResumeFileLink(id)
+      window.open(url, '_blank', 'noopener')
+    } catch (err: unknown) {
+      toast.error('Could not open the résumé', { description: errMsg(err) })
+    }
+  }
+
   const resend = async (type: 'applied' | 'task' | 'interview' | 'result') => {
     try {
       await api.resendEmail(id, type)
@@ -216,6 +231,7 @@ export default function ApplicantProfilePage() {
   if (!applicant) return null
 
   const interview = applicant.interview
+  const resume = applicant.resume
   const decided = DECIDED.has(applicant.status)
 
   return (
@@ -319,6 +335,69 @@ export default function ApplicantProfilePage() {
             </CardContent>
           </Card>
 
+          {resume?.status && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+                <CardTitle className="text-base">Résumé</CardTitle>
+                {resume.has_file && (
+                  <Button variant="outline" size="sm" onClick={openResume}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Open résumé
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                {resume.status === 'queued' && (
+                  <p className="text-muted-foreground">Reading the résumé. Check back in a minute.</p>
+                )}
+                {resume.status === 'failed' && (
+                  <p className="text-muted-foreground">
+                    The AI could not read this résumé. Open the file to review it yourself.
+                  </p>
+                )}
+                {resume.note && (
+                  <p className="rounded-md border border-amber/40 bg-amber/5 p-3">{resume.note}</p>
+                )}
+                {resume.ats && (
+                  <div>
+                    <p className="text-muted-foreground">ATS match — advice only, not a ranking</p>
+                    <p className="text-2xl font-semibold">{resume.ats.score}/100</p>
+                    {resume.ats.reason && <p className="text-muted-foreground mt-1">{resume.ats.reason}</p>}
+                    <Chips label="Found" words={resume.ats.matched} />
+                    <Chips label="Missing" words={resume.ats.missing} variant="outline" />
+                  </div>
+                )}
+                {resume.parsed && (
+                  <>
+                    {resume.parsed.roles.length > 0 && (
+                      <div>
+                        <p className="text-muted-foreground">Experience ({resume.parsed.total_years} years in total)</p>
+                        <ul className="mt-1 list-disc pl-5">
+                          {resume.parsed.roles.map((r, i) => <li key={i}>{r.title} · {r.years} y</li>)}
+                        </ul>
+                      </div>
+                    )}
+                    <Chips label="Skills" words={resume.parsed.skills} />
+                    {resume.parsed.projects.length > 0 && (
+                      <div>
+                        <p className="text-muted-foreground">Projects</p>
+                        <ul className="mt-1 space-y-1">
+                          {resume.parsed.projects.map((pr, i) => (
+                            <li key={i}>
+                              <span className="font-medium">{pr.name}</span>
+                              {pr.one_line && <> — {pr.one_line}</>}
+                              {pr.tech.length > 0 && <span className="text-muted-foreground"> ({pr.tech.join(', ')})</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Submission</CardTitle>
@@ -410,6 +489,44 @@ export default function ApplicantProfilePage() {
                       />
                     ))}
                   </div>
+
+                  {transcript && (
+                    <>
+                      <Separator />
+                      <details className="space-y-3">
+                        <summary className="cursor-pointer text-sm font-medium">Transcript</summary>
+                        <ol className="mt-3 space-y-3 text-sm">
+                          {transcript
+                            .filter((t) => t.round !== 'closing')
+                            .map((t, i) => (
+                              <li key={i} className={cn(t.round === 'follow_up' && 'pl-4 border-l-2 border-border')}>
+                                {t.round === 'follow_up' && (
+                                  <Badge variant="secondary" className="mb-1 text-2xs">Follow-up</Badge>
+                                )}
+                                <p className="font-medium">{t.question}</p>
+                                <p className="text-muted-foreground whitespace-pre-wrap">{t.answer}</p>
+                              </li>
+                            ))}
+                        </ol>
+                      </details>
+                      {transcript.some((t) => t.round === 'closing') && (
+                        <div className="space-y-2">
+                          <h3 className="text-sm font-medium">Candidate&apos;s questions and comments</h3>
+                          <p className="text-xs text-muted-foreground">
+                            Noted at the end of the interview and not scored. The interviewer did not answer them; please
+                            follow up.
+                          </p>
+                          <ul className="text-sm space-y-1 list-disc pl-5">
+                            {transcript
+                              .filter((t) => t.round === 'closing')
+                              .map((t, i) => (
+                                <li key={i} className="whitespace-pre-wrap">{t.answer}</li>
+                              ))}
+                          </ul>
+                        </div>
+                      )}
+                    </>
+                  )}
 
                   <Separator />
 
@@ -614,5 +731,21 @@ export default function ApplicantProfilePage() {
         </div>
       </div>
     </motion.div>
+  )
+}
+
+function Chips({ label, words, variant = 'secondary' }: {
+  label: string
+  words: string[]
+  variant?: 'secondary' | 'outline'
+}) {
+  if (!words.length) return null
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <span className="text-muted-foreground">{label}:</span>
+      {words.map((w, i) => (
+        <Badge key={`${w}-${i}`} variant={variant} className="font-normal">{w}</Badge>
+      ))}
+    </div>
   )
 }

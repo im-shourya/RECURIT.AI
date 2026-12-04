@@ -3,8 +3,6 @@ Tests for the operational completeness work: recruiter notifications,
 recording storage, lazy drive closing, and pagination metadata.
 """
 
-import io
-import uuid
 from datetime import timedelta
 
 from app.models.documents import utc_today
@@ -59,9 +57,9 @@ def test_notification_preference_defaults_to_on():
 # ──────────────────────────────────────────────
 # Recording storage
 # ──────────────────────────────────────────────
-def test_recording_route_exists():
+def test_legacy_recording_upload_route_is_gone():
     paths = {r.path for r in app.routes if hasattr(r, "methods")}
-    assert "/api/interview/{token}/recording" in paths
+    assert "/api/interview/{token}/recording" not in paths
 
 
 def test_end_no_longer_trusts_a_client_supplied_recording_url():
@@ -74,27 +72,6 @@ def test_end_no_longer_trusts_a_client_supplied_recording_url():
 
     source = inspect.getsource(interviews.end_interview)
     assert "interview.recording_url = body.recording_url" not in source
-
-
-@pytest.mark.parametrize("name", ["take.webm", "clip.MP4", "audio.m4a", "voice.ogg"])
-def test_recording_formats_allowed(name):
-    extension = name[name.rfind(".") :].lower()
-    assert extension in storage_service.RECORDING_EXTENSIONS
-
-
-@pytest.mark.parametrize("name", ["resume.pdf", "payload.exe", "sheet.xlsx", "shell.sh"])
-def test_non_recording_formats_rejected(name, monkeypatch):
-    """A candidate must not be able to post a document as a "recording"."""
-    monkeypatch.setattr(storage_service, "is_configured", lambda: True)
-    with pytest.raises(storage_service.UnsupportedFileType):
-        storage_service.upload_recording(uuid.uuid4(), name, io.BytesIO(b"x"))
-
-
-def test_recording_size_cap_is_enforced(monkeypatch):
-    monkeypatch.setattr(storage_service, "is_configured", lambda: True)
-    oversized = io.BytesIO(b"x" * (storage_service.MAX_RECORDING_BYTES + 1))
-    with pytest.raises(storage_service.UploadTooLarge):
-        storage_service.upload_recording(uuid.uuid4(), "take.webm", oversized)
 
 
 def test_recordings_can_be_presigned(monkeypatch):

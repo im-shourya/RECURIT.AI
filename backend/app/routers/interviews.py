@@ -4,7 +4,6 @@ GET  /interview/{token}           — Validate token, return config
 POST /interview/{token}/start     — Begin the session
 POST /interview/{token}/answer    — Submit an answer, get the next question
 POST /interview/{token}/end       — End and score
-POST /interview/{token}/recording — Upload the recording
 GET  /interview/{token}/detail    — Full detail, organisation only
 
 The interview is embedded in the applicant document, so every lookup here is
@@ -67,11 +66,97 @@ MAX_PROCTOR_EVENTS = 500
 # Two snapshots a minute for 30 minutes, with room for retries.
 MAX_SNAPSHOTS = 150
 MAX_ANSWER_AUDIO_BYTES = 1024 * 1024  # ~2 minutes of opus, the client's segment cap
+MAX_DURATION_SECONDS = 30 * 60
+# After the last question the candidate may ask or add something. Noted for
+# the hiring team, never answered (the interviewer cannot invent company facts),
+# never scored, and bounded so the transcript stays small.
+MAX_CLOSING_TURNS = 3
+MAX_FOLLOW_UPS = 3  # per interview, at most one per question, never after the last
+SIDE_ROUNDS = ("follow_up", "closing")  # transcript entries that are not planned questions
+
+WRAP_UP_LINE = "That was my last question. Do you have any questions for us, or anything you'd like to add?"
+MORE_LINE = "Sure, go ahead."
+NOTED_LINE = "Thanks, I've noted that for the hiring team."
+NOTED_QUESTION_LINE = "Good question. I've noted it for the hiring team, and they'll get back to you."
+CONFIRM_LINE = "Would you like to end the interview now?"
+FINAL_LINE = "That's all we have time for, so let's end the interview here."
+OUT_OF_TIME_LINE = "We're out of time. Thank you for your answers."
+_QUESTION_WORDS = {"what", "how", "when", "where", "why", "who", "which", "will", "would",
+                   "can", "could", "is", "are", "do", "does", "should"}
 
 
 def _questions(interview) -> list:
     """The interview's own questions, or the fixed set for older interviews."""
     return [tuple(q) for q in interview.questions] or QUESTIONS
+
+
+def _main_count(transcript: list) -> int:
+    return sum(1 for t in transcript if t.get("round") not in SIDE_ROUNDS)
+
+
+def _closing(transcript: list) -> list:
+    return [t for t in transcript if t.get("round") == "closing"]
+
+
+def _is_question(text: str) -> bool:
+    words = text.strip().lower().split()
+    return "?" in text or bool(words and words[0].strip(",.!") in _QUESTION_WORDS)
+
+
+def _phase(iv) -> tuple[str, str]:
+    """
+    What the interviewer says now, derived from the transcript, so there is no
+    separate state to drift. The greeting text is added by _prompt.
+    """
+    transcript = iv.transcript or []
+    questions = _questions(iv)
+    asked = _main_count(transcript)
+    # A planned answer that earned a follow-up carries it until it is answered.
+    if transcript and transcript[-1].get("round") not in SIDE_ROUNDS and transcript[-1].get("follow_up"):
+        return "follow_up", transcript[-1]["follow_up"]
+    if asked < len(questions):
+        return ("question" if transcript else "greeting"), questions[asked][1]
+    closing = _closing(transcript)
+    if not closing:
+        return "wrap_up", WRAP_UP_LINE
+    if closing[-1].get("more"):
+        return "more", MORE_LINE
+    noted = NOTED_QUESTION_LINE if _is_question(closing[-1].get("answer", "")) else NOTED_LINE
+    final = len(closing) >= MAX_CLOSING_TURNS
+    return "confirm_end", f"{noted} {FINAL_LINE if final else CONFIRM_LINE}"
+
+
+def _greeting(applicant: Applicant, drive_name: str, total: int) -> str:
+    first = (applicant.name or "").split()[0][:40] if (applicant.name or "").strip() else "there"
+    role = f" for {drive_name[:120]}" if drive_name else ""
+    return (f"Hello {first}, welcome to your interview{role}. I'll ask about {total} questions; "
+            "answer by speaking or typing. Let's begin. ")
+
+
+async def _prompt(applicant: Applicant) -> tuple[str, str]:
+    """The single source of what the interviewer says now, as (phase, text)."""
+    iv = applicant.interview
+    started = iv.started_at if iv.started_at.tzinfo else iv.started_at.replace(tzinfo=timezone.utc)
+    # A few seconds early, so the page's own clock reaching zero gets this line.
+    if (datetime.now(timezone.utc) - started).total_seconds() >= MAX_DURATION_SECONDS - 5:
+        return "out_of_time", OUT_OF_TIME_LINE
+    phase, text = _phase(iv)
+    if phase == "greeting":
+        drive = await Drive.get(applicant.drive_id)
+        text = _greeting(applicant, drive.name if drive else "", len(_questions(iv))) + text
+    return phase, text
+
+
+def _reply(iv) -> InterviewAnswerResponse:
+    phase, text = _phase(iv)
+    questions = _questions(iv)
+    asked = _main_count(iv.transcript or []) - (phase == "follow_up")  # a follow-up keeps its parent's round
+    return InterviewAnswerResponse(
+        next_question=text,
+        round_name=questions[asked][0] if asked < len(questions) else "closing",
+        phase=phase,
+        is_last=phase == "confirm_end" and len(_closing(iv.transcript or [])) >= MAX_CLOSING_TURNS,
+    )
 
 
 async def _by_token(token: str) -> Applicant:
@@ -133,7 +218,7 @@ async def get_interview_config(token: str):
         question_level=drive.question_level.value,
         task_type=drive.task_type.value,
         repolens_analysis=repolens,
-        max_duration_seconds=30 * 60,
+        max_duration_seconds=MAX_DURATION_SECONDS,
     )
 
 
@@ -160,8 +245,10 @@ async def start_interview(token: str):
 
     drive = await Drive.get(applicant.drive_id)
     repo = (applicant.submission.repolens_analysis if applicant.submission else None) or {}
-    summary = str(repo.get("summary") or repo) if repo else ""
-    generated = await interview_ai.generate_questions(drive, applicant, summary) if drive else None
+    summary = str(repo.get("summary") or "")
+    generated = await interview_ai.generate_questions(
+        drive, applicant, summary, interview_ai.resume_summary(applicant.resume)
+    ) if drive else None
 
     iv = applicant.interview
     iv.started_at = now
@@ -172,12 +259,14 @@ async def start_interview(token: str):
     await applicant.save()
 
     first_round, first = _questions(iv)[0]
+    first = _greeting(applicant, drive.name if drive else "", len(_questions(iv))) + first
     _prefetch(first)  # starts speaking while the page switches to the interview
     return InterviewStartResponse(
         interview_id=applicant.id,
         first_question=first,
         round_name=first_round,
         total_questions=len(_questions(iv)),
+        phase="greeting",
     )
 
 
@@ -198,42 +287,64 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
     if not applicant.interview.started_at:
         raise HTTPException(status_code=400, detail="Interview has not started yet")
 
-    # The answer belongs to the next unanswered question; the client's
-    # question_text and round_name are ignored. The push only lands if the
+    # The answer belongs to whatever the server last asked; the client's
+    # question_text and round_name are ignored. Every write only lands if the
     # transcript is still the length we read (compare-and-set), so concurrent
     # answers cannot overwrite each other; the loser re-reads and retries.
+    # Never ends the interview: only /end does.
+    first = applicant.interview
+    first_phase, first_question = _phase(first)
+    seen = list(first.transcript or [])
+    follow = None
+    if (body.intent != "more" and first_phase in ("greeting", "question")
+            and _main_count(seen) + 1 < len(_questions(first))
+            and sum(1 for t in seen if t.get("follow_up")) < MAX_FOLLOW_UPS):
+        follow = await interview_ai.follow_up(first_question, body.answer_text)
     for _ in range(3):
-        questions = _questions(applicant.interview)
-        count = len(applicant.interview.transcript or [])
-        if count >= len(questions):
-            raise HTTPException(status_code=409, detail="This interview has no more questions")
-        round_name, question = questions[count]
-        result = await Applicant.find_one(
-            Applicant.id == applicant.id,
-            {"interview.transcript": {"$size": count}},
-        ).update({"$push": {"interview.transcript": {
-            "round": round_name,
-            "question": question,
-            "answer": body.answer_text,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        }}})
+        iv = applicant.interview
+        transcript = list(iv.transcript or [])
+        count = len(transcript)
+        phase, question = _phase(iv)
+        closing_full = len(_closing(transcript)) >= MAX_CLOSING_TURNS
+        same = Applicant.find_one(Applicant.id == applicant.id, {"interview.transcript": {"$size": count}})
+        if body.intent == "more":
+            if phase != "confirm_end":
+                return _reply(iv)  # nothing to decline yet, or already adding more
+            if closing_full:
+                raise HTTPException(status_code=409, detail="Please end the interview now")
+            result = await same.update({"$set": {f"interview.transcript.{count - 1}.more": True}})
+            transcript[-1] = {**transcript[-1], "more": True}
+        else:
+            if phase in ("wrap_up", "more", "confirm_end"):
+                if closing_full:
+                    raise HTTPException(status_code=409, detail="This interview has no more questions")
+                round_name = "closing"
+            elif phase == "follow_up":
+                round_name = "follow_up"
+            else:
+                round_name = _questions(iv)[_main_count(transcript)][0]
+            entry = {
+                "round": round_name,
+                "question": question,
+                "answer": body.answer_text,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            if phase == "follow_up":
+                entry["parent"] = _main_count(transcript) - 1  # index of the planned question
+            elif follow and round_name != "closing" and count == len(seen):
+                entry["follow_up"] = follow
+            result = await same.update({"$push": {"interview.transcript": entry}})
+            transcript.append(entry)
         if result and result.modified_count == 1:
             break
         applicant = await _active(token)
     else:
         raise HTTPException(status_code=409, detail="Please send that answer again")
 
-    answered = count + 1
-    if answered < len(questions):
-        next_round, next_question = questions[answered]
-        return InterviewAnswerResponse(
-            next_question=next_question, round_name=next_round, is_last=False
-        )
-    return InterviewAnswerResponse(
-        next_question="Thank you! That concludes your interview.",
-        round_name=round_name,
-        is_last=True,
-    )
+    iv.transcript = transcript
+    reply = _reply(iv)
+    _prefetch(reply.next_question)  # usually cached already; the closing lines are not
+    return reply
 
 
 # ──────────────────────────────────────────────
@@ -364,7 +475,6 @@ async def record_event(token: str, body: InterviewEventRequest):
 _AUDIO_CACHE: "OrderedDict[str, bytes]" = OrderedDict()
 _AUDIO_CACHE_MAX = 200  # ~130KB each, ~26MB at most
 _AUDIO_PENDING: dict[str, asyncio.Task] = {}
-CLOSING_LINE = "Thank you. That concludes your interview."
 
 
 async def _spoken(text: str) -> bytes | None:
@@ -395,19 +505,19 @@ def _prefetch(text: str) -> None:
 )
 async def question_audio(token: str):
     """
-    The current question, spoken. The server picks the text, so this cannot be
-    used to synthesise arbitrary speech on our key. 204 when voice is unavailable.
+    Whatever the interviewer says now, spoken. The server picks the text, so this
+    cannot be used to synthesise arbitrary speech on our key. 204 when voice is unavailable.
     """
     applicant = await _active(token)
     iv = applicant.interview
     if not iv.started_at:
         raise HTTPException(status_code=400, detail="Interview has not started yet")
-    questions = _questions(iv)
-    count = len(iv.transcript or [])
-    text = questions[count][1] if count < len(questions) else CLOSING_LINE
+    phase, text = await _prompt(applicant)
     audio = await _spoken(text)
-    if count + 1 <= len(questions):
-        _prefetch(questions[count + 1][1] if count + 1 < len(questions) else CLOSING_LINE)
+    if phase in ("greeting", "question", "follow_up"):
+        questions = _questions(iv)
+        nxt = _main_count(iv.transcript or []) + (phase != "follow_up")
+        _prefetch(questions[nxt][1] if nxt < len(questions) else WRAP_UP_LINE)
     if not audio:
         return Response(status_code=204)
     return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
@@ -468,12 +578,12 @@ async def upload_snapshot(
         raise HTTPException(status_code=400, detail="Snapshot must be a JPEG")
 
     # Re-encoded from pixels, so EXIF (location, device) in the upload is never stored.
-    cleaned = await to_thread.run_sync(face_count.clean_jpeg, data)
+    cleaned = await to_thread.run_sync(face_count.analyse_snapshot, data)
     if cleaned is None:
         raise HTTPException(status_code=400, detail="Snapshot could not be read")
-    jpeg, faces = cleaned
+    jpeg, faces, phones = cleaned
     if kind != "camera":
-        faces = None
+        faces = phones = None
     try:
         key = await to_thread.run_sync(
             partial(storage_service.upload_snapshot, applicant.id, kind, jpeg)
@@ -483,13 +593,18 @@ async def upload_snapshot(
         raise HTTPException(status_code=502, detail="Snapshot upload failed")
 
     now = datetime.now(timezone.utc).isoformat()
-    update = {"interview.snapshots": {"key": key, "kind": kind, "at": now, "faces": faces}}
+    update = {"interview.snapshots": {"key": key, "kind": kind, "at": now, "faces": faces, "phones": phones}}
+    events = []
     if faces is not None and faces != 1:
-        update["interview.proctor_events"] = {
+        events.append({
             "type": "no_face" if faces == 0 else "multiple_faces",
             "detail": f"{faces} faces in camera snapshot",
             "at": now,
-        }
+        })
+    if phones:
+        events.append({"type": "phone_detected", "detail": f"{phones} phone(s) in camera snapshot", "at": now})
+    if events:
+        update["interview.proctor_events"] = {"$each": events}
     # The cap is part of the update condition, so concurrent uploads cannot exceed it.
     result = await Applicant.find_one(
         Applicant.id == applicant.id,
@@ -497,63 +612,6 @@ async def upload_snapshot(
     ).update({"$push": update})
     if not result.modified_count:
         await to_thread.run_sync(storage_service.delete_object, key)
-    return None
-
-
-# ──────────────────────────────────────────────
-# RECORDING
-# ──────────────────────────────────────────────
-@router.post(
-    "/{token}/recording",
-    status_code=status.HTTP_204_NO_CONTENT,
-    # Each accepted recording is up to 200MB. Without a cap this endpoint is
-    # the cheapest way to run up an object-storage bill.
-    dependencies=[Depends(RateLimit("interview_recording", limit=5, window_seconds=3600,
-                                    key_param="token"))],
-)
-async def upload_recording(token: str, file: UploadFile = File(...)):
-    """
-    recording_url used to be a string accepted on /end and stored verbatim, so
-    the client decided what it pointed at. The file now goes to object storage
-    under a server-generated key.
-
-    Not gated on expiry: a candidate finishing on the boundary must still be
-    able to upload what they just recorded.
-    """
-    applicant = await _by_token(token)
-
-    if not storage_service.is_configured():
-        raise HTTPException(
-            status_code=503,
-            detail="Recording upload is unavailable: object storage is not configured",
-        )
-
-    try:
-        # Blocking S3 I/O: run it in a worker thread so one slow upload does
-        # not stall every other request on this worker.
-        key = await to_thread.run_sync(
-            partial(
-                storage_service.upload_recording,
-                interview_id=applicant.id,
-                filename=file.filename or "",
-                stream=file.file,
-            )
-        )
-    except storage_service.UnsupportedFileType as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except storage_service.UploadTooLarge as exc:
-        raise HTTPException(status_code=413, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except storage_service.StorageError as exc:
-        log.error(
-            "recording upload failed",
-            extra={"applicant_id": str(applicant.id), "error": str(exc)},
-        )
-        raise HTTPException(status_code=502, detail="Upload failed, please try again")
-
-    applicant.interview.recording_url = key
-    await applicant.save()
     return None
 
 

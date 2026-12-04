@@ -16,8 +16,10 @@ from functools import partial
 
 from anyio import to_thread
 from fastapi import (
-    APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status,
+    APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status,
 )
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError
 
 from app.config import get_settings
@@ -46,7 +48,8 @@ from app.models.schemas import (
     SubmissionCreateRequest,
     SubmissionResponse,
 )
-from app.services import audit, interview_ai, notifications, storage_service
+from app.services import audit, interview_ai, notifications, repo_analysis, storage_service
+from app.services import resume as resume_service
 from app.services.email_service import send_application_email, send_interview_email
 from app.services.rate_limit import RateLimit
 
@@ -158,9 +161,16 @@ _resend_limit = RateLimit("apply-resend", limit=3, window_seconds=3600)
 )
 async def submit_application(
     link_token: str,
-    body: ApplyRequest,
     background_tasks: BackgroundTasks,
+    # Multipart: the ApplyRequest JSON in `payload`, plus the required résumé.
+    payload: str = Form(...),
+    resume: UploadFile = File(...),
 ):
+    try:
+        body = ApplyRequest.model_validate_json(payload)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors(include_url=False, include_context=False))
+
     drive = await Drive.find_one(Drive.link_token == link_token)
     if not drive:
         raise HTTPException(status_code=404, detail="Recruitment drive not found")
@@ -170,6 +180,19 @@ async def submit_application(
         )
     if drive.apply_deadline < utc_today():
         raise HTTPException(status_code=400, detail="Application deadline has passed")
+
+    # Read and checked before the duplicate check, so a bad file reads the
+    # same whether or not this email already applied (#193).
+    ext = resume_service.extension(resume.filename or "")
+    if not ext:
+        raise HTTPException(status_code=400, detail="Upload your résumé as a PDF or Word (.docx) document")
+    data = await resume.read(resume_service.MAX_BYTES + 1)
+    if len(data) > resume_service.MAX_BYTES:
+        raise HTTPException(status_code=400, detail="Your résumé must be 5 MB or smaller")
+    try:
+        text = await to_thread.run_sync(resume_service.extract_text, data, ext)
+    except resume_service.Unreadable as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
     org = await Organisation.get(drive.org_id)
     org_name = org.name if org else ""
@@ -187,11 +210,19 @@ async def submit_application(
         # Capability token for the submission endpoint, so that route never
         # keys off a bare id.
         submit_token=secrets.token_urlsafe(32),
+        resume={
+            "filename": (resume.filename or "").replace("\\", "/").split("/")[-1][:120],
+            "uploaded_at": datetime.now(timezone.utc),
+            "status": "queued",
+            # Contact details removed before storing; deleted once parsed.
+            "text": resume_service.scrub(text, body.name),
+        },
     )
 
     try:
         await applicant.insert()
     except DuplicateKeyError:
+        # The new upload is discarded: nothing was stored for it.
         # The pre-check is a read before a write, so two concurrent requests
         # could both pass it. The unique index on (drive_id, email) is what
         # actually closes that window; a double-click reads the same as
@@ -208,10 +239,10 @@ async def submit_application(
         except HTTPException:
             existing = None
         if existing and existing.submit_token:
-            log = EmailLogEntry(type=EmailType.APPLIED)
+            resend_log = EmailLogEntry(type=EmailType.APPLIED)
             # Targeted push so a concurrent recruiter decision is never overwritten.
             await Applicant.find_one(Applicant.id == existing.id).update(
-                {"$push": {"email_logs": log.model_dump()}}
+                {"$push": {"email_logs": resend_log.model_dump()}}
             )
             background_tasks.add_task(
                 send_application_email,
@@ -220,7 +251,7 @@ async def submit_application(
                 drive_name=drive.name,
                 org_name=org_name,
                 submission_link=f"{settings.FRONTEND_URL}/submit/{existing.submit_token}",
-                outbox_id=log.outbox_id,
+                outbox_id=resend_log.outbox_id,
                 org_id=existing.org_id,
             )
         if drive.task_type == TaskType.TASK:
@@ -235,6 +266,15 @@ async def submit_application(
             status=applicant.status.value,
             applied_at=applicant.applied_at,
         )
+
+    if storage_service.is_configured():
+        try:
+            applicant.resume["key"] = await to_thread.run_sync(
+                storage_service.upload_resume, applicant.id, ext, data
+            )
+        except (storage_service.StorageError, ValueError) as exc:
+            # The application stands; the parsed résumé still reaches the recruiter.
+            log.error("resume upload failed", extra={"error": type(exc).__name__})
 
     submission_link = f"{settings.FRONTEND_URL}/submit/{applicant.submit_token}"
 
@@ -351,7 +391,6 @@ async def submit_task(
     # submission meant everyone who submitted anything was interviewed.
     applicant.status = ApplicantStatus.SUBMITTED
     await applicant.save()
-    # TODO: trigger RepoLens analysis once the GitAnalyser service is wired in
     # After the response, so the candidate never waits on the model.
     background_tasks.add_task(screen_and_invite, applicant.id)
 
@@ -374,6 +413,59 @@ async def submit_task(
     )
 
 
+def _analysis_blocks(applicant) -> bool:
+    """True while a GitHub repo analysis is still expected (feature on, not done/failed)."""
+    sub = applicant.submission
+    return bool(
+        repo_analysis.enabled() and sub and sub.github_url
+        and (sub.repolens_analysis or {}).get("status") not in ("done", "failed")
+    )
+
+
+_ANALYSIS_ATTEMPTS = 3
+_ANALYSIS_DEADLINE = timedelta(minutes=30)
+
+
+async def analyse_pending(limit: int = 5) -> int:
+    """Start and poll GitAnalyser jobs for submitted GitHub repos. Never raises per row."""
+    if not repo_analysis.enabled():
+        return 0
+    rows = await Applicant.find(
+        Applicant.status == ApplicantStatus.SUBMITTED,
+        {"submission.github_url": {"$nin": ["", None]},
+         "submission.repolens_analysis.status": {"$nin": ["done", "failed"]}},
+    ).limit(limit).to_list()
+    now = datetime.now(timezone.utc)
+    for row in rows:
+        try:
+            state = dict(row.submission.repolens_analysis or {})
+            attempts = state.get("attempts", 0)
+            started = datetime.fromisoformat(state["started_at"]) if state.get("started_at") else now
+            repo_id = state.get("repo_id")
+            if repo_id:
+                outcome, result = await repo_analysis.fetch(repo_id)
+                if outcome == "done":
+                    summary, data = repo_analysis.summarise(result)
+                    state = {"status": "done", "summary": summary, "data": data}
+                elif outcome == "failed":
+                    attempts, repo_id = attempts + 1, None
+            else:
+                repo_id = await repo_analysis.start(row.submission.github_url)
+                attempts += 1
+                started = now
+            if state.get("status") != "done":
+                if attempts >= _ANALYSIS_ATTEMPTS and not repo_id or now - started > _ANALYSIS_DEADLINE:
+                    state = {"status": "failed", "attempts": attempts}
+                else:
+                    state = {"status": "queued", "repo_id": repo_id, "attempts": attempts,
+                             "started_at": started.isoformat()}
+            await Applicant.find_one(Applicant.id == row.id).update(
+                {"$set": {"submission.repolens_analysis": state}})
+        except Exception as exc:
+            log.error("repo analysis failed", extra={"error": type(exc).__name__})
+    return len(rows)
+
+
 async def screen_and_invite(applicant_id) -> None:
     """
     AI fit check after a submission. The verdict is always stored for the
@@ -385,6 +477,9 @@ async def screen_and_invite(applicant_id) -> None:
     drive = await Drive.get(applicant.drive_id) if applicant else None
     if not applicant or not drive or applicant.status != ApplicantStatus.SUBMITTED:
         return
+
+    if _analysis_blocks(applicant):
+        return  # analyse_pending finishes or fails it; the sweeper screens after
 
     result = await interview_ai.screen_fit(drive, applicant)
     screening = {

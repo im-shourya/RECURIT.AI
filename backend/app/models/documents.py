@@ -300,6 +300,8 @@ class Drive(Document):
     # so it always points at the current domain and costs nothing to store.
     status: DriveStatus = DriveStatus.ACTIVE
     created_at: datetime = Field(default_factory=_now)
+    # Set when the drive closes; starts the résumé retention clock.
+    closed_at: Optional[datetime] = None
 
     class Settings:
         name = "drives"
@@ -334,6 +336,10 @@ class Applicant(Document):
     # AI fit check after submission: {fit, reason, at}. Advisory; a fit
     # auto-sends the interview, a non-fit waits for a recruiter. Never rejects.
     screening: dict = Field(default_factory=dict)
+    # Résumé from the apply form: {key?, filename, uploaded_at, status
+    # queued|parsed|failed, text (scrubbed, until parsed), parsed?, ats?, note?}.
+    # Advisory: shown to recruiters and used for interview questions, never to rank or screen.
+    resume: dict = Field(default_factory=dict)
     email_logs: list[EmailLogEntry] = Field(default_factory=list)
 
     class Settings:
@@ -351,6 +357,8 @@ class Applicant(Document):
             pymongo.IndexModel([("org_id", pymongo.ASCENDING), ("applied_at", pymongo.DESCENDING)]),
             pymongo.IndexModel([("drive_id", pymongo.ASCENDING)]),
             pymongo.IndexModel([("email", pymongo.ASCENDING)]),
+            # Serves the sweeper's résumé parsing query.
+            pymongo.IndexModel([("resume.status", pymongo.ASCENDING)]),
             # Replaces UNIQUE (drive_id, email): the apply handler checks
             # before inserting, which is a read then a write, so only the
             # index actually closes the race.

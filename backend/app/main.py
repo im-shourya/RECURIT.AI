@@ -142,8 +142,8 @@ def root():
     return {
         "service": "RECRUIT.AI Backend",
         "status": "running",
-        "version": "1.0.0-beta.1",
-        "docs": "/docs",
+        "version": app.version,
+        "docs": app.docs_url,
     }
 
 

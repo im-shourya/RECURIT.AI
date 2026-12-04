@@ -16,7 +16,8 @@ from app.models.documents import (
     UserRole,
 )
 from app.models.schemas import ApplyRequest, SubmissionCreateRequest
-from app.routers.applicants import submit_application, submit_task
+from app.routers.applicants import submit_task
+from conftest import apply as submit_application
 from app.routers.interviews import end_interview
 from app.routers.notifications import list_notifications, mark_all_read, mark_read
 from app.services import cascade, notifications

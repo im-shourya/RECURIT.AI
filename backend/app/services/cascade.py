@@ -55,12 +55,14 @@ class _StoredFiles(BaseModel):
 
     submission: Optional[dict[str, Any]] = None
     interview: Optional[dict[str, Any]] = None
+    resume: Optional[dict[str, Any]] = None
 
     class Settings:
         projection = {
             "submission.file_url": 1,
             "interview.recording_url": 1,
             "interview.snapshots.key": 1,
+            "resume.key": 1,
         }
 
 
@@ -75,7 +77,8 @@ def stored_file_keys(applicant: Applicant | _StoredFiles) -> list[str]:
     keys = [
         (submission or {}).get("file_url") or "",
         (interview or {}).get("recording_url") or "",
-    ] + [snap.get("key") or "" for snap in (interview or {}).get("snapshots") or []]
+        (applicant.resume or {}).get("key") or "",
+    ] +[snap.get("key") or "" for snap in (interview or {}).get("snapshots") or []]
     return [key for key in keys if key]
 
 

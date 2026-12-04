@@ -74,7 +74,6 @@ def test_upload_endpoints_have_the_tightest_limits():
             if isinstance(call, rate_limit.RateLimit):
                 limits[call.name] = call.limit
 
-    assert limits["interview_recording"] <= 5, "200MB per call needs a tight cap"
     assert limits["submit_upload"] <= 10
 
 
@@ -207,7 +206,7 @@ async def test_apply_never_returns_the_submit_token(drive):
     from fastapi import BackgroundTasks
 
     from app.models.schemas import ApplyAcceptedResponse, ApplyRequest
-    from app.routers.applicants import submit_application
+    from conftest import apply as submit_application
 
     assert "submit_token" not in ApplyAcceptedResponse.model_fields
     body = ApplyRequest(name="Victim", email="victim@example.com")

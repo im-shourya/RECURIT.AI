@@ -44,6 +44,15 @@ const skills = [
   'Git', 'Agile', 'Problem Solving',
 ]
 
+const RESUME_MAX_BYTES = 5 * 1024 * 1024
+
+/** Same rules the server applies; '' when the file is fine. */
+function resumeProblem(file: File): string {
+  if (!/\.(pdf|docx)$/i.test(file.name)) return 'Upload a PDF or Word (.docx) document.'
+  if (file.size > RESUME_MAX_BYTES) return 'Your résumé must be 5 MB or smaller.'
+  return ''
+}
+
 const domains = [
   'Frontend Development',
   'Backend Development',
@@ -70,6 +79,9 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
     primaryDomain: '',
     githubUrl: '',
   })
+
+  const [resume, setResume] = useState<File | null>(null)
+  const [resumeError, setResumeError] = useState('')
 
   const [drive, setDrive] = useState<DrivePublicResponse | null>(null)
   const [loadingDrive, setLoadingDrive] = useState(true)
@@ -102,13 +114,14 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
       formData.email &&
       formData.primaryDomain &&
       selectedSkills.length >= 3 &&
+      resume && !resumeError &&
       (drive?.task_type === 'task' || formData.githubUrl)
     )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!drive) return
+    if (!drive || !resume) return
     setIsSubmitting(true)
 
     try {
@@ -119,7 +132,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
         skills: selectedSkills,
         primary_domain: formData.primaryDomain,
         github_url: formData.githubUrl || undefined,
-      })
+      }, resume)
 
       setIsComplete(true)
       toast.success('Application submitted successfully!')
@@ -475,6 +488,30 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                             )
                           })}
                         </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="resume">Résumé (PDF or Word, up to 5 MB) *</Label>
+                        <Input
+                          id="resume"
+                          type="file"
+                          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                          required
+                          aria-invalid={!!resumeError}
+                          aria-describedby="resume-error resume-help"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null
+                            setResume(file)
+                            setResumeError(file ? resumeProblem(file) : '')
+                          }}
+                        />
+                        <p id="resume-error" role="alert" className="text-sm text-destructive">
+                          {resumeError}
+                        </p>
+                        <p id="resume-help" className="text-xs text-muted-foreground">
+                          Your résumé is read by AI to match it to the role and to prepare your
+                          interview questions; contact details are removed first.
+                        </p>
                       </div>
 
                       <div className="flex gap-3">

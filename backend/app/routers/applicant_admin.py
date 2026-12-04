@@ -5,6 +5,7 @@ GET    /applicants/export                — CSV export
 GET    /applicants/{id}                  — Full profile
 GET    /applicants/{id}/submission-file  — Short-lived download link
 GET    /applicants/{id}/recording-file   — Short-lived interview playback link
+GET    /applicants/{id}/resume-file      — Short-lived link to the original résumé
 GET    /applicants/{id}/interview        — Transcript, scores and flags
 POST   /applicants/{id}/invite           — Invite a submitted candidate to interview
 POST   /applicants/{id}/decision         — Hire / reject
@@ -131,6 +132,9 @@ def applicant_to_response(a: Applicant) -> ApplicantResponse:
         submission=submission,
         interview=interview,
         screening=a.screening,
+        # Never the object key, the transient text or the retry counter.
+        resume={k: v for k, v in (a.resume or {}).items() if k not in ("key", "text", "attempts")}
+        | ({"has_file": bool((a.resume or {}).get("key"))} if a.resume else {}),
     )
 
 
@@ -428,6 +432,32 @@ async def get_recording_file_link(
             detail="Recording playback is not available: object storage is not configured",
         )
 
+    return StoredFileLinkResponse(
+        url=url, expires_in_seconds=storage_service.PRESIGNED_URL_TTL_SECONDS
+    )
+
+
+@router.get("/{applicant_id}/resume-file", response_model=StoredFileLinkResponse)
+async def get_resume_file_link(
+    applicant_id: UUID,
+    org: Organisation = Depends(get_current_org),
+):
+    """Short-lived link to the original résumé. Org-scoped like the recording link."""
+    applicant = await _owned_applicant(applicant_id, org)
+    key = (applicant.resume or {}).get("key")
+    if not key:
+        raise HTTPException(status_code=404, detail="This applicant has no stored résumé file")
+    try:
+        url = storage_service.presigned_get_url(key)
+    except storage_service.StorageError as exc:
+        log.error("could not sign resume download",
+                  extra={"applicant_id": str(applicant_id), "error": str(exc)})
+        raise HTTPException(status_code=502, detail="Could not generate a download link")
+    if not url:
+        raise HTTPException(
+            status_code=503,
+            detail="File downloads are not available: object storage is not configured",
+        )
     return StoredFileLinkResponse(
         url=url, expires_in_seconds=storage_service.PRESIGNED_URL_TTL_SECONDS
     )

@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import (
-    AfterValidator, BaseModel, EmailStr, Field, StringConstraints, field_validator,
+    AfterValidator, BaseModel, EmailStr, Field, StringConstraints, field_validator, model_validator,
 )
 
 MAX_URL_LENGTH = 2048
@@ -308,6 +308,9 @@ class ApplicantResponse(BaseModel):
     submission: Optional["SubmissionResponse"] = None
     interview: Optional["InterviewSummaryResponse"] = None
     screening: dict = {}
+    # Parsed résumé and ATS match, advisory only: {filename, uploaded_at,
+    # status, parsed?, ats?, note?, has_file}.
+    resume: dict = {}
 
     class Config:
         from_attributes = True
@@ -455,11 +458,12 @@ class InterviewStartResponse(BaseModel):
     first_question: str = ""
     round_name: str = ""
     total_questions: int = 0
+    phase: str = "greeting"
 
 
 PROCTOR_EVENT_TYPES = (
     "tab_hidden", "window_blur", "fullscreen_exit", "multiple_screens",
-    "no_face", "multiple_faces", "camera_off", "mic_off", "screen_share_stopped",
+    "no_face", "multiple_faces", "phone_detected", "camera_off", "mic_off", "screen_share_stopped",
 )
 
 
@@ -472,21 +476,25 @@ class InterviewAnswerRequest(BaseModel):
     # question_text and round_name are accepted for older clients and ignored:
     # the server decides which question an answer belongs to.
     question_text: str = Field("", max_length=1_000)
-    answer_text: str = Field(..., min_length=1, max_length=LONG_TEXT)
+    answer_text: str = Field("", max_length=LONG_TEXT)
     round_name: str = Field("", pattern="^(intro|project|domain)?$")
+    # "more": at the end-interview question, the candidate has something to add.
+    intent: str = Field("", pattern="^(more)?$")
 
-    @field_validator("answer_text")
-    @classmethod
-    def _answer_is_not_blank(cls, value):
-        value = value.strip()
-        if not value:
+    @model_validator(mode="after")
+    def _answer_is_not_blank(self):
+        self.answer_text = self.answer_text.strip()
+        if not self.answer_text and self.intent != "more":
             raise ValueError("answer_text must not be blank")
-        return value
+        return self
 
 
 class InterviewAnswerResponse(BaseModel):
     next_question: str
     round_name: str
+    # greeting | question | follow_up | wrap_up | more | confirm_end.
+    # is_last on confirm_end: the closing turns are used up, only ending is left.
+    phase: str = "question"
     is_last: bool = False
 
 
@@ -494,7 +502,7 @@ class InterviewEndRequest(BaseModel):
     """
     Carries nothing. recording_url used to be accepted here and stored
     verbatim, so the client decided what the "recording" pointed at.
-    Recordings go through POST /interview/{token}/recording instead. An older
+    Live recording was retired for snapshots. An older
     client that still sends the field is unaffected: unknown fields are
     ignored.
     """

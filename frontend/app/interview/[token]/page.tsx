@@ -23,51 +23,26 @@ import {
   XCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { api } from '@/lib/api'
+import { api, type InterviewAnswerResponse, type InterviewPhase } from '@/lib/api'
 import { AiOrb, type OrbState } from '@/components/interview/ai-orb'
+import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer'
+import { useSnapshots } from './useSnapshots'
 
 const ROUNDS: Record<string, { name: string; badge: string }> = {
   intro: { name: 'Introduction', badge: 'bg-primary/10 text-primary border-primary/20' },
   project: { name: 'Project', badge: 'bg-indigo/10 text-indigo border-indigo/20' },
   domain: { name: 'Domain knowledge', badge: 'bg-cyan/10 text-cyan border-cyan/20' },
+  closing: { name: 'Wrap-up', badge: 'bg-muted text-muted-foreground border-border' },
 }
-
-// A spoken answer is sent after this much silence.
-const SILENCE_MS = 4000
-// Shorter bursts (a cough, a door) are dropped instead of transcribed.
-const MIN_SPEECH_MS = 1000
-// Speech is a level well above the room's own noise, which is learnt as the
-// interview runs, so a fan or traffic does not count and a quiet voice does.
-const SPEECH_OVER_NOISE = 2.5
-const MIN_SPEECH_LEVEL = 3
-const MAX_SEGMENT_MS = 120_000
-// Snapshots: one at a random moment in every 20-40 seconds, camera and screen independently.
-const SNAPSHOT_MIN_MS = 20_000
-const SNAPSHOT_MAX_MS = 40_000
-const SNAPSHOT_WIDTH = 960
+// After the last question: replies are noted for the hiring team, not answers.
+const CLOSING_PHASES = new Set<InterviewPhase>(['wrap_up', 'more', 'confirm_end'])
+// Mirrors the server's line, which is what gets spoken.
+const OUT_OF_TIME = "We're out of time. Thank you for your answers."
 
 type Stage =
   | 'checking' | 'unavailable' | 'briefing' | 'devices'
   | 'interview' | 'processing' | 'complete' | 'failed'
-type Message = { role: 'ai' | 'user'; text: string }
-
-function audioType() {
-  if (typeof MediaRecorder === 'undefined') return null
-  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((t) =>
-    MediaRecorder.isTypeSupported(t),
-  ) ?? null
-}
-
-/** One JPEG frame from a playing video, scaled down; null if not ready. */
-function grabFrame(video: HTMLVideoElement | null): Promise<Blob | null> {
-  if (!video || !video.videoWidth) return Promise.resolve(null)
-  const scale = Math.min(1, SNAPSHOT_WIDTH / video.videoWidth)
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(video.videoWidth * scale)
-  canvas.height = Math.round(video.videoHeight * scale)
-  canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height)
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.7))
-}
+type Message = { role: 'ai' | 'user'; text: string; phase?: InterviewPhase }
 
 /** Chromium only; null means the browser cannot tell. */
 function hasExtraScreen(): boolean | null {
@@ -121,10 +96,12 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   // Interview
   const [messages, setMessages] = useState<Message[]>([])
   const [round, setRound] = useState('intro')
+  const [phase, setPhase] = useState<InterviewPhase>('greeting')
+  // confirm_end with the closing turns used up: only ending is left.
+  const [endOnly, setEndOnly] = useState(false)
   const [questionNo, setQuestionNo] = useState(1)
   const [totalQuestions, setTotalQuestions] = useState(0)
   const [draft, setDraft] = useState('')
-  const [listening, setListening] = useState<'idle' | 'hearing' | 'transcribing'>('idle')
   const [aiSpeaking, setAiSpeaking] = useState(false)
   const [sending, setSending] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -141,22 +118,38 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const screenStream = useRef<MediaStream | null>(null)
   const screenVideo = useRef<HTMLVideoElement | null>(null)
   const questionAudio = useRef<HTMLAudioElement | null>(null)
-  // One spoken-answer segment: recorder, chunks, when speech was last heard.
-  const segment = useRef<{ recorder: MediaRecorder; chunks: Blob[]; startedAt: number } | null>(null)
-  const lastVoiceAt = useRef(0)
-  const noiseFloor = useRef(0)
-  const transcribingRef = useRef(false)
-  const onLevel = useRef<(level: number) => void>(() => undefined)
   const speakingRef = useRef(false)
   const sendingRef = useRef(false)
   const stageRef = useRef<Stage>('checking')
   const endingRef = useRef(false)
   const draftRef = useRef('')
   const timeRemainingRef = useRef(30 * 60)
+  const phaseRef = useRef<InterviewPhase>('greeting')
+  const endOnlyRef = useRef(false)
   useEffect(() => {
     stageRef.current = stage
     draftRef.current = draft
-  }, [stage, draft])
+    phaseRef.current = phase
+    endOnlyRef.current = endOnly
+  }, [stage, draft, phase, endOnly])
+
+  const { listening, onLevel, finishSegment, stopSegment, resetSilence } = useVoiceAnswer({
+    token,
+    stream: camStream,
+    speakingRef,
+    canListen: () => stageRef.current === 'interview' && !voiceOff && !sendingRef.current,
+    onText: (text) => {
+      if (phaseRef.current === 'confirm_end') return decide(text)
+      draftRef.current = `${draftRef.current} ${text}`.trim()
+      setDraft(draftRef.current)
+      submit()
+    },
+    onUnavailable: () => {
+      setVoiceOff(true)
+      toast.error('Voice transcription is unavailable. Please type your answer.')
+    },
+  })
+  useSnapshots(token, stage === 'interview', videoRef, screenVideo)
 
   const flag = useCallback(
     (type: string, detail = '') => {
@@ -194,7 +187,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       questionAudio.current?.pause()
       if (questionAudio.current?.src.startsWith('blob:')) URL.revokeObjectURL(questionAudio.current.src)
       aiAudio.current?.ctx.close().catch(() => undefined)
-      if (segment.current?.recorder.state === 'recording') segment.current.recorder.stop()
       camStream.current?.getTracks().forEach((t) => t.stop())
       screenStream.current?.getTracks().forEach((t) => t.stop())
     }
@@ -232,7 +224,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           meterRef.current.parentElement?.setAttribute('aria-valuenow', String(Math.round(level)))
         }
         micLevel.current = level
-        onLevel.current(level)
+        onLevel(level)
         requestAnimationFrame(draw)
       }
       draw()
@@ -240,7 +232,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     } catch {
       setCamOk(false)
     }
-  }, [flag])
+  }, [flag, onLevel])
 
   const openDeviceCheck = () => {
     setStage('devices')
@@ -351,20 +343,20 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     const done = () => {
       speakingRef.current = false
       setAiSpeaking(false)
-      lastVoiceAt.current = 0
+      resetSilence()
     }
     audio.onended = done
     audio.onerror = done
     audio.currentTime = 0
     audio.play().catch(done)
-  }, [])
+  }, [resetSilence])
 
   const say = useCallback(
-    async (text: string) => {
-      // The server speaks whichever question is current, so the text cannot drift.
+    async (text: string, phase?: InterviewPhase) => {
+      // The server speaks whichever line is current, so the text cannot drift.
       // The text appears when the voice starts, not seconds before it.
       const blob = await api.getQuestionAudio(token).catch(() => null)
-      setMessages((m) => [...m, { role: 'ai', text }])
+      setMessages((m) => [...m, { role: 'ai', text, phase }])
       playAudio(blob ? new Audio(URL.createObjectURL(blob)) : null)
     },
     [token, playAudio],
@@ -393,8 +385,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     setEndError('')
     questionAudio.current?.pause()
     if (questionAudio.current?.src.startsWith('blob:')) URL.revokeObjectURL(questionAudio.current.src)
-    if (segment.current?.recorder.state === 'recording') segment.current.recorder.stop()
-    segment.current = null
+    stopSegment()
     camStream.current?.getTracks().forEach((t) => (t.onended = null))
     screenStream.current?.getTracks().forEach((t) => (t.onended = null))
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined)
@@ -416,12 +407,20 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     screenStream.current?.getTracks().forEach((t) => t.stop())
     camStream.current = null
     setStage('complete')
-  }, [token])
+  }, [token, stopSegment])
 
   // Keep the newest message in view.
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [messages.length, listening])
+
+  // At zero the interviewer says so, then the interview ends.
+  const timeUp = useCallback(async () => {
+    await say(OUT_OF_TIME)
+    const until = Date.now() + 8000
+    while (speakingRef.current && Date.now() < until) await new Promise((r) => setTimeout(r, 250))
+    endInterview()
+  }, [say, endInterview])
 
   // ── Timer: counts from a fixed deadline and ends the interview at zero ──
   useEffect(() => {
@@ -430,30 +429,39 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     const interval = setInterval(() => {
       const left = Math.max(0, Math.round((deadline - Date.now()) / 1000))
       setTimeRemaining(left)
-      if (left === 0) endInterview()
+      if (left === 0) {
+        clearInterval(interval)
+        timeUp()
+      }
     }, 1000)
     return () => clearInterval(interval)
-  }, [stage, endInterview])
+  }, [stage, timeUp])
+
+  // ── What the server said next. Only /end (a person's choice or the timer) ends it. ──
+  const next = useCallback(
+    async (res: InterviewAnswerResponse) => {
+      phaseRef.current = res.phase
+      endOnlyRef.current = res.phase === 'confirm_end' && res.is_last
+      setPhase(res.phase)
+      setEndOnly(endOnlyRef.current)
+      if (res.round_name in ROUNDS) setRound(res.round_name)
+      if (res.phase === 'question') setQuestionNo((n) => n + 1)
+      await say(res.next_question, res.phase)
+    },
+    [say],
+  )
 
   // ── Send one answer. Only the final text goes to the server. ──
   const submit = useCallback(async () => {
     const answer = draftRef.current.trim()
-    if (!answer || sendingRef.current || speakingRef.current) return
+    if (!answer || sendingRef.current || speakingRef.current || phaseRef.current === 'confirm_end') return
     sendingRef.current = true
     setSending(true)
-    setMessages((m) => [...m, { role: 'user', text: answer }])
+    setMessages((m) => [...m, { role: 'user', text: answer, phase: phaseRef.current }])
     setDraft('')
     draftRef.current = ''
     try {
-      const res = await api.submitAnswer(token, { question_text: '', answer_text: answer, round_name: '' })
-      if (res.is_last) {
-        await say(res.next_question || 'Thank you. That concludes your interview.')
-        setTimeout(endInterview, 4000)
-      } else {
-        setRound(res.round_name)
-        setQuestionNo((n) => n + 1)
-        await say(res.next_question)
-      }
+      await next(await api.submitAnswer(token, { answer_text: answer }))
     } catch (err) {
       setDraft(answer)
       setMessages((m) => m.slice(0, -1))
@@ -462,92 +470,36 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       sendingRef.current = false
       setSending(false)
     }
-  }, [token, say, endInterview])
+  }, [token, next])
 
-  // ── Microphone always on: each spoken answer is recorded, transcribed, sent ──
-  // Only the speech itself is uploaded, never silence, to keep voice calls cheap.
-  const finishSegment = useCallback(() => {
-    const seg = segment.current
-    segment.current = null
-    if (!seg || seg.recorder.state !== 'recording') return
-    if (lastVoiceAt.current - seg.startedAt < MIN_SPEECH_MS) {
-      seg.recorder.onstop = null
-      seg.recorder.stop()
-      setListening('idle')
-      return
+  // "I have something to add": not stored as an answer.
+  const addMore = useCallback(async () => {
+    if (sendingRef.current || endOnlyRef.current) return
+    sendingRef.current = true
+    setSending(true)
+    try {
+      await next(await api.submitAnswer(token, { answer_text: '', intent: 'more' }))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Please try again.')
+    } finally {
+      sendingRef.current = false
+      setSending(false)
     }
-    seg.recorder.onstop = async () => {
-      const blob = new Blob(seg.chunks, { type: seg.recorder.mimeType })
-      setListening('transcribing')
-      transcribingRef.current = true
-      try {
-        const { text } = await api.transcribeAnswer(token, blob)
-        if (text) {
-          draftRef.current = `${draftRef.current} ${text}`.trim()
-          setDraft(draftRef.current)
-          submit()
-        }
-      } catch {
-        setVoiceOff(true)
-        toast.error('Voice transcription is unavailable. Please type your answer.')
-      } finally {
-        transcribingRef.current = false
-        setListening('idle')
-      }
-    }
-    seg.recorder.stop()
-  }, [token, submit])
+  }, [token, next])
 
-  useEffect(() => {
-    onLevel.current = (level) => {
-      // Learn the room's background level from the device check onwards, only
-      // while nobody is speaking, and never from spikes.
-      if (!segment.current && !speakingRef.current) {
-        const floor = noiseFloor.current
-        noiseFloor.current = floor === 0 ? level : floor * 0.97 + Math.min(level, floor * 1.5 + 1) * 0.03
+  // A spoken reply to "end the interview now?". Anything unclear repeats the question.
+  const decide = useCallback(
+    (text: string) => {
+      const answer = yesOrNo(text)
+      if (answer === 'yes') endInterview()
+      else if (answer === 'no' && !endOnlyRef.current) addMore()
+      else {
+        toast('Please say yes or no, or use the buttons.')
+        playAudio(questionAudio.current)
       }
-      if (stageRef.current !== 'interview' || voiceOff || speakingRef.current || sendingRef.current || transcribingRef.current) return
-      const now = Date.now()
-      const threshold = Math.max(noiseFloor.current * SPEECH_OVER_NOISE, noiseFloor.current + 5, MIN_SPEECH_LEVEL)
-      if (level >= threshold) {
-        lastVoiceAt.current = now
-        if (!segment.current) {
-          const type = audioType()
-          const audio = camStream.current?.getAudioTracks()
-          if (!type || !audio?.length) return
-          const recorder = new MediaRecorder(new MediaStream(audio), { mimeType: type })
-          const seg = { recorder, chunks: [] as Blob[], startedAt: now }
-          recorder.ondataavailable = (e) => e.data.size > 0 && seg.chunks.push(e.data)
-          recorder.start(500)
-          segment.current = seg
-          setListening('hearing')
-        }
-      }
-      const seg = segment.current
-      if (seg && (now - lastVoiceAt.current > SILENCE_MS || now - seg.startedAt > MAX_SEGMENT_MS)) {
-        finishSegment()
-      }
-    }
-  }, [voiceOff, finishSegment])
-
-  // ── Snapshots at random moments, camera and screen on separate clocks ──
-  useEffect(() => {
-    if (stage !== 'interview') return
-    const timers: ReturnType<typeof setTimeout>[] = []
-    const schedule = (kind: 'camera' | 'screen') => {
-      const delay = SNAPSHOT_MIN_MS + Math.random() * (SNAPSHOT_MAX_MS - SNAPSHOT_MIN_MS)
-      timers.push(
-        setTimeout(async () => {
-          const frame = await grabFrame(kind === 'camera' ? videoRef.current : screenVideo.current)
-          if (frame) api.uploadInterviewSnapshot(token, frame, kind).catch(() => undefined)
-          schedule(kind)
-        }, delay),
-      )
-    }
-    schedule('camera')
-    schedule('screen')
-    return () => timers.forEach(clearTimeout)
-  }, [stage, token])
+    },
+    [endInterview, addMore, playAudio],
+  )
 
   // ── Start ──
   const startInterview = async () => {
@@ -565,10 +517,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       setTotalQuestions(res.total_questions)
       setRound(res.round_name || 'intro')
       setStage('interview')
-      setMessages([
-        { role: 'ai', text: `Hello, welcome to your interview${driveName ? ` for ${driveName}` : ''}.` },
-      ])
-      say(res.first_question || 'Please tell me about yourself.')
+      setPhase(res.phase)
+      say(res.first_question, res.phase)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not start the interview.')
       setStarting(false)
@@ -621,12 +571,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       [<Volume2 key="i" className="h-4 w-4" aria-hidden />, 'About ten questions on you, your project and the role, read aloud and shown on screen.'],
       [<Send key="i" className="h-4 w-4" aria-hidden />, `Answer by speaking; a ${SILENCE_MS / 1000}-second pause sends it. Or type and press Ctrl+Enter.`],
       [<Clock key="i" className="h-4 w-4" aria-hidden />, `Up to ${minutes} minutes. Take your time; you can replay any question.`],
+      [<CheckCircle key="i" className="h-4 w-4" aria-hidden />, 'At the end you can ask questions; the interview ends when you say so.'],
     ]
     const rules: Array<[React.ReactNode, string]> = [
       [<Video key="i" className="h-4 w-4" aria-hidden />, 'Camera and microphone stay on. Random photos, no continuous video.'],
       [<MonitorUp key="i" className="h-4 w-4" aria-hidden />, 'Share your entire screen. Random screenshots are taken.'],
       [<Monitor key="i" className="h-4 w-4" aria-hidden />, 'One screen, full screen. Leaving the tab is logged for a person to review.'],
-      [<ShieldCheck key="i" className="h-4 w-4" aria-hidden />, 'Phones and other apps away. Nothing is rejected automatically.'],
+      [<ShieldCheck key="i" className="h-4 w-4" aria-hidden />, 'Phones and other apps away; camera photos are checked for phones. Nothing is rejected automatically.'],
     ]
     const row = ([icon, text]: [React.ReactNode, string], k: number) => (
       <li key={k} className="flex items-start gap-3">
@@ -661,7 +612,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               </h2>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 AI scores your answers as advice; a person makes every decision. We never detect emotions or lies or
-                identify faces or voices: we only count faces in view. Your voice is turned into text and not kept.
+                identify faces or voices. We count faces and check for phones in camera photos. Your voice is turned into text and not kept.
                 Photos and screenshots are seen only by the hiring team and deleted 60 days after the interview. Reply
                 to your invitation email to ask for access, deletion, or another way to interview without a camera;
                 asking never counts against you.
@@ -669,7 +620,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               <div className="space-y-3">
                 {(
                   [
-                    ['media', 'Random camera photos, with the number of faces counted.'],
+                    ['media', 'Random camera photos, checked for the number of faces and for phones.'],
                     ['screen', 'Sharing my entire screen, with random screenshots.'],
                     ['ai', 'Transcribing my spoken answers and AI scoring them as advice.'],
                   ] as const
@@ -807,7 +758,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           <CheckCircle className="h-12 w-12 text-cyan mx-auto" aria-hidden />
           <h1 className="text-2xl font-bold">Interview complete</h1>
           <p className="text-muted-foreground text-sm">
-            You answered {messages.filter((m) => m.role === 'user').length} questions in{' '}
+            You answered{' '}
+            {messages.filter((m) => m.role === 'user' && !(m.phase && CLOSING_PHASES.has(m.phase))).length} questions in{' '}
             {formatTime(totalTime - timeRemaining)}. The hiring team will review your interview and contact you by
             email.
           </p>
@@ -829,11 +781,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     <div id="main-content" className="min-h-screen lg:h-screen bg-background flex flex-col">
       <header className="border-b border-border/60 px-4 py-3 flex items-center gap-3">
         <Badge variant="secondary" className={roundInfo.badge}>{roundInfo.name}</Badge>
-        <span className="text-sm text-muted-foreground whitespace-nowrap">
-          <span className="hidden sm:inline">Question </span>
-          {Math.min(questionNo, totalQuestions || questionNo)}
-          {totalQuestions ? ` of ${totalQuestions}` : ''}
-        </span>
+        {!CLOSING_PHASES.has(phase) && (
+          <span className="text-sm text-muted-foreground whitespace-nowrap">
+            <span className="hidden sm:inline">Question </span>
+            {Math.min(questionNo, totalQuestions || questionNo)}
+            {totalQuestions ? ` of ${totalQuestions}` : ''}
+          </span>
+        )}
         <span className="ml-auto flex items-center gap-2 text-sm font-mono" aria-label={`Time remaining ${formatTime(timeRemaining)}`}>
           <Clock className="h-4 w-4" aria-hidden /> {formatTime(timeRemaining)}
         </span>
@@ -867,7 +821,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   )}
                 >
                   <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
-                    {m.role === 'ai' ? 'Interviewer' : 'You'}
+                    {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
                   </span>
                   {m.text}
                 </div>
@@ -881,6 +835,18 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             <li ref={chatEnd} aria-hidden />
           </ol>
           <div className="border-t border-border/60 p-4 space-y-2">
+            {phase === 'confirm_end' && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="End the interview?">
+                <Button size="sm" onClick={endInterview} disabled={sending}>
+                  Yes, end interview
+                </Button>
+                {!endOnly && (
+                  <Button size="sm" variant="outline" onClick={addMore} disabled={sending || aiSpeaking}>
+                    I have something to add
+                  </Button>
+                )}
+              </div>
+            )}
             <Textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -893,7 +859,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               placeholder={voiceSupported ? 'Speak your answer, or type it here…' : 'Type your answer…'}
               aria-label="Your answer"
               rows={2}
-              disabled={sending || aiSpeaking}
+              disabled={sending || aiSpeaking || phase === 'confirm_end'}
             />
             <div className="flex items-center gap-2">
               {listening === 'hearing' && (
@@ -901,7 +867,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   I&apos;m done
                 </Button>
               )}
-              <Button className="ml-auto" size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking}>
+              <Button className="ml-auto" size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
                 <Send className="h-4 w-4 mr-2" aria-hidden /> Send (Ctrl+Enter)
               </Button>
             </div>
@@ -917,9 +883,11 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 ? 'Interviewer is speaking'
                 : orbState === 'thinking'
                   ? 'Thinking…'
-                  : orbState === 'listening'
-                    ? 'Listening to you'
-                    : 'Type your answer'}
+                  : phase === 'confirm_end'
+                    ? 'Waiting for your decision'
+                    : orbState === 'listening'
+                      ? 'Listening to you'
+                      : 'Type your answer'}
             </p>
             <p className="mt-1 text-xs text-muted-foreground text-center">
               {!voiceSupported || voiceOff
@@ -928,7 +896,9 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   ? 'Listen to the question. You can answer when it finishes.'
                   : orbState === 'thinking'
                     ? 'One moment.'
-                    : 'Speak naturally. Your answer sends after a 4-second pause.'}
+                    : phase === 'confirm_end'
+                      ? 'Say yes or no, or use the buttons.'
+                      : 'Speak naturally. Your answer sends after a 4-second pause.'}
             </p>
           </div>
           <div className="relative aspect-video w-full shrink-0 self-center overflow-hidden rounded-2xl border border-border/60 bg-muted lg:h-[32vh] lg:w-auto">
