@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   CheckSquare,
   Download,
-  FileText,
   Github,
   Mail,
   Play,
@@ -31,7 +30,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { api, ApplicantResponse } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import { safeExternalUrl } from '@/lib/utils'
+import { safeExternalUrl, errMsg } from '@/lib/utils'
 
 const STATUS_LABEL: Record<string, string> = {
   applied: 'Applied',
@@ -78,8 +77,8 @@ export default function ApplicantProfilePage() {
   const load = useCallback(async () => {
     try {
       setApplicant(await api.getApplicant(id))
-    } catch (err: any) {
-      toast.error('Could not load this candidate', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not load this candidate', { description: errMsg(err) })
     } finally {
       setLoading(false)
     }
@@ -98,8 +97,8 @@ export default function ApplicantProfilePage() {
         { description: 'They have been emailed the outcome.' },
       )
       await load()
-    } catch (err: any) {
-      toast.error('Could not record the decision', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not record the decision', { description: errMsg(err) })
     } finally {
       setDeciding(false)
     }
@@ -112,8 +111,8 @@ export default function ApplicantProfilePage() {
       toast.success('Invited to interview', {
         description: 'They have been emailed their interview link.',
       })
-    } catch (err: any) {
-      toast.error('Could not send the invitation', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not send the invitation', { description: errMsg(err) })
     } finally {
       setInviting(false)
     }
@@ -131,8 +130,8 @@ export default function ApplicantProfilePage() {
     try {
       const { url } = await api.getRecordingFileLink(id)
       setRecordingUrl(url)
-    } catch (err: any) {
-      toast.error('Could not load the recording', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not load the recording', { description: errMsg(err) })
     } finally {
       setLoadingRecording(false)
     }
@@ -144,8 +143,8 @@ export default function ApplicantProfilePage() {
       // fetched on click rather than rendered into the page.
       const { url } = await api.getSubmissionFileLink(id)
       window.open(url, '_blank', 'noopener')
-    } catch (err: any) {
-      toast.error('Could not open the file', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not open the file', { description: errMsg(err) })
     }
   }
 
@@ -153,8 +152,8 @@ export default function ApplicantProfilePage() {
     try {
       await api.resendEmail(id, type)
       toast.success(`${type} email re-sent`)
-    } catch (err: any) {
-      toast.error('Could not resend', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not resend', { description: errMsg(err) })
     }
   }
 
@@ -171,8 +170,8 @@ export default function ApplicantProfilePage() {
       await api.deleteApplicant(id)
       toast.success('Candidate erased')
       router.push('/dashboard/drives')
-    } catch (err: any) {
-      toast.error('Could not delete', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not delete', { description: errMsg(err) })
     }
   }
 

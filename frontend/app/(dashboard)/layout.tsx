@@ -77,7 +77,7 @@ export default function DashboardLayout({
 
   if (!user) return null
 
-  const NavContent = ({ mobile = false }: { mobile?: boolean }) => (
+  const renderNav = (mobile = false) => (
     <div className="flex flex-col h-full bg-sidebar">
       <div className={cn(
         "flex items-center px-4 h-16 border-b border-border",
@@ -157,7 +157,7 @@ export default function DashboardLayout({
           isCollapsed ? "w-16" : "w-64"
         )}
       >
-        <NavContent />
+        {renderNav()}
       </aside>
 
       {/* Mobile Header */}
@@ -171,7 +171,7 @@ export default function DashboardLayout({
             </SheetTrigger>
             <SheetContent side="left" className="w-64 p-0">
               <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-              <NavContent mobile />
+              {renderNav(true)}
             </SheetContent>
           </Sheet>
           <span className="text-base font-bold tracking-tight text-foreground">

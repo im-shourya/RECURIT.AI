@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
+import { errMsg } from '@/lib/utils'
 import { api, AuditEntry } from '@/lib/api'
 
 /** Matches the applicants list, so the two pagers behave identically. */
@@ -84,8 +85,8 @@ export default function AuditPage() {
       })
       setEntries(page.items)
       setTotal(page.total)
-    } catch (err: any) {
-      toast.error('Could not load the audit trail', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not load the audit trail', { description: errMsg(err) })
     } finally {
       setLoading(false)
     }

@@ -27,7 +27,6 @@ import {
   Calendar,
   Brain,
   Copy,
-  QrCode,
   Download,
   Share2,
 } from 'lucide-react'
@@ -60,6 +59,17 @@ const domains = [
 
 const questionLevels = ['beginner', 'intermediate', 'advanced'] as const
 
+type DriveForm = {
+  name: string
+  domain: string
+  description: string
+  taskType: 'github' | 'task'
+  taskDescription: string
+  applyDeadline: string
+  taskDeadline: string
+  questionLevel: (typeof questionLevels)[number]
+}
+
 export default function CreateDrivePage() {
   const router = useRouter()
   const [currentStep, setCurrentStep] = useState(1)
@@ -67,15 +77,15 @@ export default function CreateDrivePage() {
   const [isComplete, setIsComplete] = useState(false)
   const [generatedLink, setGeneratedLink] = useState('')
   
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<DriveForm>({
     name: '',
     domain: '',
     description: '',
-    taskType: 'github' as 'github' | 'task',
+    taskType: 'github',
     taskDescription: '',
     applyDeadline: '',
     taskDeadline: '',
-    questionLevel: 'intermediate' as typeof questionLevels[number],
+    questionLevel: 'intermediate',
   })
 
   const updateFormData = (field: string, value: string | number) => {
@@ -315,7 +325,7 @@ export default function CreateDrivePage() {
 }
 
 function StepOne({ formData, updateFormData }: {
-  formData: any
+  formData: DriveForm
   updateFormData: (field: string, value: string) => void
 }) {
   return (
@@ -373,7 +383,7 @@ function StepOne({ formData, updateFormData }: {
 }
 
 function StepTwo({ formData, updateFormData }: {
-  formData: any
+  formData: DriveForm
   updateFormData: (field: string, value: string) => void
 }) {
   return (
@@ -490,7 +500,7 @@ function StepTwo({ formData, updateFormData }: {
 }
 
 function StepThree({ formData, updateFormData }: {
-  formData: any
+  formData: DriveForm
   updateFormData: (field: string, value: string) => void
 }) {
   const levelIndex = questionLevels.indexOf(formData.questionLevel)
@@ -589,7 +599,7 @@ function StepThree({ formData, updateFormData }: {
   )
 }
 
-function StepFour({ formData }: { formData: any }) {
+function StepFour({ formData }: { formData: DriveForm }) {
   return (
     <div className="space-y-6">
       <div>

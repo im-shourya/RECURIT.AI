@@ -51,7 +51,7 @@ export default function DrivesPage() {
   useEffect(() => {
     api.listDrives()
       .then(setDrives)
-      .catch(err => toast.error('Failed to load drives'))
+      .catch(() => toast.error('Failed to load drives'))
       .finally(() => setLoading(false))
   }, [])
 

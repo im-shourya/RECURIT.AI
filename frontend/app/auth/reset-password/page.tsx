@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { errMsg } from '@/lib/utils'
 import { api } from '@/lib/api'
 
 const MIN_PASSWORD_LENGTH = 8
@@ -37,8 +38,8 @@ function ResetPasswordForm() {
       await api.resetPassword({ token, new_password: password })
       toast.success('Password updated. Please sign in.')
       router.push('/auth/login')
-    } catch (err: any) {
-      toast.error('Could not reset your password', { description: err.message })
+    } catch (err: unknown) {
+      toast.error('Could not reset your password', { description: errMsg(err) })
     } finally {
       setLoading(false)
     }

@@ -5,14 +5,16 @@ const config = [
   ...nextVitals,
   ...nextTs,
   {
-    // pre-existing noise; tighten back to error as files are cleaned up
+    // Fetch-on-mount effects call setState (setLoading) by design; the rule
+    // flags every one of them, so it stays a warning rather than an error.
+    rules: { 'react-hooks/set-state-in-effect': 'warn' },
+  },
+  {
+    // Owned by another change; remove this block once that page is typed.
+    files: ['app/(dashboard)/dashboard/settings/page.tsx'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-expressions': 'warn',
-      '@next/next/no-html-link-for-pages': 'warn',
-      'react-hooks/purity': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/static-components': 'warn',
+      '@typescript-eslint/no-unused-vars': 'warn',
     },
   },
   { ignores: ['.next/**', 'node_modules/**', 'next-env.d.ts'] },
