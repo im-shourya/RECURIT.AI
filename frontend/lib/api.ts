@@ -73,6 +73,7 @@ async function requestWithResponse<T>(
   path: string,
   options: RequestInit = {},
   auth = false,
+  asBlob = false,
 ): Promise<{ data: T; response: Response }> {
   const response = await fetch(`${API_PROXY_BASE}${path}`, {
     ...options,
@@ -96,7 +97,7 @@ async function requestWithResponse<T>(
     return { data: undefined as T, response };
   }
 
-  return { data: await response.json(), response };
+  return { data: (asBlob ? await response.blob() : await response.json()) as T, response };
 }
 
 // ══════════════════════════════════════════════
@@ -740,23 +741,15 @@ export const api = {
   deleteApplicant: (id: string) =>
     request<void>(`/api/applicants/${id}`, { method: 'DELETE' }, true),
 
-  /**
-   * CSV export.
-   *
-   * Fetched as a blob rather than parsed, so it cannot go through request(),
-   * which reads every body as JSON.
-   */
+  /** CSV export, read as a blob; shares request()'s 401 and error handling. */
   exportApplicants: async (params: { drive_id?: string; status?: string; q?: string } = {}) => {
     const query = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v !== undefined && v !== '') as [string, string][],
     ).toString();
-    const res = await fetch(`${API_PROXY_BASE}/api/applicants/export${query ? `?${query}` : ''}`, {
-      credentials: 'same-origin',
-      headers: CSRF_HEADERS,
-    });
-    if (res.status === 401) handleUnauthorized();
-    if (!res.ok) throw new Error(await failureMessage(res, 'Export failed'));
-    return res.blob();
+    const { data } = await requestWithResponse<Blob>(
+      `/api/applicants/export${query ? `?${query}` : ''}`, {}, true, true,
+    );
+    return data;
   },
 
   // ── Team ──
