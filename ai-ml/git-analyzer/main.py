@@ -163,7 +163,7 @@ async def serve_spa(path: str):
 if __name__ == "__main__":
     import uvicorn
     
-    # Use PORT from environment (Railway/Heroku) or default to 8000 for local dev
+    # Use PORT from the host (Render) or default to 8000 for local dev
     port = int(os.getenv("PORT", 8000))
     
     uvicorn.run(
