@@ -55,6 +55,8 @@ jobs:
           fi
 
           IFS=. read -r major minor patch <<< "${last#v}"
+          # A pre-release tag such as v1.0.0-beta.1 counts as its base version.
+          patch=${patch%%-*}
           major=${major:-0}; minor=${minor:-0}; patch=${patch:-0}
           case $bump in
             major) major=$((major + 1)); minor=0; patch=0 ;;
