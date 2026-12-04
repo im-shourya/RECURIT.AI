@@ -64,7 +64,14 @@ npm test
 npm run build      # also type-checks
 ```
 
-GitAnalyser has its own tests: see [aiml/GitAnalyser/README.md](aiml/GitAnalyser/README.md).
+Each AI service has its own tests and README:
+[ai-ml/interview-ai](ai-ml/interview-ai/README.md#tests) and
+[ai-ml/git-analyzer](ai-ml/git-analyzer/README.md). Run the suite of any
+service you change; CI runs them all.
+
+AI and ML code belongs in `ai-ml/`, never in `backend/`: the backend only calls
+the services through `backend/app/integrations/` (see
+[ai-ml/README.md](ai-ml/README.md)).
 
 ## Code standards
 

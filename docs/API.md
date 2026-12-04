@@ -134,7 +134,7 @@ endpoints. They are listed with each endpoint as *requests per window*.
 | POST | `/interview/{token}/event` | Token | `{type, detail?}` integrity event (tab switch, fullscreen exit, extra screen…) → `204` | 300/hour |
 | GET | `/interview/{token}/question-audio` | Token | → spoken audio of the current prompt | 40/hour |
 | POST | `/interview/{token}/transcribe` | Token | multipart `file` (recorded answer) → transcribed text | 30/hour |
-| POST | `/interview/{token}/snapshot?kind=camera\|screen` | Token | multipart `file` (JPEG, up to 1MB) → `204`. Checked locally for faces and phones. | 150/hour |
+| POST | `/interview/{token}/snapshot?kind=camera\|screen` | Token | multipart `file` (JPEG, up to 1MB) → `204`. Faces and phones are counted by the interview AI service; `503` while it is unavailable (nothing is stored). | 150/hour |
 
 ## Applicants: `/api/applicants`
 
@@ -177,10 +177,37 @@ by interview token.
 |:--|:--|:--|:--|:--|
 | POST | `/webhooks/resend` | Signed | Resend `email.bounced` and `email.complained` events, verified with `RESEND_WEBHOOK_SECRET`. Unsigned or unconfigured calls are rejected. | 300/min |
 
-## GitAnalyser service
+## Internal AI services
 
-GitAnalyser is a separate API, called by the backend with an `X-Api-Key`
-header. Its endpoints (`/api/analyze-repo`, `/api/status/{repo_id}`,
-`/api/analysis/{repo_id}`, `/api/ask`, `/api/compare`,
-`/api/code-quality/{repo_id}`, `/ws/analysis/{repo_id}` and `/api/health`) are
-documented in [aiml/GitAnalyser/README.md](../aiml/GitAnalyser/README.md).
+Two services under `ai-ml/` are called **only by the backend**, never by
+browsers, with the shared key in `X-Api-Key` and the backend's `X-Request-ID`.
+They are not part of the public API.
+
+### Interview AI (`ai-ml/interview-ai`)
+
+JSON answers are `{"result": …}`; `null` means "no AI result", and the backend
+falls back (fixed questions, completion score, typed answers).
+
+| Method | Path | Body | Result |
+|:--|:--|:--|:--|
+| GET | `/health` | | `{"status":"ok"}` (no key) |
+| POST | `/v1/interview/questions` | `{drive, candidate, repo_summary?, resume?}` | ten `{round, text}` or `null` |
+| POST | `/v1/interview/follow-up` | `{question, answer}` | a question or `null` |
+| POST | `/v1/interview/score` | `{transcript}` | `{intro, project, domain: {score, reason}}` or `null` |
+| POST | `/v1/screening/fit` | `{drive, candidate}` | `{fit, reason}` or `null` |
+| POST | `/v1/resume/extract` | multipart `file`, `ext`, `name` | scrubbed text; `422` unreadable |
+| POST | `/v1/resume/parse` | `{drive, text}` | `{parsed, ats, note}` or `null` |
+| POST | `/v1/voice/speak` | `{text}` | `audio/wav`, or `204` |
+| POST | `/v1/voice/transcribe` | multipart `file`, `domain` | text or `null` |
+| POST | `/v1/vision/snapshot` | multipart JPEG ≤1MB | `image/jpeg` + `X-Faces`, `X-Phones`; `422` undecodable |
+
+Errors: `401` wrong or missing key, `503` service has no key outside
+development, `413` file too large, `422` invalid input. Full field list:
+[ai-ml/interview-ai/README.md](../ai-ml/interview-ai/README.md#api-v1).
+
+### Git analyzer (`ai-ml/git-analyzer`)
+
+The backend uses `POST /api/analyze-repo`, `GET /api/status/{repo_id}` and
+`GET /api/analysis/{repo_id}`. The service also offers `/api/ask`,
+`/api/compare`, `/api/code-quality/{repo_id}`, `/ws/analysis/{repo_id}` and
+`/api/health`; see [ai-ml/git-analyzer/README.md](../ai-ml/git-analyzer/README.md).

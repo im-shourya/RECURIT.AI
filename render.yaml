@@ -1,6 +1,11 @@
 # RECRUIT.AI — Render deployment
 #
-# Backend only. The frontend is deployed separately on Vercel.
+# Three independent web services from one repository, plus Redis:
+#   recruit-ai-api           backend/                 the main API
+#   recruit-ai-interview     ai-ml/interview-ai/      interview AI (questions, scoring, voice, snapshots)
+#   recruit-ai-git-analyzer  ai-ml/git-analyzer/      repository analysis
+# Each builds only from its own folder (rootDir + buildFilter), so a change in
+# one never redeploys the others. The frontend is deployed separately on Vercel.
 #
 # Values marked `sync: false` are set in the Render dashboard rather than
 # committed here, because they are secrets or environment-specific.
@@ -11,6 +16,8 @@ services:
     name: recruit-ai-api
     runtime: python
     rootDir: backend
+    buildFilter:
+      paths: ["backend/**"]
     buildCommand: "pip install -r requirements.txt"
     startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
@@ -67,20 +74,25 @@ services:
       - key: GITHUB_CLIENT_SECRET
         sync: false
 
-      # ── Interview AI and voice ──
-      # Gemini first, Groq as fallback. Without either, interviews use fixed
-      # questions and a completion score. LOCAL_VOICE stays off here: it needs
-      # ~800MB RAM and requirements-voice.txt.
-      # Public URL of the GitAnalyser service (Railway). Unset, it defaults
-      # to localhost and every repo analysis fails.
-      - key: AI_SERVICE_URL
+      # ── AI/ML services ──
+      # Public https URLs of the two services below, set after their first
+      # deploy (e.g. https://recruit-ai-interview.onrender.com). Free instances
+      # cannot receive private-network traffic, so calls go over https with
+      # the shared key. Unset URL = that feature falls back to its non-AI path.
+      - key: INTERVIEW_AI_URL
         sync: false
-      - key: GITANALYSER_API_KEY
+      - key: INTERVIEW_AI_API_KEY
+        fromService:
+          type: web
+          name: recruit-ai-interview
+          envVarKey: INTERVIEW_AI_API_KEY
+      - key: GIT_ANALYZER_URL
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GROQ_API_KEY
-        sync: false
+      - key: GIT_ANALYZER_API_KEY
+        fromService:
+          type: web
+          name: recruit-ai-git-analyzer
+          envVarKey: GITANALYSER_API_KEY
 
       # ── Email (Resend) ──
       # RESEND_FROM_EMAIL must be on a domain verified in Resend.
@@ -121,6 +133,66 @@ services:
 
       # ── Error tracking (optional; empty disables Sentry) ──
       - key: SENTRY_DSN
+        sync: false
+
+  # ── Interview AI (ai-ml/interview-ai) ──
+  # Free plan (decided): it sleeps after 15 minutes idle and takes about a
+  # minute to wake. The backend pings /health when an apply or interview page
+  # loads, and falls back (fixed questions, typed answers) if it is still asleep.
+  - type: web
+    name: recruit-ai-interview
+    runtime: python
+    plan: free
+    rootDir: ai-ml/interview-ai
+    buildFilter:
+      paths: ["ai-ml/interview-ai/**"]
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      # Generated once; the backend reads the same value (fromService above).
+      - key: INTERVIEW_AI_API_KEY
+        generateValue: true
+      # Gemini first, Groq as fallback. Without either, every AI answer is
+      # null and the backend uses fixed questions and a completion score.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      # LOCAL_VOICE stays off: it needs ~800MB RAM (free plan: 512MB).
+
+  # ── Git analyzer (ai-ml/git-analyzer) ──
+  # Free plan: analysis runs in the background, so a cold start only delays it.
+  # Results live in SQLite on the instance's disk and are lost on redeploy.
+  - type: web
+    name: recruit-ai-git-analyzer
+    runtime: python
+    plan: free
+    rootDir: ai-ml/git-analyzer
+    buildFilter:
+      paths: ["ai-ml/git-analyzer/**"]
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "uvicorn main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /api/health
+    envVars:
+      # The pinned SQLAlchemy does not run on Python 3.13.
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: ENVIRONMENT
+        value: production
+      - key: GITANALYSER_API_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: flash
+      - key: GITHUB_TOKEN
         sync: false
 
   # ── Redis ──

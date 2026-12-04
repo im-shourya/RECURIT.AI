@@ -5,6 +5,14 @@ data and files live, and how the security controls fit in.
 
 ## Overview
 
+Three application layers, each deployed on its own:
+
+- **Frontend** (`frontend/`, Vercel): pages for recruiters and candidates.
+- **Backend** (`backend/`, Render): accounts, data, business rules, email,
+  files. No AI or ML code.
+- **AI/ML** (`ai-ml/`, two Render services): every model call, prompt and
+  inference. Called only by the backend.
+
 ```mermaid
 flowchart LR
     subgraph Browser
@@ -15,16 +23,16 @@ flowchart LR
         N[Next.js app<br/>pages + /api rewrite]
     end
     subgraph Render
-        A[FastAPI API<br/>+ background sweeper]
+        A[Backend API<br/>+ background sweeper]
         RD[(Redis<br/>rate limits)]
-    end
-    subgraph Railway
-        G[GitAnalyser<br/>repository analysis]
+        I[interview-ai<br/>questions, scoring, voice, snapshots]
+        G[git-analyzer<br/>repository analysis]
     end
     M[(MongoDB Atlas)]
     S[(S3 bucket<br/>private files)]
     E[Resend<br/>email]
-    L[Gemini / Groq<br/>questions, scoring, voice]
+    L[Gemini / Groq]
+    GH[GitHub API]
 
     R --> N
     C --> N
@@ -34,21 +42,24 @@ flowchart LR
     A --> RD
     A --> S
     A --> E
-    A --> L
-    A -- "X-Api-Key" --> G
+    A -- "HTTPS + X-Api-Key" --> I
+    A -- "HTTPS + X-Api-Key" --> G
+    I --> L
+    G --> L
+    G --> GH
     E -- "bounce webhook" --> A
 ```
 
 | Service | Code | Hosted on | Role |
 |:--|:--|:--|:--|
 | Frontend | `frontend/` (Next.js 16, React 19) | Vercel | Pages for recruiters and candidates. Forwards `/api/*` to the backend. |
-| Backend API | `backend/` (FastAPI, Python 3.13) | Render | All business logic, authentication, storage and email. |
-| GitAnalyser | `aiml/GitAnalyser/` (FastAPI) | Railway | Analyses a candidate's GitHub repository with Gemini. Called only by the backend. |
-| Database | MongoDB through Beanie | MongoDB Atlas | All application data. |
+| Backend API | `backend/` (FastAPI, Python 3.13) | Render `recruit-ai-api` | Business logic, authentication, data, storage, email. |
+| Interview AI | `ai-ml/interview-ai/` (FastAPI, Python 3.13) | Render `recruit-ai-interview` | Questions, follow-ups, scoring, fit screening, résumé reading, voice, face and phone detection. Stateless. |
+| Git analyzer | `ai-ml/git-analyzer/` (FastAPI, Python 3.11) | Render `recruit-ai-git-analyzer` | Analyses a candidate's GitHub repository with Gemini. |
+| Database | MongoDB through Beanie | MongoDB Atlas | All application data. Only the backend connects. |
 | Redis | | Render | Shared rate-limit counters across workers. |
-| Object storage | boto3 | AWS S3 or any S3-compatible store | Submissions, résumés, logos, interview snapshots. |
+| Object storage | boto3 | AWS S3 or any S3-compatible store | Submissions, résumés, logos, interview snapshots. Only the backend connects. |
 | Email | httpx → Resend API | Resend | Transactional email. |
-| AI | httpx → Gemini, Groq | Google, Groq | Interview questions, follow-ups, scoring, fit screening, speech. |
 
 ## Frontend and backend communication
 
@@ -86,20 +97,21 @@ only completes in the browser that started it.
 
 ```
 backend/app/
-├── main.py            App, CORS, security headers, routers, /health
+├── main.py            App, CORS, security headers, request IDs, routers, /health
 ├── config.py          Every setting, with production start-up checks
 ├── db.py              MongoDB connection, indexes, background migrations
 ├── routers/           HTTP endpoints, one module per area
-├── services/          Business logic: auth, email, storage, AI, voice, résumé,
-│                      repository analysis, rate limits, audit, cascade deletes
-├── models/
-│   ├── documents.py   MongoDB documents (Beanie) and enums
-│   └── schemas.py     Request and response models (Pydantic)
-└── assets/            ONNX models for face and phone detection
+├── services/          Business logic: auth, email, storage, résumé queue,
+│                      rate limits, audit, notifications, cascade deletes
+├── integrations/      HTTP clients for the AI/ML services (no AI code)
+└── models/
+    ├── documents.py   MongoDB documents (Beanie) and enums
+    └── schemas.py     Request and response models (Pydantic)
 ```
 
 Routers validate input and check access; services hold the logic. Each module
-logs through Python `logging`, as JSON lines outside development.
+logs through Python `logging`, as JSON lines outside development, tagged with
+the request's `X-Request-ID`.
 
 ## Data
 
@@ -129,10 +141,11 @@ applied ──▶ task_sent ──▶ submitted ──(recruiter invites)──�
 ```
 
 1. The candidate applies through the drive's public link with a résumé. The
-   résumé's contact details are scrubbed and it is parsed in the background.
+   interview AI service reads it and scrubs contact details; it is parsed in
+   the background.
    They are emailed the task and a private status link.
 2. They submit work (a file, a GitHub link or both) before the deadline.
-3. If the submission has a GitHub link and GitAnalyser is configured, the
+3. If the submission has a GitHub link and the git analyzer is configured, the
    repository is analysed first. Then an AI fit screen scores the application.
    Screening never rejects anyone.
 4. A recruiter invites the candidate to interview, or the drive's "invite good
@@ -155,9 +168,10 @@ skipped.
   faster-whisper). An answer is sent after a pause in speech. Typing always
   works.
 - **Integrity signals:** after a consent screen, the page takes camera and
-  screen snapshots at random moments, not continuous video. The backend
-  counts faces (OpenCV YuNet) and looks for phones (NanoDet-Plus) locally; the
-  images are never sent to an AI provider. Tab switches, leaving fullscreen
+  screen snapshots at random moments, not continuous video. The interview AI
+  service counts faces (OpenCV YuNet) and looks for phones (NanoDet-Plus) on
+  its own CPU and re-encodes the image without metadata; the images are never
+  sent to a model provider. Tab switches, leaving fullscreen
   and extra screens are recorded. All of these are flags for a person to
   review, never an automatic decision.
 - **Prompt injection:** candidate text is passed to the model as data, with
@@ -170,7 +184,7 @@ every `OUTBOX_SWEEP_INTERVAL_SECONDS` (60 by default) and:
 
 - retries queued email,
 - closes drives whose deadline has passed,
-- starts and polls GitAnalyser jobs,
+- starts and polls git analyzer jobs,
 - runs fit screens that are still pending,
 - parses résumés that are still pending, and deletes expired résumé files.
 
@@ -202,13 +216,59 @@ Recipient addresses are masked in logs.
 - Reads use presigned GET links that expire after five minutes. The bucket
   never needs public access.
 
-## Repository analysis (GitAnalyser)
+## AI/ML services
 
-`backend/app/services/repo_analysis.py` calls GitAnalyser at `AI_SERVICE_URL`
-with `X-Api-Key: GITANALYSER_API_KEY`. It never raises: if GitAnalyser is
-down or slow, screening continues without it after at most three attempts or
-30 minutes. GitAnalyser clones nothing; it reads the repository through the
-GitHub API and stores its results in a local SQLite database.
+All AI and ML code lives in `ai-ml/`; see [ai-ml/README.md](../ai-ml/README.md).
+
+**Boundaries.** The backend owns data, identity and decisions; it never holds
+a model key, prompt or ML package. The AI services own prompts, model calls,
+parsing of model output and local inference. They have no database access and
+store nothing, apart from the git analyzer's analysis cache. The backend sends
+only what a model needs: role details, skills, submission notes and parsed
+résumé facts, never a name or email.
+
+**Communication.** `backend/app/integrations/interview_ai.py` and
+`git_analyzer.py` call the services over HTTPS with `X-Api-Key` and the
+current `X-Request-ID`. The contracts are versioned (`/v1/...` for interview AI)
+and listed in [API.md](API.md#internal-ai-services). The services fail closed:
+without a key they refuse calls unless `ENVIRONMENT` is `development`.
+
+**When a service is down.** Every client call returns `None` on a refused
+connection (retried once), timeout, error status or malformed reply, and the
+backend falls back:
+
+| Feature | Without interview AI |
+|:--|:--|
+| Interview questions | Fixed question set |
+| Follow-ups | None |
+| Scoring | Completion score |
+| Fit screening | Not a fit by default, reason "AI check unavailable; review manually." |
+| Voice | Text on screen; the candidate types |
+| Résumé | Application accepted, original file kept, marked unreadable |
+| Snapshots | Not stored (only the service strips EXIF); upload returns `503` |
+
+Without the git analyzer, screening waits for it for at most three attempts or
+30 minutes, then runs without repository insight.
+
+**Free-plan cold starts.** Free Render instances sleep after 15 minutes idle
+and take about a minute to wake. The backend pings the interview AI's
+`/health` when an apply or interview page opens, so it is usually awake by the
+first real call.
+
+## Deployment
+
+```mermaid
+flowchart TB
+    GH[GitHub main] -->|every push| V[Vercel: frontend]
+    GH -->|backend/**| API[Render: recruit-ai-api]
+    GH -->|ai-ml/interview-ai/**| IA[Render: recruit-ai-interview]
+    GH -->|ai-ml/git-analyzer/**| GA[Render: recruit-ai-git-analyzer]
+```
+
+`render.yaml` defines the three Render services and Redis. Each has its own
+root directory and build filter, so a change in one folder rebuilds only that
+service. Vercel builds the frontend on every push unless its "skip deployments
+when the root directory is unchanged" project setting is turned on. Step-by-step setup is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Security
 

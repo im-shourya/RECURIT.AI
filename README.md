@@ -83,7 +83,7 @@ and fit screening are advice for a recruiter, never a decision.
   advisory keyword match and interview context. It never ranks or screens
   anyone.
 - **Repository analysis:** a submitted GitHub repository is analysed by the
-  GitAnalyser service before screening, when it is configured.
+  git analyzer service before screening, when it is configured.
 - **Fit screening:** an AI fit screen scores each submission against the role.
   An optional per-drive setting invites strong fits to interview
   automatically. Screening never rejects anyone.
@@ -132,8 +132,9 @@ and fit screening are advice for a recruiter, never a decision.
 | Area | Today |
 |:--|:--|
 | AI scores | Advisory and can be wrong. Without a Gemini or Groq key they fall back to a completion count. |
+| Free-plan AI services | The AI services sleep after 15 minutes idle and take about a minute to wake. A call that arrives first gets the non-AI fallback (fixed questions, typed answers). |
 | Self-hosted voice | Needs about 800MB of RAM, so it does not fit 512MB hosts such as Render's free plan. Use the Gemini and Groq voice there. |
-| Repository analysis | Needs the separate GitAnalyser service. Its results are stored on the container's disk and are lost on redeploy ([#115](https://github.com/im-shourya/RECURIT.AI/issues/115)). |
+| Repository analysis | Needs the git analyzer service. Its results are stored on the container's disk and are lost on redeploy ([#115](https://github.com/im-shourya/RECURIT.AI/issues/115)). |
 | Interview media | No captions on interview audio yet ([#180](https://github.com/im-shourya/RECURIT.AI/issues/180)). |
 | Recordings | `GET /api/applicants/{id}/recording-file` serves video from older interviews only; interviews now use snapshots. |
 
@@ -151,41 +152,50 @@ demo video are committed to the repository yet.
 |:--|:--|
 | Languages | TypeScript, Python 3.13 |
 | Frontend | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui on Radix UI, Framer Motion, Recharts, lucide-react |
-| Backend | FastAPI, Pydantic v2, Beanie ODM on Motor, PyJWT, bcrypt, pyotp, boto3, httpx |
+| Backend | FastAPI, Pydantic v2, Beanie ODM on Motor, PyJWT, bcrypt, pyotp, boto3, httpx (no ML packages) |
 | Database | MongoDB (Atlas in production); Redis for shared rate limits |
 | File storage | Amazon S3 or any S3-compatible store (Cloudflare R2, MinIO) |
 | Email | Resend |
-| AI | Google Gemini (questions, scoring, speech) with Groq as the fallback (text, Whisper transcription); OpenCV with YuNet and NanoDet-Plus models for local face and phone detection |
-| Repository analysis | GitAnalyser: a separate FastAPI service using Gemini, SQLite and the GitHub API |
-| Hosting | Vercel (frontend), Render (API and Redis), Railway (GitAnalyser) |
+| AI/ML (`ai-ml/`) | Interview AI service: Google Gemini (questions, scoring, speech) with Groq as the fallback (text, Whisper transcription), OpenCV with YuNet and NanoDet-Plus for face and phone detection, pypdf and python-docx for résumés |
+| Repository analysis | Git analyzer service: FastAPI with Gemini, SQLite and the GitHub API |
+| Hosting | Vercel (frontend); Render (API, Redis, and the two AI services, each its own web service) |
 | CI/CD | GitHub Actions: tests, lint, build, PR-title checks and automatic releases |
 | Monitoring | Sentry (optional) and structured JSON logs |
 
 ## Architecture
 
+Three layers, each deployed independently: the **frontend** (Vercel), the
+**backend** API (Render), and the **AI/ML services** in `ai-ml/` (two more
+Render services). The backend holds no model, prompt or ML package.
+
 ```mermaid
 flowchart LR
     B[Browser] --> N[Next.js on Vercel]
-    N -- "/api/* rewrite" --> A[FastAPI on Render]
+    N -- "/api/* rewrite" --> A[Backend API on Render]
     A --> M[(MongoDB Atlas)]
     A --> R[(Redis)]
     A --> S[(S3 bucket)]
     A --> E[Resend]
-    A --> L[Gemini / Groq]
-    A -- "X-Api-Key" --> G[GitAnalyser on Railway]
+    A -- "HTTPS + X-Api-Key" --> I[interview-ai on Render]
+    A -- "HTTPS + X-Api-Key" --> G[git-analyzer on Render]
+    I --> L[Gemini / Groq]
+    G --> L
 ```
 
 - The browser calls `/api/*` on the frontend's own origin, and Next.js
   forwards it to the API. That keeps the session cookie first-party. Calls
-  that carry files or audio go straight to the API.
+  that carry files or audio go straight to the API. Browsers never call the
+  AI services.
 - The API owns all logic and data. It stores documents in MongoDB, files as
   private S3 objects read through five-minute signed links, and queues email
   in a database outbox that a background sweeper retries.
+- The API calls the AI services through `backend/app/integrations/`. If one is
+  down or asleep, the call returns nothing and the API uses its non-AI path.
 - The sweeper also drives repository analysis, pending fit screens and résumé
-  clean-up, so no separate worker service is needed.
+  parsing, so no separate worker service is needed.
 
-Full detail, including sessions, data model, interview flow and security
-controls: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Full detail, including service boundaries, sessions, data model, interview
+flow and security controls: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Project structure
 
@@ -207,29 +217,32 @@ RECURIT.AI/
 │   ├── proxy.ts                Redirects signed-out visitors away from /dashboard
 │   └── next.config.mjs         Security headers and the /api rewrite
 │
-├── backend/                    FastAPI API (deployed to Render)
+├── backend/                    FastAPI API (Render), no AI/ML code
 │   ├── app/
 │   │   ├── main.py, config.py  App setup and every setting
 │   │   ├── routers/            auth, oauth, drives, applicants, applicant_admin,
 │   │   │                       interviews, analytics, audit, team,
 │   │   │                       notifications, webhooks
 │   │   ├── services/           Business logic: auth, email and outbox, storage,
-│   │   │                       résumé, repository analysis, interview AI, voice,
-│   │   │                       face and phone detection, rate limits, audit,
-│   │   │                       cascade deletes
-│   │   ├── models/             MongoDB documents and API schemas
-│   │   └── assets/             ONNX models (YuNet, NanoDet-Plus)
+│   │   │                       résumé queue, rate limits, audit, cascade deletes
+│   │   ├── integrations/       HTTP clients for the AI/ML services
+│   │   └── models/             MongoDB documents and API schemas
 │   ├── scripts/                One-off PostgreSQL → MongoDB migration
 │   ├── tests/                  pytest suite
 │   ├── requirements.txt        Runtime dependencies (pinned)
-│   ├── requirements-dev.txt    Test dependencies
-│   └── requirements-voice.txt  Optional self-hosted voice
+│   └── requirements-dev.txt    Test dependencies
 │
-├── aiml/GitAnalyser/           Repository-analysis service (deployed to Railway)
+├── ai-ml/                      All AI/ML code, as independent services
+│   ├── interview-ai/           Questions, scoring, screening, résumés, voice,
+│   │                           face and phone detection (Render)
+│   │   ├── app/                FastAPI service
+│   │   ├── artifacts/          ONNX models (YuNet, NanoDet-Plus) and MODELS.md
+│   │   └── tests/              pytest suite
+│   └── git-analyzer/           Repository analysis (Render)
 ├── docs/                       Architecture, API, deployment, environment
 ├── .github/                    CI, PR-title check, release workflow, PR template
 ├── docker-compose.yml          Local MongoDB and Redis
-├── render.yaml                 Render blueprint for the API and Redis
+├── render.yaml                 Render blueprint: API, both AI services, Redis
 ├── CHANGELOG.md · CONTRIBUTING.md · SECURITY.md
 └── LICENSE · THIRD_PARTY_NOTICES.md
 ```
@@ -241,7 +254,7 @@ RECURIT.AI/
 | Tool | Version | Notes |
 |:--|:--|:--|
 | Node.js | 20.9 or newer | Required by Next.js 16. npm is the package manager. |
-| Python | 3.13 | Used in CI and on Render. GitAnalyser uses 3.11. |
+| Python | 3.13 | Backend and interview AI. The git analyzer uses 3.11. |
 | MongoDB | 7 | Through Docker (below) or a free MongoDB Atlas cluster. |
 | Docker | any recent | Optional, for local MongoDB and Redis. |
 
@@ -303,10 +316,15 @@ Resend account's address, and register with that address. Or
 configure Google or GitHub sign-in ([docs/ENVIRONMENT.md](docs/ENVIRONMENT.md#sessions-and-sign-in)).
 Then complete the organisation profile and create a drive.
 
-### 5. GitAnalyser (optional)
+### 5. AI services (optional)
 
-See [aiml/GitAnalyser/README.md](aiml/GitAnalyser/README.md). Point the API at
-it with `AI_SERVICE_URL` and a shared `GITANALYSER_API_KEY`.
+Without them the app works with fixed questions, typed answers and a
+completion score. To run them, see
+[ai-ml/interview-ai](ai-ml/interview-ai/README.md#run-locally) (port 8002) and
+[ai-ml/git-analyzer](ai-ml/git-analyzer/README.md) (port 8001), then set
+`INTERVIEW_AI_URL`, `GIT_ANALYZER_URL` and `GIT_ANALYZER_API_KEY` in
+`backend/.env`. Model keys (`GEMINI_API_KEY`, `GROQ_API_KEY`) go in the AI
+services' `.env` files, never the backend's.
 
 ## Environment variables
 
@@ -316,7 +334,8 @@ Each service has a commented template. Copy it and fill in what you need:
 |:--|:--|:--|
 | Backend | `backend/.env.example` | `backend/.env` |
 | Frontend | `frontend/.env.example` | `frontend/.env.local` |
-| GitAnalyser | `aiml/GitAnalyser/.env.example` | `aiml/GitAnalyser/.env` |
+| Interview AI | `ai-ml/interview-ai/.env.example` | `ai-ml/interview-ai/.env` |
+| Git analyzer | `ai-ml/git-analyzer/.env.example` | `ai-ml/git-analyzer/.env` |
 
 The most important ones:
 
@@ -330,8 +349,9 @@ The most important ones:
 | `CORS_ALLOWED_ORIGINS` | Backend | | Exact frontend origins |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Backend | Key: yes | Email delivery |
 | `S3_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Backend | Keys: yes | File storage |
-| `GEMINI_API_KEY`, `GROQ_API_KEY` | Backend | Yes | Interview AI and voice |
-| `AI_SERVICE_URL`, `GITANALYSER_API_KEY` | Backend | Key: yes | Repository analysis |
+| `INTERVIEW_AI_URL`, `INTERVIEW_AI_API_KEY` | Backend | Key: yes | Where the interview AI service is, and its shared key |
+| `GIT_ANALYZER_URL`, `GIT_ANALYZER_API_KEY` | Backend | Key: yes | Where the git analyzer is, and its shared key |
+| `GEMINI_API_KEY`, `GROQ_API_KEY` | AI services | Yes | Model providers; only the AI services hold them |
 | `NEXT_PUBLIC_API_URL` | Frontend | | API URL, read at build time |
 | `NEXT_PUBLIC_APP_URL` | Frontend | | Public site URL for metadata |
 
@@ -391,13 +411,12 @@ outside production.
 | Part | Host | How |
 |:--|:--|:--|
 | Frontend | Vercel | Import with root directory `frontend`; set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_APP_URL`. |
-| API and Redis | Render | Create a Blueprint from `render.yaml`; fill in the `sync: false` values. |
-| GitAnalyser | Railway | Service with root `aiml/GitAnalyser`, using `railway.json`. |
+| API, AI services and Redis | Render | One Blueprint from `render.yaml` creates `recruit-ai-api`, `recruit-ai-interview` and `recruit-ai-git-analyzer` (each with its own root folder and build filter) and Redis; fill in the `sync: false` values. |
 | Database | MongoDB Atlas | Connection string in `MONGODB_URL`. |
 | Files | AWS S3 | Private bucket, IAM user limited to it, 60-day expiry on `snapshots/`. |
 | Email | Resend | Verified sending domain, API key, webhook for bounces and complaints. |
 
-Merges to `main` deploy automatically to Vercel and Render, and the release
+Merges to `main` deploy to Vercel, and each Render service rebuilds only when its own folder changed. The release
 workflow tags a version. Step-by-step setup for every service, the S3 IAM
 policy, CI/CD and rollback: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -405,12 +424,15 @@ policy, CI/CD and rollback: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 | Suite | Command | Covers |
 |:--|:--|:--|
-| Backend | `cd backend && python -m pytest -q` | API routes, organisation isolation, roles, auth and two-factor, rate limits, uploads, email outbox, interview flow, résumé parsing, snapshot detection |
+| Backend | `cd backend && python -m pytest -q` | API routes, organisation isolation, roles, auth and two-factor, rate limits, uploads, email outbox, interview flow, résumé queue, the AI clients and their fallbacks |
+| Interview AI | `cd ai-ml/interview-ai && pytest` | Prompts and parsing, provider fallback, résumé reading and scrubbing, face and phone detection, model checksums, the HTTP API |
+| Contract | see [backend/README.md](backend/README.md#tests) | The backend client against a running interview AI service |
 | Frontend | `cd frontend && npm test` | Voice-activity detection for spoken answers |
-| GitAnalyser | `cd aiml/GitAnalyser && pytest` | API endpoints, auth, CORS, GitHub client |
+| Git analyzer | `cd ai-ml/git-analyzer && pytest --no-cov` | API endpoints, auth, CORS, GitHub client |
 
-All backend and frontend suites must pass; CI runs them, with lint and the
-production build, on every pull request.
+CI runs every suite, the frontend lint and the production build on every pull
+request. The backend job installs only backend packages, which proves the API
+runs without ML dependencies.
 
 Limitations:
 
@@ -420,9 +442,8 @@ Limitations:
 - External services (S3, Resend, Gemini, Groq, GitHub) are mocked. Test them
   against real accounts before a release.
 - There are no browser end-to-end tests yet.
-- GitAnalyser's `pytest.ini` requires 70% coverage, which the suite does not
-  reach yet; run `pytest --no-cov` to run the tests alone. CI does not run
-  this suite.
+- The git analyzer's `pytest.ini` requires 70% coverage, which the suite does
+  not reach yet, so CI runs it with `--no-cov`.
 
 ## Security
 
@@ -485,7 +506,7 @@ RECRUIT.AI is built on the work of these projects and services, among others:
 - **Services:** [MongoDB Atlas](https://www.mongodb.com/atlas),
   [Resend](https://resend.com/), [Google Gemini](https://ai.google.dev/),
   [Groq](https://groq.com/), [Vercel](https://vercel.com/),
-  [Render](https://render.com/), [Railway](https://railway.com/)
+  [Render](https://render.com/)
 
 The full list, with versions and licences, is in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

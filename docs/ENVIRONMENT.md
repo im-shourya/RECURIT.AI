@@ -7,10 +7,11 @@ commented templates:
 |:--|:--|:--|:--|
 | Backend API | `backend/.env.example` | `backend/.env` | `backend/app/config.py` |
 | Frontend | `frontend/.env.example` | `frontend/.env.local` | Next.js, at build time |
-| GitAnalyser | `aiml/GitAnalyser/.env.example` | `aiml/GitAnalyser/.env` | `os.getenv` in the service |
+| Interview AI | `ai-ml/interview-ai/.env.example` | `ai-ml/interview-ai/.env` | `ai-ml/interview-ai/app/config.py` |
+| Git analyzer | `ai-ml/git-analyzer/.env.example` | `ai-ml/git-analyzer/.env` | `os.getenv` in the service |
 
 `.env` and `.env*.local` are ignored by git. Never commit real values. In
-production, set them in the Render, Vercel and Railway dashboards.
+production, set them in the Render and Vercel dashboards.
 
 **Sensitive** marks a value that grants access to data or an account. Keep it
 out of the code, logs, screenshots and frontend variables.
@@ -94,32 +95,18 @@ works.
 | `AWS_SECRET_ACCESS_KEY` | empty | **Yes** | Its secret key. |
 | `S3_ENDPOINT_URL` | empty | | Endpoint for R2, MinIO or another S3-compatible store. Empty uses AWS. |
 
-### Interview AI and voice
+### AI/ML services
 
-With neither Gemini nor Groq configured, interviews use a fixed question set
-and a completion score.
+The backend holds no model keys. It calls the two services in `ai-ml/` over
+HTTP; their own settings are listed [below](#interview-ai-ai-mlinterview-aienv).
 
 | Variable | Default | Sensitive | Description |
 |:--|:--|:--|:--|
-| `GEMINI_API_KEY` | empty | **Yes** | Gemini: questions, scoring, follow-ups, screening and speech. Tried first. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | | Gemini text model. |
-| `GEMINI_TTS_MODEL` | `gemini-2.5-flash-preview-tts` | | Gemini speech model. |
-| `GEMINI_TTS_VOICE` | `Kore` | | Gemini voice. |
-| `GROQ_API_KEY` | empty | **Yes** | Groq: fallback for text, and Whisper transcription. |
-| `GROQ_MODEL` | `openai/gpt-oss-20b` | | Groq text model. |
-| `GROQ_STT_MODEL` | `whisper-large-v3-turbo` | | Groq speech-to-text model. |
-| `LOCAL_VOICE` | `false` | | Use self-hosted faster-whisper and Kokoro first. Needs `requirements-voice.txt` and about 800MB of RAM. |
-| `LOCAL_STT_MODEL` | `base` | | faster-whisper model size. |
-| `LOCAL_TTS_VOICE` | `af_heart` | | Kokoro voice. |
-| `VOICE_MODEL_DIR` | `~/.cache/recruit-voice` | | Where local voice models are downloaded. |
+| `INTERVIEW_AI_URL` | empty | | Base URL of the interview AI service, e.g. `https://recruit-ai-interview.onrender.com`. Empty turns AI interviews off: fixed questions, typed answers, completion score. |
+| `INTERVIEW_AI_API_KEY` | empty | **Yes** | Sent as `X-Api-Key`. Must equal that service's `INTERVIEW_AI_API_KEY`. |
+| `GIT_ANALYZER_URL` | `http://localhost:8001` | | Base URL of the git analyzer. The old name `AI_SERVICE_URL` still works. |
+| `GIT_ANALYZER_API_KEY` | empty | **Yes** | Sent as `X-Api-Key`; must equal that service's `GITANALYSER_API_KEY`. Empty turns repository analysis off. The old name `GITANALYSER_API_KEY` still works. |
 | `INTERVIEW_TOKEN_TTL_DAYS` | `14` | | How long an interview link stays valid. |
-
-### Repository analysis (GitAnalyser)
-
-| Variable | Default | Sensitive | Description |
-|:--|:--|:--|:--|
-| `AI_SERVICE_URL` | `http://localhost:8001` | | Base URL of the GitAnalyser service. Set it in production. |
-| `GITANALYSER_API_KEY` | empty | **Yes** | Shared secret sent as `X-Api-Key`. Must equal the GitAnalyser value. Empty turns repository analysis off. |
 
 ### Error tracking
 
@@ -140,7 +127,29 @@ rebuild (redeploy on Vercel) after changing them.
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Yes in production | Public site origin for canonical URLs, Open Graph, `robots.txt` and `sitemap.xml`. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | `support@shouryaparashar.in` | No | Support address shown in the footer. |
 
-## GitAnalyser (`aiml/GitAnalyser/.env`)
+## Interview AI (`ai-ml/interview-ai/.env`)
+
+With neither Gemini nor Groq configured, every AI answer is `null` and the
+backend uses its fallbacks.
+
+| Variable | Default | Sensitive | Description |
+|:--|:--|:--|:--|
+| `ENVIRONMENT` | `production` | | `development` or `test` allow calls without a key and show `/docs`. Anything else refuses every call until a key is set. |
+| `LOG_LEVEL` | `INFO` | | Python logging level (JSON lines). |
+| `INTERVIEW_AI_API_KEY` | empty | **Yes** | Callers must send it as `X-Api-Key`. |
+| `GEMINI_API_KEY` | empty | **Yes** | Gemini: questions, scoring, follow-ups, screening, résumé parsing and speech. Tried first. |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | | Gemini text model. |
+| `GEMINI_TTS_MODEL` | `gemini-2.5-flash-preview-tts` | | Gemini speech model. |
+| `GEMINI_TTS_VOICE` | `Kore` | | Gemini voice. |
+| `GROQ_API_KEY` | empty | **Yes** | Groq: fallback for text, and Whisper transcription. |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | | Groq text model. |
+| `GROQ_STT_MODEL` | `whisper-large-v3-turbo` | | Groq speech-to-text model. |
+| `LOCAL_VOICE` | `false` | | Use self-hosted faster-whisper and Kokoro first. Needs `requirements-voice.txt` and about 800MB of RAM. |
+| `LOCAL_STT_MODEL` | `base` | | faster-whisper model size. |
+| `LOCAL_TTS_VOICE` | `af_heart` | | Kokoro voice. |
+| `VOICE_MODEL_DIR` | `~/.cache/recruit-voice` | | Where local voice models are downloaded. |
+
+## Git analyzer (`ai-ml/git-analyzer/.env`)
 
 | Variable | Default | Sensitive | Description |
 |:--|:--|:--|:--|
@@ -150,4 +159,4 @@ rebuild (redeploy on Vercel) after changing them.
 | `GITANALYSER_API_KEY` | empty | **Yes** | Callers must send it as `X-Api-Key`. Unset, protected endpoints return `503` unless `ENVIRONMENT` is `development` or `test`. |
 | `ENVIRONMENT` | unset | | `development` or `test` allow open access without a key. |
 | `CORS_ALLOWED_ORIGINS` | empty | | Browser origins allowed to call the API, comma-separated. `*` is refused. |
-| `PORT` | `8000` | | Port when run with `python main.py`. Railway sets it, and its start command passes it to `uvicorn`. |
+| `PORT` | `8000` | | Port when run with `python main.py`. Render sets it, and its start command passes it to `uvicorn`. |
