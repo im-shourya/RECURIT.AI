@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | RECRUIT.AI',
+  description: 'How RECRUIT.AI collects, uses and protects personal data.',
 }
 
 export default function PrivacyPage() {
