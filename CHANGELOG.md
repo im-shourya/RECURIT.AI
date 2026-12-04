@@ -6,6 +6,8 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-05
+
 ### Changed
 
 - **AI/ML moved out of the backend.** All AI code now lives in `ai-ml/`, as two
@@ -215,6 +217,7 @@ The MongoDB release: the move from PostgreSQL, membership of several
 organisations, the email outbox, roles and the audit trail. Recorded in the
 pull request history up to #155.
 
+[1.1.1]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.1
 [1.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.0
 [2.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v2.1.0
 [2.0.0]: https://github.com/im-shourya/RECURIT.AI/commits/c1e7709c
