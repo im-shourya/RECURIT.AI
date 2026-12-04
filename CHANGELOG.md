@@ -23,6 +23,61 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 - Text sizes, radii, chart colours, the QR code and the global error page all
   come from the design tokens.
 
+## [1.0.0-beta.1] - 2026-12-04
+
+First public beta. Upgrade notes are at the end of this entry.
+
+### Added
+
+- **Per-candidate interview questions.** Each interview gets ten questions
+  written for that candidate. Answers receive an advisory score with a short
+  rationale; a person always makes the decision. Groq is the fallback when the
+  primary model is unavailable, and fixed questions are used when neither is
+  configured.
+- **Server voice.** Questions are spoken (Gemini text-to-speech) and answers are
+  transcribed (Groq Whisper). Optional self-hosted voice (Kokoro and
+  faster-whisper) is installed from `requirements-voice.txt` and enabled with
+  `LOCAL_VOICE=true`. Voice detection adapts to the speaker, and the next
+  question's audio is prefetched.
+- **Consent screen and integrity checks.** Candidates consent first. Random
+  camera photos and screenshots replace video recording. Faces are counted
+  locally (OpenCV YuNet, presence only, no identification). Integrity flags are
+  shown to reviewers as signals for human review, never as verdicts.
+- **AI fit screening after submission**, with an opt-in per-drive `auto_invite`
+  setting. GitHub drives now follow it too. Screening is restart-safe: the
+  outbox sweeper picks up unfinished work.
+- **Two-factor sign-in (optional).** TOTP with hashed recovery codes; secrets are
+  Fernet-encrypted at rest.
+- New settings: `TOTP_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
+  `GROQ_API_KEY`, `GROQ_MODEL`, `LOCAL_VOICE`, `LOCAL_STT_MODEL`,
+  `LOCAL_TTS_VOICE`.
+
+### Changed
+
+- **Redesigned interview room** with an animated orb for the interviewer.
+- Design and accessibility pass across the dashboard, auth, landing and
+  candidate pages.
+- A company profile is required before a drive can be created.
+- A verified email is required before a password signup creates an account.
+
+### Security
+
+- Account lockout after 5 failed sign-ins in 15 minutes.
+- Prompt-injection hardening for candidate-supplied text sent to models.
+- Pixel cap on uploaded snapshots; EXIF metadata is stripped.
+- Limits on transcription uploads.
+- Fixed races when starting and ending an interview.
+- Model files are pinned to checksums.
+
+### Upgrade notes
+
+- Existing companies must complete their profile before creating drives.
+- Set `TOTP_ENCRYPTION_KEY` once and never rotate it; changing it disables
+  every user's authenticator.
+- Add an S3 lifecycle rule that deletes `snapshots/` objects after 60 days.
+- Accounts created before #197 that never verified their email must reset their
+  password.
+
 ## [2.1.0] — 2026-10-18
 
 ### Added

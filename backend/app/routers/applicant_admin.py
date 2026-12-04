@@ -248,7 +248,7 @@ async def list_applicants(
 # later /export would be captured by the UUID route and rejected as invalid.
 # ──────────────────────────────────────────────
 # The whole file is built in memory, so it needs a ceiling. Far above any
-# single club's intake; a larger organisation can export per drive.
+# single drive's intake; a larger organisation can export per drive.
 MAX_EXPORT_ROWS = 10_000
 
 
