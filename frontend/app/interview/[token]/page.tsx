@@ -10,6 +10,15 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   AlertCircle,
   CheckCircle,
   Circle,
@@ -107,6 +116,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const [starting, setStarting] = useState(false)
   const [blocked, setBlocked] = useState('') // why the interview is paused
   const [endError, setEndError] = useState('')
+  const [confirmingEnd, setConfirmingEnd] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const meterRef = useRef<HTMLDivElement>(null)
@@ -780,15 +790,39 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const lastQuestion = messages.findLast((m) => m.role === 'ai')
   return (
     <div id="main-content" className="min-h-screen lg:h-screen bg-background flex flex-col">
-      <header className="liquid-glass-bar sticky top-0 z-10 border-b px-4 py-3 flex items-center gap-3">
-        <Badge variant="secondary" className={roundInfo.badge}>{roundInfo.name}</Badge>
-        {!CLOSING_PHASES.has(phase) && (
-          <span className="text-sm text-muted-foreground whitespace-nowrap">
-            <span className="hidden sm:inline">Question </span>
-            {Math.min(questionNo, totalQuestions || questionNo)}
-            {totalQuestions ? ` of ${totalQuestions}` : ''}
-          </span>
+      <header className="liquid-glass-bar sticky top-0 z-10 flex items-center gap-3 border-b px-4 py-3">
+        <span className="hidden text-sm font-semibold tracking-tight lg:inline">
+          RECRUIT<span className="text-link">.AI</span>
+        </span>
+        {driveName && (
+          <span className="hidden max-w-[16rem] truncate border-l border-border pl-3 text-sm text-muted-foreground lg:inline">{driveName}</span>
         )}
+        <Badge variant="secondary" className={cn('lg:ml-3', roundInfo.badge)}>{roundInfo.name}</Badge>
+
+        {/* Question progress: one segment per question */}
+        {!CLOSING_PHASES.has(phase) && (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="whitespace-nowrap text-sm text-muted-foreground">
+              <span className="hidden sm:inline">Question </span>
+              <span className="font-mono tabular-nums text-foreground">{Math.min(questionNo, totalQuestions || questionNo)}</span>
+              {totalQuestions ? <> of <span className="font-mono tabular-nums">{totalQuestions}</span></> : null}
+            </span>
+            {totalQuestions > 0 && (
+              <span className="hidden gap-1 md:flex" aria-hidden>
+                {Array.from({ length: totalQuestions }, (_, i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      'h-1 w-5 rounded-full transition-colors duration-300',
+                      i < questionNo - 1 ? 'bg-primary' : i === questionNo - 1 ? 'bg-foreground' : 'bg-muted',
+                    )}
+                  />
+                ))}
+              </span>
+            )}
+          </div>
+        )}
+
         <span
           className={cn(
             'ml-auto flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-mono tabular-nums transition-colors duration-300',
@@ -802,13 +836,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         >
           <Clock className="h-3.5 w-3.5" aria-hidden /> {formatTime(timeRemaining)}
         </span>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => confirm('End the interview now?') && endInterview()}>
-          End interview
+        {/* An in-page dialog: a native confirm() blurs the window, which the
+            integrity checks would log against the candidate. */}
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setConfirmingEnd(true)}>
+          <span className="sm:hidden">End</span>
+          <span className="hidden sm:inline">End interview</span>
         </Button>
       </header>
-      <div className="h-1 bg-muted" aria-hidden>
-        <div className="h-full bg-primary transition-[width] duration-1000 ease-linear" style={{ width: `${((totalTime - timeRemaining) / totalTime) * 100}%` }} />
-      </div>
       <p className="sr-only" aria-live="polite">
         {timeRemaining === 60 ? 'One minute remaining' : timeRemaining === 30 ? '30 seconds remaining' : ''}
       </p>
@@ -818,8 +852,18 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         <section aria-label="Interviewer" className="flex min-h-[80vh] flex-col items-center overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--highlight)] lg:min-h-0">
           <div className="flex w-full flex-1 min-h-0 flex-col items-center justify-center px-6 pt-6">
             <AiOrb state={orbState} getLevel={orbLevel} className="aspect-square w-[min(24rem,78vw,44vh)]" />
-            <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-              {orbState === 'thinking' && <Dots />}
+            <p className="flex items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-1 text-xs text-muted-foreground" aria-live="polite">
+              {orbState === 'thinking' ? (
+                <Dots />
+              ) : (
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    orbState === 'listening' ? 'bg-success animate-pulse motion-reduce:animate-none' : orbState === 'speaking' ? 'bg-foreground' : 'bg-muted-foreground',
+                  )}
+                />
+              )}
               {orbState === 'speaking'
                 ? 'Interviewer is speaking'
                 : orbState === 'thinking'
@@ -875,7 +919,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               disabled={sending || aiSpeaking || phase === 'confirm_end'}
             />
             <div className="flex items-center gap-2">
-              <p className="min-w-0 truncate text-xs text-muted-foreground">
+              <p className="min-w-0 text-xs leading-snug text-muted-foreground">
                 {!voiceSupported || voiceOff
                   ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
                   : orbState === 'speaking'
@@ -891,6 +935,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               )}
               <Button className={cn('shrink-0', listening !== 'hearing' && 'ml-auto')} size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
                 <Send className="h-4 w-4" aria-hidden /> Send
+                <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 font-mono text-2xs opacity-80 md:inline">Ctrl ↵</kbd>
               </Button>
             </div>
           </div>
@@ -949,6 +994,31 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           </section>
         </aside>
       </main>
+
+      <Dialog open={confirmingEnd} onOpenChange={setConfirmingEnd}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>End the interview now?</DialogTitle>
+            <DialogDescription>
+              Your answers so far are submitted to the hiring team. You can&apos;t come back to this interview afterwards.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Keep going</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setConfirmingEnd(false)
+                endInterview()
+              }}
+            >
+              End interview
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {blocked && (
         <div role="alertdialog" aria-modal="true" aria-labelledby="blocked-title" className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center p-4">
