@@ -16,6 +16,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
+import { Textarea } from '@/components/ui/textarea'
+import { toast } from 'sonner'
 import { api, type ApplicantStatusView } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -237,6 +239,8 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
           </Card>
         )}
 
+        <DataRights token={token} grievanceEmail={view.grievance_email} />
+
         <p className="text-center text-xs text-muted-foreground">
           Bookmark this page — it is the only link that shows your progress.
           Applied {new Date(view.applied_at).toLocaleDateString()}.
@@ -244,5 +248,110 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
       </motion.div>
       </main>
     </div>
+  )
+}
+
+
+/** Access, correction and erasure of the candidate's own data (India DPDP Act). */
+function DataRights({ token, grievanceEmail }: { token: string; grievanceEmail: string }) {
+  const [busy, setBusy] = useState('')
+  const [correction, setCorrection] = useState('')
+  const [confirmErase, setConfirmErase] = useState(false)
+  const [erased, setErased] = useState(false)
+
+  const run = async (name: string, action: () => Promise<void>) => {
+    setBusy(name)
+    try {
+      await action()
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const download = () => run('export', async () => {
+    const data = await api.exportOwnData(token)
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'my-application-data.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  })
+
+  const sendCorrection = () => run('correction', async () => {
+    await api.requestCorrection(token, correction)
+    setCorrection('')
+    toast.success('Sent to the organisation')
+  })
+
+  const erase = () => run('erase', async () => {
+    await api.eraseOwnData(token)
+    setErased(true)
+  })
+
+  if (erased) {
+    return (
+      <Card className="border-border/50">
+        <CardContent className="p-6 text-sm" role="status">
+          Your application and its data have been deleted. This link no longer works.
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <Card className="border-border/50">
+      <CardContent className="space-y-5 p-6">
+        <div>
+          <h2 className="text-sm font-medium">Your data</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            You can get a copy of your data, ask for a correction, or delete your application.
+            Questions or complaints: <a className="underline" href={`mailto:${grievanceEmail}`}>{grievanceEmail}</a>.
+          </p>
+        </div>
+
+        <Button variant="outline" size="sm" onClick={download} disabled={busy !== ''}>
+          {busy === 'export' ? <Spinner className="h-4 w-4" /> : 'Download my data'}
+        </Button>
+
+        <div className="space-y-2">
+          <label htmlFor="correction" className="text-xs font-medium">Request a correction</label>
+          <Textarea
+            id="correction"
+            value={correction}
+            maxLength={2000}
+            onChange={e => setCorrection(e.target.value)}
+            placeholder="What is wrong, and what should it say?"
+          />
+          <Button size="sm" variant="outline" onClick={sendCorrection}
+                  disabled={busy !== '' || correction.trim().length < 5}>
+            {busy === 'correction' ? <Spinner className="h-4 w-4" /> : 'Send request'}
+          </Button>
+        </div>
+
+        <div className="space-y-2 border-t border-border/50 pt-4">
+          {!confirmErase ? (
+            <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirmErase(true)}>
+              Delete my data
+            </Button>
+          ) : (
+            <div className="space-y-2" role="alert">
+              <p className="text-xs">
+                This withdraws your application and permanently deletes your data, including your
+                résumé, submission and interview. It cannot be undone.
+              </p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="destructive" onClick={erase} disabled={busy !== ''}>
+                  {busy === 'erase' ? <Spinner className="h-4 w-4" /> : 'Yes, delete everything'}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setConfirmErase(false)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }

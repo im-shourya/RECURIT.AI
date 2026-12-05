@@ -1,68 +1,111 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { LegalPage, Section } from '@/components/legal-page'
 
 export const metadata: Metadata = {
   title: 'Terms of Service | RECRUIT.AI',
-  description: 'The terms that govern use of RECRUIT.AI.',
+  description: 'The terms for organisations and candidates using RECRUIT.AI.',
 }
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-background relative selection:bg-primary/20">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/10 via-background to-background" />
-      
-      <div className="container relative z-10 px-4 py-16 mx-auto max-w-3xl space-y-8">
-        <Button variant="ghost" asChild className="mb-4 -ml-4">
-          <Link href="/">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Home
-          </Link>
-        </Button>
-        
-        <div>
-          <h1 className="text-4xl font-bold tracking-tight mb-2">Terms of Service</h1>
-          <p className="text-muted-foreground">Last updated: {new Date().toLocaleDateString()}</p>
-        </div>
-        
-        <div className="prose prose-slate dark:prose-invert max-w-none space-y-6 text-muted-foreground">
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">1. Acceptance of Terms</h2>
-            <p>
-              By accessing and using RECRUIT.AI, you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our service.
-            </p>
-          </section>
-          
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">2. Description of Service</h2>
-            <p>
-              RECRUIT.AI provides an AI-powered platform for technical recruitment, including technical task evaluations and AI-conducted interviews. We reserve the right to modify or discontinue the service at any time.
-            </p>
-          </section>
-          
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">3. User Responsibilities</h2>
-            <p>
-              When using the platform, you agree to provide accurate information and maintain the confidentiality of any interview links or tokens provided. You are responsible for all activities that occur under your applicant ID.
-            </p>
-          </section>
+    <LegalPage title="Terms of Service">
+      <Section title="1. Who these terms are with">
+        <p>
+          RECRUIT.AI is provided by Shourya Parashar, India. By using it you agree to these terms. If you
+          use it for an organisation, you confirm you may bind that organisation.
+        </p>
+      </Section>
 
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">4. Intellectual Property</h2>
-            <p>
-              The platform, including its original content, features, AI models, and functionality, are owned by RECRUIT.AI and are protected by international copyright, trademark, and other intellectual property laws.
-            </p>
-          </section>
+      <Section title="2. Where and who">
+        <p>
+          The service is offered in India only, for hiring in India, to people aged 18 or older. It is not
+          offered to candidates or organisations in the European Union, the United Kingdom or the United
+          States.
+        </p>
+      </Section>
 
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">5. Academic Integrity</h2>
-            <p>
-              For candidates, strict adherence to academic integrity is required during technical assessments and AI interviews. Any detection of malpractice will result in immediate disqualification and notification to the respective organisation.
-            </p>
-          </section>
-        </div>
-      </div>
-    </div>
+      <Section title="3. The service">
+        <p>
+          Organisations run recruitment drives: application forms, task submissions, interviews in the
+          browser and decisions. We may change or improve the service; we will not remove features an
+          organisation relies on without reasonable notice.
+        </p>
+      </Section>
+
+      <Section title="4. AI is advisory">
+        <p>
+          AI writes questions, transcribes answers and gives scores and suggestions. These can be wrong.
+          A person at the organisation makes every hiring decision and must review the evidence before
+          deciding. Integrity signals (for example a second face or a phone in a photo) are flags for a
+          person to review, never an automatic rejection. See{' '}
+          <Link href="/ai" className="underline">How AI is used</Link>.
+        </p>
+      </Section>
+
+      <Section title="5. Organisations">
+        <p>
+          You decide why and how candidate data is used for your hiring, and you are responsible for that
+          use under Indian law, including telling candidates and handling their requests. We process
+          candidate data only on your instructions under our data processing agreement. You must not use
+          the service to discriminate on grounds such as religion, caste, gender, disability, age or place
+          of birth, or for any unlawful purpose.
+        </p>
+      </Section>
+
+      <Section title="6. Candidates">
+        <p>
+          Give accurate information and do your own work. Keep your application, status and interview
+          links private: anyone with them can act on your application. If integrity signals are raised,
+          the organisation reviews them and decides.
+        </p>
+      </Section>
+
+      <Section title="7. Content and ownership">
+        <p>
+          You keep the rights in what you upload. You allow us to store and process it only to run the
+          service for the organisation concerned. Organisations own the results of their drives, including
+          AI scores and reports. The RECRUIT.AI software is ours; the AI models it uses belong to their
+          providers (see our <Link href="/subprocessors" className="underline">sub-processors</Link>) and
+          the third-party components listed in our notices belong to their owners.
+        </p>
+      </Section>
+
+      <Section title="8. Your data">
+        <p>
+          The <Link href="/privacy" className="underline">Privacy Policy</Link> explains what we collect,
+          how long we keep it and your rights.
+        </p>
+      </Section>
+
+      <Section title="9. Ending use">
+        <p>
+          Organisations can delete their account at any time; their drives and candidate data are deleted
+          with it. Candidates can delete their application from their status link. We may suspend an
+          account that breaks these terms or puts others at risk.
+        </p>
+      </Section>
+
+      <Section title="10. Liability">
+        <p>
+          The service is provided as it is, without warranties beyond those the law requires. Limits of
+          liability will be set out here after legal review. Nothing in these terms limits liability that
+          cannot be limited by law.
+        </p>
+      </Section>
+
+      <Section title="11. Law and disputes">
+        <p>
+          These terms are governed by the laws of India. Disputes are for the courts at [city to be
+          confirmed], India.
+        </p>
+      </Section>
+
+      <Section title="12. Contact">
+        <p>
+          <a className="underline" href="mailto:support@shouryaparashar.in">support@shouryaparashar.in</a>
+        </p>
+      </Section>
+    </LegalPage>
   )
 }

@@ -1,68 +1,130 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { LegalPage, Section } from '@/components/legal-page'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | RECRUIT.AI',
-  description: 'How RECRUIT.AI collects, uses and protects personal data.',
+  description: 'How RECRUIT.AI collects, uses, keeps and protects personal data.',
 }
+
+const DATA = [
+  ['Name, email, registration number, skills, domain, GitHub link', 'Your application', 'Until the organisation deletes it, you delete it, or the organisation closes its account'],
+  ['Résumé file', 'Shown to the organisation; read to match you to the role', 'Deleted 90 days after the drive closes'],
+  ['Résumé text', 'Contact details removed, then summarised by AI', 'Deleted as soon as it has been summarised'],
+  ['Task submission (files, GitHub link, notes)', 'Assessment by the organisation', 'With your application'],
+  ['Interview transcript, AI scores and reasons', 'Advisory assessment for the organisation', 'With your application'],
+  ['Interview camera photos and screenshots, face and phone counts', 'Integrity checks reviewed by a person', 'Deleted after 60 days'],
+  ['Spoken answers (audio)', 'Turned into text', 'Not stored by RECRUIT.AI'],
+  ['Repository analysis of a GitHub link you submit', 'Assessment', 'Deleted from the analysis service after 30 days; a short summary stays with your application'],
+  ['Integrity events (tab switches, leaving fullscreen)', 'Reviewed by a person', 'With your application'],
+  ['Activity log entries naming you', 'Accountability for decisions', 'Deleted after 2 years'],
+  ['Organisation accounts: name, email, password hash, two-factor secret', 'Signing in', 'Until the account is deleted'],
+]
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-background relative selection:bg-primary/20">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/10 via-background to-background" />
-      
-      <div className="container relative z-10 px-4 py-16 mx-auto max-w-3xl space-y-8">
-        <Button variant="ghost" asChild className="mb-4 -ml-4">
-          <Link href="/">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Home
-          </Link>
-        </Button>
-        
-        <div>
-          <h1 className="text-4xl font-bold tracking-tight mb-2">Privacy Policy</h1>
-          <p className="text-muted-foreground">Last updated: {new Date().toLocaleDateString()}</p>
-        </div>
-        
-        <div className="prose prose-slate dark:prose-invert max-w-none space-y-6 text-muted-foreground">
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">1. Information We Collect</h2>
-            <p>
-              When applying for a role through RECRUIT.AI, we collect information necessary for the recruitment process including your name, email address, resume references, and GitHub portfolio links. During AI interviews, we capture transcripts and potentially audio recordings, which are solely shared with the hiring organisation.
-            </p>
-          </section>
-          
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">2. How We Use It</h2>
-            <p>
-              Data is strictly used to evaluate your suitability for the recruitment drives you actively opt into. Your scores, GitHub analysis, and AI interview metrics are accessible only by the evaluating organisation. We do not sell your personal data to third parties.
-            </p>
-          </section>
-          
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">3. Data Security</h2>
-            <p>
-              We implement industry-standard security measures to ensure your data is safe. Passwords and tokens are securely hashed, and communication between our servers and your device is encrypted.
-            </p>
-          </section>
+    <LegalPage title="Privacy Policy">
+      <Section title="1. Who is responsible">
+        <p>
+          RECRUIT.AI is run by Shourya Parashar in India. For candidates, the organisation you apply to
+          decides how your data is used for its hiring (it is the data fiduciary); RECRUIT.AI processes the
+          data on its behalf. For organisation accounts, RECRUIT.AI decides how account data is used.
+        </p>
+        <p>
+          This policy is written for the Digital Personal Data Protection Act, 2023 and the Information
+          Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or
+          Information) Rules, 2011. The service is offered in India only and to people aged 18 or older.
+        </p>
+      </Section>
 
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">4. Data Retention</h2>
-            <p>
-              Hiring organisations keep an activity log of decisions made about applicants, such as invitations, selections, rejections and deletions. Each entry records the applicant&apos;s name as it was at the time, so it stays in the log even after the applicant&apos;s record is deleted. Entries are deleted automatically two years after they are written, or straight away if the organisation deletes its account.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="text-2xl font-semibold text-foreground">5. Contact Us</h2>
-            <p>
-              If you have any questions about this Privacy Policy, your data, or would like to request account deletion, please consult the organisation you applied to or contact us directly at support@shouryaparashar.in.
-            </p>
-          </section>
+      <Section title="2. What we collect, why, and how long we keep it">
+        <div className="not-prose overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-foreground">
+                <th className="py-2 pr-4">Data</th><th className="py-2 pr-4">Purpose</th><th className="py-2">Kept</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DATA.map(([data, purpose, kept]) => (
+                <tr key={data} className="border-t border-border/50 align-top">
+                  <td className="py-2 pr-4">{data}</td><td className="py-2 pr-4">{purpose}</td><td className="py-2">{kept}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
-    </div>
+        <p>
+          Passwords, two-factor secrets and interview photos are sensitive personal data under the SPDI
+          Rules. We collect them only for the purposes above.
+        </p>
+      </Section>
+
+      <Section title="3. Consent">
+        <p>
+          When you apply you confirm you are 18 or older and that you have read this policy. Before an
+          interview you choose whether to turn on your camera and microphone; you can take the interview
+          without them. We record what you agreed to and when.
+        </p>
+      </Section>
+
+      <Section title="4. AI and automated processing">
+        <p>
+          AI writes interview questions, transcribes spoken answers, and gives advisory scores and a fit
+          suggestion. A person at the organisation makes every decision. There is no emotion detection and
+          no face recognition: photos are only checked for how many faces and phones they show. See{' '}
+          <Link href="/ai" className="underline">How AI is used</Link>.
+        </p>
+      </Section>
+
+      <Section title="5. Who receives your data">
+        <p>
+          The organisation you applied to, and the service providers listed on our{' '}
+          <Link href="/subprocessors" className="underline">sub-processors page</Link>, which store or
+          process data for us under contract. Some of them process data outside India. We do not sell your
+          personal data, and we do not use it for advertising.
+        </p>
+      </Section>
+
+      <Section title="6. Your rights">
+        <p>
+          You can get a copy of your data, ask for a correction, and delete your application at any time
+          from your application status link (&ldquo;Your data&rdquo;). You can also withdraw your consent by
+          deleting your application. You may nominate someone to exercise these rights if you die or
+          become unable to. Organisation users can change or delete their account in Settings.
+        </p>
+      </Section>
+
+      <Section title="7. Grievances">
+        <p>
+          Grievance officer: Shourya Parashar,{' '}
+          <a className="underline" href="mailto:support@shouryaparashar.in">support@shouryaparashar.in</a>.
+          We reply within 30 days. If you are not satisfied, you may complain to the Data Protection Board
+          of India.
+        </p>
+      </Section>
+
+      <Section title="8. Security and breaches">
+        <p>
+          Passwords are hashed with bcrypt, two-factor secrets are encrypted, sessions use secure
+          http-only cookies, all traffic uses HTTPS, files are stored privately and shared only through
+          links that expire after five minutes, and access is limited to the organisation that owns the
+          data. If a breach affects your data, we tell the organisation, you and the Data Protection Board
+          as the law requires, and report it to CERT-In within 6 hours.
+        </p>
+      </Section>
+
+      <Section title="9. Children">
+        <p>
+          RECRUIT.AI is not for anyone under 18. If we learn we hold a child&apos;s data, we delete it.
+        </p>
+      </Section>
+
+      <Section title="10. Changes">
+        <p>
+          We change this policy when the product changes, and update the date above.
+        </p>
+      </Section>
+    </LegalPage>
   )
 }

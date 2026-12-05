@@ -50,6 +50,9 @@ const LEGAL: FooterLink[] = [
   { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms of Service', href: '/terms' },
   { label: 'Cookie Policy', href: '/cookies' },
+  { label: 'How AI is used', href: '/ai' },
+  { label: 'Sub-processors', href: '/subprocessors' },
+  { label: 'Third-party notices', href: `${REPOSITORY}/blob/main/THIRD_PARTY_NOTICES.md`, external: true },
 ]
 
 const SOCIAL = [
@@ -138,7 +141,7 @@ export function Footer() {
         {/* Bottom bar: copyright, policies, version and appearance */}
         <div className="flex flex-col gap-4 border-t py-6 text-xs text-foreground/75 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            <p>&copy; {new Date().getFullYear()} RECRUIT.AI. All rights reserved.</p>
+            <p>&copy; 2026 Shourya Parashar. RECRUIT.AI. All rights reserved.</p>
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
               {LEGAL.map((link) => (
                 <li key={link.label}>
