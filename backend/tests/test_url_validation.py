@@ -25,7 +25,7 @@ HOSTILE = [
 
 
 def _apply(github_url: str) -> ApplyRequest:
-    return ApplyRequest(name="Alex", email="alex@example.com", github_url=github_url)
+    return ApplyRequest(confirm_age=True, name="Alex", email="alex@example.com", github_url=github_url)
 
 
 @pytest.mark.parametrize("url", HOSTILE)

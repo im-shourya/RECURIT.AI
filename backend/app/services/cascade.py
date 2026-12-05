@@ -28,6 +28,7 @@ half-deleted candidate is not.
 
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
@@ -116,6 +117,32 @@ async def delete_stored_files(keys: Iterable[str]) -> int:
     if not keys:
         return 0
     return await to_thread.run_sync(_delete_all, keys)
+
+
+# Promised in the privacy policy; the S3 lifecycle rule is only a backstop.
+SNAPSHOT_RETENTION = timedelta(days=60)
+
+
+async def purge_old_snapshots(limit: int = 50) -> int:
+    """
+    Delete interview photos older than SNAPSHOT_RETENTION, files first. A row
+    whose files could not all be deleted keeps its references and is retried
+    on the next sweep. Returns the number of snapshots removed.
+    """
+    # Snapshot times are stored as UTC ISO strings, so they compare as text.
+    cutoff = (datetime.now(timezone.utc) - SNAPSHOT_RETENTION).isoformat()
+    rows = await Applicant.find(
+        {"interview.snapshots": {"$elemMatch": {"at": {"$lt": cutoff}}}}
+    ).limit(limit).to_list()
+    removed = 0
+    for row in rows:
+        old = [s for s in row.interview.snapshots if (s.get("at") or "") < cutoff]
+        if await delete_stored_files(s["key"] for s in old if s.get("key")):
+            continue
+        await Applicant.find_one(Applicant.id == row.id).update(
+            {"$pull": {"interview.snapshots": {"at": {"$lt": cutoff}}}})
+        removed += len(old)
+    return removed
 
 
 @asynccontextmanager

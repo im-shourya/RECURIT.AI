@@ -71,7 +71,8 @@ def test_no_organisation_write_is_left_unguarded():
     Catches a write endpoint added later without a role check, rather than
     relying on the list above being kept up to date.
     """
-    public_prefixes = ("/api/apply", "/api/submit", "/api/interview")
+    # Candidate routes, authorised by an unguessable link token, not a role.
+    public_prefixes = ("/api/apply", "/api/submit", "/api/interview", "/api/status")
     # Named one by one, not by prefix: /api/auth also holds organisation
     # writes (PATCH /me, the logo), and a prefix skip once hid them.
     exempt = {

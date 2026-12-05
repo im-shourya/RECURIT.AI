@@ -320,7 +320,7 @@ async def _apply_github(drive, monkeypatch, fit=True):
 
     monkeypatch.setattr(applicants_router, "send_application_email", _mail)
     bt = BackgroundTasks()
-    body = ApplyRequest(name="Gita Hub", email="gita@example.com", github_url="https://github.com/x/y")
+    body = ApplyRequest(confirm_age=True, name="Gita Hub", email="gita@example.com", github_url="https://github.com/x/y")
     await apply(drive.link_token, body, bt)
     await bt()
     stored = await Applicant.find_one(Applicant.email == "gita@example.com")

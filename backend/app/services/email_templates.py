@@ -226,7 +226,7 @@ def _layout(
               <p class="m" style="margin:0;font-family:{FONT};font-size:11px;line-height:1.7;color:{MUTED};">
                 This is a transactional message about an application you submitted,
                 so there is no subscription to cancel.<br>
-                &copy; RECRUIT.AI. All rights reserved.
+                &copy; 2026 Shourya Parashar. RECRUIT.AI. All rights reserved.
               </p>
             </td>
           </tr>

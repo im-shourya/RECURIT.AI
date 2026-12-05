@@ -50,7 +50,7 @@ def test_oversized_text_is_rejected(build):
 
 
 def _apply(**fields) -> ApplyRequest:
-    return ApplyRequest(name="Alex", email="alex@example.com", **fields)
+    return ApplyRequest(confirm_age=True, name="Alex", email="alex@example.com", **fields)
 
 
 def test_skills_are_bounded_in_count_and_length():
