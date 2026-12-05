@@ -20,7 +20,7 @@ function rgb(color: string): [number, number, number] {
   if (/^[0-9a-f]{6}$/i.test(hex)) {
     return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
   }
-  return [11, 122, 117] // the lagoon primary, if the theme value is not plain hex
+  return [150, 117, 255] // Electric Violet, if the theme value is not plain hex
 }
 
 /**
@@ -41,7 +41,8 @@ export function AiOrb({ state, getLevel }: { state: OrbState; getLevel: () => nu
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const color = getComputedStyle(canvas).getPropertyValue('--primary').trim() || '#0B7A75'
+    // Violet: the interviewer is the AI.
+    const color = getComputedStyle(canvas).getPropertyValue('--ai').trim() || '#9675FF'
     const [r0, g0, b0] = rgb(color)
 
     let frame = 0
@@ -50,7 +51,8 @@ export function AiOrb({ state, getLevel }: { state: OrbState; getLevel: () => nu
     const draw = (now: number) => {
       const dpr = window.devicePixelRatio || 1
       const size = canvas.clientWidth
-      if (canvas.width !== size * dpr) {
+      // Check both sides: a fresh canvas is 300x150, so width alone can already match.
+      if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
         canvas.width = canvas.height = size * dpr
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

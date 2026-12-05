@@ -29,9 +29,9 @@ import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer
 import { useSnapshots } from './useSnapshots'
 
 const ROUNDS: Record<string, { name: string; badge: string }> = {
-  intro: { name: 'Introduction', badge: 'bg-primary/10 text-link border-primary/20' },
-  project: { name: 'Project', badge: 'bg-indigo/10 text-indigo border-indigo/20' },
-  domain: { name: 'Domain knowledge', badge: 'bg-cyan/10 text-cyan border-cyan/20' },
+  intro: { name: 'Introduction', badge: 'bg-primary-subtle border-primary/20' },
+  project: { name: 'Project', badge: 'bg-ai-subtle border-ai/20' },
+  domain: { name: 'Domain knowledge', badge: 'bg-info/12 text-info border-info/20' },
   closing: { name: 'Wrap-up', badge: 'bg-muted text-muted-foreground border-border' },
 }
 // After the last question: replies are noted for the hiring team, not answers.
@@ -57,7 +57,7 @@ function CheckRow({ ok, label, hint }: { ok: boolean | null; label: string; hint
   return (
     <li className="flex items-start gap-3 py-2">
       {ok === true ? (
-        <CheckCircle className="h-5 w-5 text-cyan shrink-0" aria-hidden />
+        <CheckCircle className="h-5 w-5 text-success shrink-0" aria-hidden />
       ) : ok === false ? (
         <XCircle className="h-5 w-5 text-rose shrink-0" aria-hidden />
       ) : (
@@ -668,7 +668,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 aria-valuenow={0}
                 className="h-2 rounded-full bg-muted overflow-hidden"
               >
-                <div ref={meterRef} className="h-full bg-cyan transition-[width] duration-75" style={{ width: 0 }} />
+                <div ref={meterRef} className="h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
               </div>
             </div>
           </div>
@@ -755,7 +755,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     return shell(
       <Card className="w-full max-w-lg border-border/50">
         <CardContent className="p-8 text-center space-y-3">
-          <CheckCircle className="h-12 w-12 text-cyan mx-auto" aria-hidden />
+          <CheckCircle className="h-12 w-12 text-success mx-auto" aria-hidden />
           <h1 className="text-2xl font-bold">Interview complete</h1>
           <p className="text-muted-foreground text-sm">
             You answered{' '}
@@ -779,7 +779,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const roundInfo = ROUNDS[round] ?? ROUNDS.intro
   return (
     <div id="main-content" className="min-h-screen lg:h-screen bg-background flex flex-col">
-      <header className="border-b border-border/60 px-4 py-3 flex items-center gap-3">
+      <header className="liquid-glass-bar sticky top-0 z-10 border-b px-4 py-3 flex items-center gap-3">
         <Badge variant="secondary" className={roundInfo.badge}>{roundInfo.name}</Badge>
         {!CLOSING_PHASES.has(phase) && (
           <span className="text-sm text-muted-foreground whitespace-nowrap">
@@ -788,15 +788,25 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             {totalQuestions ? ` of ${totalQuestions}` : ''}
           </span>
         )}
-        <span className="ml-auto flex items-center gap-2 text-sm font-mono" aria-label={`Time remaining ${formatTime(timeRemaining)}`}>
-          <Clock className="h-4 w-4" aria-hidden /> {formatTime(timeRemaining)}
+        <span
+          className={cn(
+            'ml-auto flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-mono tabular-nums transition-colors duration-300',
+            timeRemaining <= 30
+              ? 'bg-destructive-subtle border-destructive/30'
+              : timeRemaining <= 60
+                ? 'bg-warning-subtle border-warning/30'
+                : 'border-border bg-card text-foreground',
+          )}
+          aria-label={`Time remaining ${formatTime(timeRemaining)}`}
+        >
+          <Clock className="h-3.5 w-3.5" aria-hidden /> {formatTime(timeRemaining)}
         </span>
         <Button variant="outline" size="sm" className="shrink-0" onClick={() => confirm('End the interview now?') && endInterview()}>
           End interview
         </Button>
       </header>
       <div className="h-1 bg-muted" aria-hidden>
-        <div className="h-full bg-primary transition-[width]" style={{ width: `${((totalTime - timeRemaining) / totalTime) * 100}%` }} />
+        <div className="h-full bg-primary shadow-[0_0_12px_var(--primary)] transition-[width] duration-1000 ease-linear" style={{ width: `${((totalTime - timeRemaining) / totalTime) * 100}%` }} />
       </div>
       <p className="sr-only" aria-live="polite">
         {timeRemaining === 60 ? 'One minute remaining' : timeRemaining === 30 ? '30 seconds remaining' : ''}
@@ -804,7 +814,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
       <main className="flex-1 grid gap-4 p-4 lg:grid-cols-2 min-h-0">
         {/* Left: the conversation */}
-        <section className="order-2 lg:order-1 flex flex-col min-h-0 rounded-2xl border border-border/60 bg-card">
+        <section className="order-2 lg:order-1 flex flex-col min-h-0 rounded-2xl border border-border bg-card shadow-[var(--highlight)]">
           <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3">
             <h2 className="text-sm font-semibold">Conversation</h2>
             <Button variant="ghost" size="sm" className="ml-auto" onClick={replay} aria-label="Replay question">
@@ -813,14 +823,14 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           </div>
           <ol className="flex-1 overflow-y-auto space-y-4 px-5 py-4 text-sm" aria-label="Conversation transcript" aria-live="polite">
             {messages.map((m, i) => (
-              <li key={i} className={cn('flex', m.role === 'user' && 'justify-end')}>
+              <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
                 <div
                   className={cn(
                     'max-w-[85%] rounded-2xl px-4 py-3 leading-relaxed',
-                    m.role === 'ai' ? 'bg-muted rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
+                    m.role === 'ai' ? 'border border-border bg-secondary rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
                   )}
                 >
-                  <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
+                  <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-ai' : 'opacity-80')}>
                     {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
                   </span>
                   {m.text}
@@ -829,7 +839,9 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             ))}
             {listening === 'transcribing' && (
               <li className="flex justify-end">
-                <div className="rounded-2xl rounded-tr-md bg-primary/10 px-4 py-3 text-muted-foreground">Writing down your answer…</div>
+                <div className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-4 py-3 text-muted-foreground">
+                  <Dots /> Writing down your answer…
+                </div>
               </li>
             )}
             <li ref={chatEnd} aria-hidden />
@@ -876,9 +888,10 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
         {/* Right: the interviewer and you */}
         <aside className="order-1 lg:order-2 flex flex-col gap-4 min-h-0">
-          <div className="relative flex flex-1 min-h-0 flex-col items-center justify-center rounded-2xl border border-border/60 bg-card px-6 py-6">
+          <div className="relative flex flex-1 min-h-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card bg-[radial-gradient(60%_55%_at_50%_42%,var(--ai-subtle),transparent_75%)] px-6 py-6 shadow-[var(--highlight)]">
             <AiOrb state={orbState} getLevel={orbLevel} />
-            <p className="mt-2 text-sm font-medium" aria-live="polite">
+            <p className="mt-2 flex items-center gap-2 text-sm font-medium" aria-live="polite">
+              {orbState === 'thinking' && <Dots />}
               {orbState === 'speaking'
                 ? 'Interviewer is speaking'
                 : orbState === 'thinking'
@@ -901,10 +914,10 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                       : 'Speak naturally. Your answer sends after a 4-second pause.'}
             </p>
           </div>
-          <div className="relative aspect-video w-full shrink-0 self-center overflow-hidden rounded-2xl border border-border/60 bg-muted lg:h-[32vh] lg:w-auto">
+          <div className="relative aspect-video w-full shrink-0 self-center overflow-hidden rounded-2xl border border-border bg-muted lg:h-[32vh] lg:w-auto">
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
             <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
-              <span className="h-2 w-2 rounded-full bg-rose" aria-hidden /> Live
+              <span className="h-2 w-2 rounded-full bg-destructive shadow-[0_0_6px_var(--destructive)]" aria-hidden /> Live
             </span>
             <div
               role="meter"
@@ -914,7 +927,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               aria-valuenow={0}
               className="absolute bottom-3 left-3 right-3 h-1.5 rounded-full bg-background/60 overflow-hidden"
             >
-              <div ref={meterRef} className="h-full bg-primary transition-[width] duration-75" style={{ width: 0 }} />
+              <div ref={meterRef} className="h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
             </div>
           </div>
           <p className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -943,5 +956,16 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         </div>
       )}
     </div>
+  )
+}
+
+/** Three violet dots that pulse in turn while the interviewer works. */
+function Dots() {
+  return (
+    <span className="flex gap-1" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="size-1.5 rounded-full bg-ai animate-dot-pulse" style={{ animationDelay: `${i * 160}ms` }} />
+      ))}
+    </span>
   )
 }
