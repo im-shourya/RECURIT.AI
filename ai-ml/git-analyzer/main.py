@@ -8,6 +8,7 @@ Features:
 - Rate limiting
 - Structured logging
 """
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -18,6 +19,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from db.database import init_db
+from db.retention import retention_days, run_daily
 from db.migration import add_diagram_column
 from routes.api import router
 from services.gemini_service import resolve_model_name
@@ -51,7 +53,6 @@ async def lifespan(app: FastAPI):
     print("\n🤖 AI Configuration:")
     if api_key:
         print(f"  ✅ {resolve_model_name(model)} configured")
-        print(f"  ✅ API Key: {'*' * 20}{api_key[-8:]}")
     else:
         print("  ⚠️  No GEMINI_API_KEY - using mock mode")
         print("  💡 Set GEMINI_API_KEY in .env for AI analysis")
@@ -74,8 +75,12 @@ async def lifespan(app: FastAPI):
     print("✅ Application started successfully")
     print("=" * 80 + "\n")
     
+    retention = asyncio.create_task(run_daily())
+    print(f"🧹 Analyses are deleted after {retention_days()} days")
+
     yield
-    
+
+    retention.cancel()
     # Shutdown
     print("\n👋 Application shutting down...")
 
