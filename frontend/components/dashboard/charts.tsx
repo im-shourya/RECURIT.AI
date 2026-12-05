@@ -22,7 +22,7 @@ import type { ChartDataPoint } from '@/lib/api'
 /*
  * The dashboard's charts in one place, so every page draws them the same way.
  * Heavy (recharts), so pages load this module with next/dynamic.
- * Colours are theme tokens: violet and cobalt lead, status colours stay out.
+ * Colours are theme tokens: cobalt and its tints lead, status colours stay out.
  */
 
 export const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
@@ -78,7 +78,6 @@ export function TrendChart({ data, name = 'Applications', height = 280 }: { data
           strokeWidth={2.5}
           fill={`url(#${fill})`}
           activeDot={{ r: 5, fill: 'var(--background)', stroke: 'var(--primary)', strokeWidth: 2.5 }}
-          style={{ filter: 'drop-shadow(0 6px 14px rgb(40 104 246 / 0.45))' }}
           isAnimationActive={!reduced}
           {...ANIMATION}
         />
@@ -137,7 +136,7 @@ export function DonutChart({ data, label = 'Total' }: { data: ChartDataPoint[]; 
 export function BarsChart({
   data,
   name,
-  color = 'var(--chart-1)',
+  color = 'var(--primary)',
   horizontal = false,
   height = 280,
 }: {

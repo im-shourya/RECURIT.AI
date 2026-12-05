@@ -7,8 +7,8 @@ const SWEEP = 240 // degrees, open at the bottom
 const START = 90 + (360 - SWEEP) / 2 // measured clockwise from 3 o'clock, SVG style
 
 /**
- * A segmented arc gauge for a 0–100 score. Violet, because the score comes
- * from the AI interview. The filled segments light up one after another.
+ * A segmented arc gauge for a 0–100 score, in the accent. The filled
+ * segments light up one after another.
  */
 export function ScoreGauge({ value, label }: { value: number; label: string }) {
   const reduced = useReducedMotion()
@@ -29,7 +29,7 @@ export function ScoreGauge({ value, label }: { value: number; label: string }) {
               y2={95 + Math.sin(a) * 84}
               strokeWidth={6}
               strokeLinecap="round"
-              stroke={on ? 'var(--ai)' : 'var(--muted)'}
+              stroke={on ? 'var(--primary)' : 'var(--muted)'}
               // Lit segments brighten towards the end of the arc.
               strokeOpacity={on ? 0.45 + 0.55 * (i / Math.max(lit - 1, 1)) : 1}
               initial={reduced || !on ? false : { opacity: 0 }}

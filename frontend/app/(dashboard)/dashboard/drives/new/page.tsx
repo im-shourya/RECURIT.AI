@@ -526,7 +526,7 @@ function StepThree({ formData, updateFormData }: {
       <div className="space-y-6">
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <Brain className="h-5 w-5 text-ai" />
+            <Brain className="h-5 w-5 text-link" />
             <Label>Question Difficulty Level</Label>
           </div>
 
@@ -562,7 +562,7 @@ function StepThree({ formData, updateFormData }: {
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-primary/10">
-                <Brain className="h-5 w-5 text-ai" />
+                <Brain className="h-5 w-5 text-link" />
               </div>
               <div>
                 <h4 className="font-medium capitalize">{formData.questionLevel} Level</h4>

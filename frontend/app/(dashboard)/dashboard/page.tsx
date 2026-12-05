@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
-import { Activity, ArrowUpRight, Brain, FolderOpen, Plus, Sparkles, TrendingUp, Users } from 'lucide-react'
+import { Activity, ArrowUpRight, Brain, FolderOpen, Plus, TrendingUp, Users } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -151,7 +151,6 @@ export default function DashboardPage() {
           value={interviewed}
           note={`${Math.max(totalApplicants - interviewed, 0)} not yet completed`}
           icon={Brain}
-          ai
         />
         <StatCard
           label="Avg. answered"
@@ -159,7 +158,6 @@ export default function DashboardPage() {
           suffix="%"
           note={interviewed ? `From ${interviewed} interviews` : 'No interviews yet'}
           icon={TrendingUp}
-          ai
         />
       </motion.div>
 
@@ -190,9 +188,8 @@ export default function DashboardPage() {
           ) : (
             <>
               <ScoreGauge value={avgScore} label="Average answered" />
-              <p className="mt-2 flex items-start gap-2 rounded-lg bg-ai-subtle px-3 py-2 text-xs">
-                <Sparkles className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                From {interviewed} completed AI {interviewed === 1 ? 'interview' : 'interviews'}.
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                From {interviewed} completed AI {interviewed === 1 ? 'interview' : 'interviews'}
               </p>
             </>
           )}
@@ -271,7 +268,7 @@ export default function DashboardPage() {
                     <td className="px-3 py-3"><StatusBadge status={a.status} /></td>
                     <td className="px-5 py-3 text-right font-mono tabular-nums sm:px-6">
                       {a.interview?.total_score != null ? (
-                        <span className="text-ai">{a.interview.total_score}%</span>
+                        <span className="text-foreground">{a.interview.total_score}%</span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}

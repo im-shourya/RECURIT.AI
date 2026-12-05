@@ -36,9 +36,9 @@ export function DecisionMomentSection() {
           <motion.div style={headlineStage} className="mb-16 sm:mb-24">
             <Reveal>
               <h2 className="section-title text-foreground">
-                You review.
+                <span className="text-muted-foreground">You review.</span>
                 <br />
-                <span className="text-gradient">You decide.</span>
+                You decide.
               </h2>
             </Reveal>
           </motion.div>

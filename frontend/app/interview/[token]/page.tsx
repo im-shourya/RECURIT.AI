@@ -30,8 +30,8 @@ import { useSnapshots } from './useSnapshots'
 
 const ROUNDS: Record<string, { name: string; badge: string }> = {
   intro: { name: 'Introduction', badge: 'bg-primary-subtle border-primary/20' },
-  project: { name: 'Project', badge: 'bg-ai-subtle border-ai/20' },
-  domain: { name: 'Domain knowledge', badge: 'bg-info/12 text-info border-info/20' },
+  project: { name: 'Project', badge: 'bg-info/12 text-info border-info/20' },
+  domain: { name: 'Domain knowledge', badge: 'bg-secondary text-foreground border-border' },
   closing: { name: 'Wrap-up', badge: 'bg-muted text-muted-foreground border-border' },
 }
 // After the last question: replies are noted for the hiring team, not answers.
@@ -806,7 +806,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         </Button>
       </header>
       <div className="h-1 bg-muted" aria-hidden>
-        <div className="h-full bg-primary shadow-[0_0_12px_var(--primary)] transition-[width] duration-1000 ease-linear" style={{ width: `${((totalTime - timeRemaining) / totalTime) * 100}%` }} />
+        <div className="h-full bg-primary transition-[width] duration-1000 ease-linear" style={{ width: `${((totalTime - timeRemaining) / totalTime) * 100}%` }} />
       </div>
       <p className="sr-only" aria-live="polite">
         {timeRemaining === 60 ? 'One minute remaining' : timeRemaining === 30 ? '30 seconds remaining' : ''}
@@ -830,7 +830,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                     m.role === 'ai' ? 'border border-border bg-secondary rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
                   )}
                 >
-                  <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-ai' : 'opacity-80')}>
+                  <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
                     {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
                   </span>
                   {m.text}
@@ -888,7 +888,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
         {/* Right: the interviewer and you */}
         <aside className="order-1 lg:order-2 flex flex-col gap-4 min-h-0">
-          <div className="relative flex flex-1 min-h-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card bg-[radial-gradient(60%_55%_at_50%_42%,var(--ai-subtle),transparent_75%)] px-6 py-6 shadow-[var(--highlight)]">
+          <div className="relative flex flex-1 min-h-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card px-6 py-6 shadow-[var(--highlight)]">
             <AiOrb state={orbState} getLevel={orbLevel} />
             <p className="mt-2 flex items-center gap-2 text-sm font-medium" aria-live="polite">
               {orbState === 'thinking' && <Dots />}
@@ -917,7 +917,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           <div className="relative aspect-video w-full shrink-0 self-center overflow-hidden rounded-2xl border border-border bg-muted lg:h-[32vh] lg:w-auto">
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
             <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
-              <span className="h-2 w-2 rounded-full bg-destructive shadow-[0_0_6px_var(--destructive)]" aria-hidden /> Live
+              <span className="h-2 w-2 rounded-full bg-destructive" aria-hidden /> Live
             </span>
             <div
               role="meter"
@@ -959,12 +959,12 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   )
 }
 
-/** Three violet dots that pulse in turn while the interviewer works. */
+/** Three dots that pulse in turn while the interviewer works. */
 function Dots() {
   return (
     <span className="flex gap-1" aria-hidden>
       {[0, 1, 2].map((i) => (
-        <span key={i} className="size-1.5 rounded-full bg-ai animate-dot-pulse" style={{ animationDelay: `${i * 160}ms` }} />
+        <span key={i} className="size-1.5 rounded-full bg-muted-foreground animate-dot-pulse" style={{ animationDelay: `${i * 160}ms` }} />
       ))}
     </span>
   )

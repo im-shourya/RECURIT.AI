@@ -33,7 +33,6 @@ export function HeroSection() {
     >
       {/* Glyph terrain along the lower edges, fading out towards the copy */}
       <DotField className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] w-full [mask-image:linear-gradient(to_top,black_35%,transparent)]" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 ambient-glow opacity-80" />
 
       <motion.div
         style={stage}
@@ -45,7 +44,7 @@ export function HeroSection() {
           transition={{ duration: 0.6, ease: appleOut }}
           className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur"
         >
-          <span aria-hidden className="size-1.5 rounded-full bg-ai shadow-[0_0_8px_var(--ai)]" />
+          <span aria-hidden className="size-1.5 rounded-[1px] bg-link" />
           AI-assisted hiring for companies and teams of any size
         </motion.p>
 
@@ -57,7 +56,7 @@ export function HeroSection() {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 12, filter: 'blur(4px)' }}
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
               transition={{ duration: 0.6, delay: 0.1 + i * 0.06, ease: appleOut }}
-              className={accent ? 'inline-block text-gradient' : 'inline-block'}
+              className={accent ? 'inline-block text-muted-foreground' : 'inline-block'}
             >
               {word}
               {i < HEADLINE.length - 1 && '\u00a0'}
@@ -84,7 +83,7 @@ export function HeroSection() {
         >
           <Link
             href="/auth/register"
-            className="press group inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-primary px-6 text-sm font-medium text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.22),var(--glow-primary)] transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="press group inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-primary px-6 text-sm font-medium text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.22)] transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Start recruiting
             <ArrowUpRight className="h-4 w-4 transition-transform duration-150 group-hover:-translate-y-px group-hover:translate-x-px" aria-hidden />

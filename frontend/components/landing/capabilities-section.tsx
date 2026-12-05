@@ -12,7 +12,6 @@ const capabilities = [
     title: 'Recorded Interviews',
     description: 'Candidates answer a structured interview in the browser while their camera records. You watch the recording and read the transcript.',
     icon: Video,
-    ai: true,
     span: 'lg:col-span-2',
     visual: 'interview',
   },
@@ -62,7 +61,7 @@ function Visual({ kind }: { kind?: string }) {
         {WAVE.map((h, i) => (
           <span
             key={i}
-            className="w-1.5 rounded-full bg-ai/70 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-110"
+            className="w-1.5 rounded-full bg-link/70 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-110"
             style={{ height: `${h}%`, transitionDelay: `${i * 12}ms` }}
           />
         ))}
@@ -74,7 +73,7 @@ function Visual({ kind }: { kind?: string }) {
       <ul aria-hidden className="space-y-2 text-xs">
         {[
           ['Candidate A', 'Selected', 'bg-success text-success-foreground'],
-          ['Candidate B', 'Interviewed', 'bg-ai-subtle'],
+          ['Candidate B', 'Interviewed', 'bg-info/12 text-info'],
           ['Candidate C', 'Submitted', 'bg-primary-subtle'],
         ].map(([name, status, cls]) => (
           <li key={name} className="flex items-center justify-between rounded-lg border border-border bg-background/60 px-3 py-2">
@@ -124,22 +123,11 @@ export function CapabilitiesSection() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" onPointerMove={trackSpotlight}>
           {capabilities.map((cap, i) => {
             const Icon = cap.icon
-            const ai = 'ai' in cap && cap.ai
             return (
               <Reveal key={cap.id} delay={(i % 3) * 0.06} className={cn('flex', 'span' in cap && cap.span)}>
-                <article
-                  className={cn(
-                    'panel spotlight group flex w-full flex-col justify-between gap-8 overflow-hidden p-7 transition-colors duration-150 hover:border-foreground/15',
-                    ai && '[--spot:var(--ai)] bg-[radial-gradient(120%_90%_at_100%_0%,var(--ai-subtle),transparent_60%)]',
-                  )}
-                >
+                <article className="panel spotlight group flex w-full flex-col justify-between gap-8 overflow-hidden p-7 transition-colors duration-150 hover:border-foreground/15">
                   <div className="flex items-start justify-between gap-4">
-                    <div
-                      className={cn(
-                        'flex size-10 shrink-0 items-center justify-center rounded-xl border border-border',
-                        ai ? 'bg-ai-subtle' : 'bg-primary-subtle',
-                      )}
-                    >
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
                       <Icon className="size-5" aria-hidden />
                     </div>
                     <span className="font-mono text-2xs text-muted-foreground">{cap.id}</span>

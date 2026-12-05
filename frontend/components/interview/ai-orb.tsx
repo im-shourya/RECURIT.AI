@@ -20,7 +20,7 @@ function rgb(color: string): [number, number, number] {
   if (/^[0-9a-f]{6}$/i.test(hex)) {
     return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
   }
-  return [150, 117, 255] // Electric Violet, if the theme value is not plain hex
+  return [244, 244, 245] // off-white ink, if the theme value is not plain hex
 }
 
 /**
@@ -41,8 +41,8 @@ export function AiOrb({ state, getLevel }: { state: OrbState; getLevel: () => nu
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // Violet: the interviewer is the AI.
-    const color = getComputedStyle(canvas).getPropertyValue('--ai').trim() || '#9675FF'
+    // Drawn in ink, like the landing glyphs; cobalt is kept for the candidate.
+    const color = getComputedStyle(canvas).getPropertyValue('--foreground').trim() || '#F4F4F5'
     const [r0, g0, b0] = rgb(color)
 
     let frame = 0

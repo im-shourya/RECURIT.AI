@@ -85,14 +85,13 @@ export default function AnalyticsPage() {
       <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Total drives" value={data.total_drives} note={`${data.active_drives} active now`} icon={FolderOpen} />
         <StatCard label="Candidates" value={data.total_applicants} note="All-time applications" icon={Users} />
-        <StatCard label="Interviews" value={data.total_interviews} note="Completed sessions" icon={Brain} ai />
+        <StatCard label="Interviews" value={data.total_interviews} note="Completed sessions" icon={Brain} />
         <StatCard
           label="Average answered"
           value={data.total_interviews ? data.avg_score : null}
           suffix="%"
           note="Across completed interviews"
           icon={TrendingUp}
-          ai
         />
       </motion.div>
 
@@ -142,13 +141,13 @@ export default function AnalyticsPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <Brain className="h-5 w-5 text-ai" />
+                <Brain className="h-5 w-5 text-link" />
                 <CardTitle>Completion distribution</CardTitle>
               </div>
               <CardDescription>Aggregate interview completion across all drives</CardDescription>
             </CardHeader>
             <CardContent>
-              <BarsChart data={data.score_distribution} name="Candidates" color="var(--ai)" height={300} />
+              <BarsChart data={data.score_distribution} name="Candidates" color="var(--primary)" height={300} />
             </CardContent>
           </Card>
         </motion.div>
@@ -164,7 +163,7 @@ export default function AnalyticsPage() {
               <CardDescription>Current stage of all applicants</CardDescription>
             </CardHeader>
             <CardContent>
-              <BarsChart data={data.status_distribution} name="Candidates" color="var(--primary)" horizontal height={300} />
+              <BarsChart data={data.status_distribution} name="Candidates" color="var(--chart-3)" horizontal height={300} />
             </CardContent>
           </Card>
         </motion.div>

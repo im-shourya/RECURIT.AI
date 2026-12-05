@@ -6,10 +6,11 @@
 /* ══════════════════════════════════════════════
    RECRUIT.AI design tokens
 
-   Dark-first: obsidian ground, graphite panels, off-white ink. One action
-   colour, Electric Cobalt, for buttons, links and the active state. Electric
-   Violet marks anything the AI produced. Signal Lime means success. Status
-   colours are semantic and never decorative.
+   Dark-first: obsidian ground, graphite panels, off-white ink. One accent,
+   Electric Cobalt, for buttons, links, the active state and the lead data
+   series. Signal Lime means success. Status colours are semantic and never
+   decorative. No second accent and no glows: hierarchy comes from ink,
+   weight and the cobalt.
 
    Cobalt as a fill carries white text (4.8:1); as text on obsidian it is only
    4.1:1, so text uses the lifted --link. Every text pair below meets WCAG AA
@@ -47,11 +48,6 @@
   --link: #2459D8;                  /* 5.8:1 as text on background */
   --ring: #2868F6;
 
-  /* AI — Electric Violet */
-  --ai: #6D4AE8;                    /* 5.2:1 as text */
-  --ai-foreground: #FFFFFF;
-  --ai-subtle: rgb(109 74 232 / 0.1);
-
   /* Status — each usable as text on the background */
   --destructive: #DC2626;
   --destructive-foreground: #FFFFFF;
@@ -62,12 +58,12 @@
   --info: #2563EB;
   --info-foreground: #FFFFFF;
 
-  /* Charts — violet and blue lead; status colours stay out of charts */
-  --chart-1: #6D4AE8;
-  --chart-2: #2868F6;
-  --chart-3: #0EA5E9;
-  --chart-4: #A78BFA;
-  --chart-5: #71717A;
+  /* Charts — cobalt, its tints and zinc; status colours stay out of charts */
+  --chart-1: #2868F6;
+  --chart-2: #1E3A8A;
+  --chart-3: #0284C7;
+  --chart-4: #71717A;
+  --chart-5: #3F3F46;
 
   /* Liquid glass */
   --glass-fill: rgb(247 248 250 / 0.7);
@@ -81,10 +77,6 @@
   --elevation-2: 0 2px 6px rgb(11 13 18 / 0.05), 0 8px 24px -8px rgb(11 13 18 / 0.08);
   --elevation-3: 0 4px 12px rgb(11 13 18 / 0.06), 0 24px 48px -16px rgb(11 13 18 / 0.12);
   --highlight: none;                /* the lit top edge only reads on dark */
-
-  /* Glows for hover and emphasis */
-  --glow-primary: 0 0 0 1px rgb(40 104 246 / 0.35), 0 8px 24px -6px rgb(40 104 246 / 0.45);
-  --glow-ai: 0 0 0 1px rgb(109 74 232 / 0.3), 0 8px 24px -6px rgb(109 74 232 / 0.4);
 
   /* Shape — 8–12px on controls, larger on surfaces */
   --radius: 0.75rem;
@@ -126,10 +118,6 @@
   --link: #5B8DFF;                  /* 6.2:1 on obsidian */
   --ring: #5B8DFF;
 
-  --ai: #9675FF;                    /* 5.8:1 on obsidian */
-  --ai-foreground: #0B0714;
-  --ai-subtle: rgb(150 117 255 / 0.12);
-
   --destructive: #F87171;
   --destructive-foreground: #1A0505;
   --success: #A3E635;               /* Signal Lime; carries dark text */
@@ -139,11 +127,11 @@
   --info: #60A5FA;
   --info-foreground: #04131C;
 
-  --chart-1: #9675FF;
-  --chart-2: #2868F6;
-  --chart-3: #60A5FA;
-  --chart-4: #C4B5FD;
-  --chart-5: #A1A1AA;
+  --chart-1: #2868F6;
+  --chart-2: #60A5FA;
+  --chart-3: #BFD3FF;
+  --chart-4: #D4D4D8;
+  --chart-5: #71717A;
 
   --glass-fill: rgb(8 10 15 / 0.62);
   --glass-fill-strong: rgb(17 21 29 / 0.8);
@@ -155,9 +143,6 @@
   --elevation-2: 0 2px 6px rgb(0 0 0 / 0.5), 0 8px 24px -8px rgb(0 0 0 / 0.6);
   --elevation-3: 0 4px 12px rgb(0 0 0 / 0.55), 0 24px 48px -16px rgb(0 0 0 / 0.7);
   --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
-
-  --glow-primary: 0 0 0 1px rgb(91 141 255 / 0.4), 0 8px 28px -6px rgb(40 104 246 / 0.55);
-  --glow-ai: 0 0 0 1px rgb(150 117 255 / 0.35), 0 8px 28px -6px rgb(150 117 255 / 0.45);
 
   --sidebar: #080A0F;
   --sidebar-foreground: #F4F4F5;
@@ -215,9 +200,6 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-subtle: var(--primary-subtle);
   --color-link: var(--link);
-  --color-ai: var(--ai);
-  --color-ai-foreground: var(--ai-foreground);
-  --color-ai-subtle: var(--ai-subtle);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -262,7 +244,7 @@
   --color-rose: var(--destructive);
   --color-amber: var(--warning);
   --color-cyan: var(--info);
-  --color-indigo: var(--ai);
+  --color-indigo: var(--link);
 
   --radius-sm: 6px;    /* chips, menu items */
   --radius-md: 8px;    /* buttons, inputs */
@@ -429,24 +411,9 @@
     background: linear-gradient(90deg, transparent, var(--border), transparent);
   }
 
-  /* Cobalt-to-violet wash behind hero / CTA typography */
-  .ambient-glow {
-    background:
-      radial-gradient(ellipse 50% 45% at 35% 40%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
-      radial-gradient(ellipse 45% 40% at 65% 55%, color-mix(in srgb, var(--ai) 12%, transparent), transparent 70%);
-  }
-
   /* Headline fade: ink at the top settling into grey, as if lit from above */
   .text-fade {
     background: linear-gradient(180deg, var(--foreground) 15%, color-mix(in srgb, var(--foreground) 45%, var(--background)));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  /* Accent words: cobalt into violet */
-  .text-gradient {
-    background: linear-gradient(100deg, var(--link), var(--ai));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -482,7 +449,7 @@
     border-radius: inherit;
     opacity: 0;
     transition: opacity 200ms var(--ease-apple-out);
-    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--spot, var(--primary)) 14%, transparent), transparent 60%);
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--foreground) 5%, transparent), transparent 60%);
     pointer-events: none;
   }
   .spotlight:hover::before {
@@ -494,7 +461,6 @@
   .bg-warning-subtle { @apply bg-warning/12 text-warning; }
   .bg-destructive-subtle { @apply bg-destructive/12 text-destructive; }
   .bg-primary-subtle { @apply bg-primary/12 text-link; }
-  .bg-ai-subtle { @apply bg-ai/12 text-ai; }
 
   /* Loading placeholder sweep */
   @keyframes shimmer {
