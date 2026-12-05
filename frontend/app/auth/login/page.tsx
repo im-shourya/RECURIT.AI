@@ -124,7 +124,7 @@ function LoginForm() {
               <Label htmlFor="password">Password</Label>
               <Link
                 href="/auth/forgot-password"
-                className="text-sm text-primary hover:underline"
+                className="text-sm text-link hover:underline"
               >
                 Forgot password?
               </Link>
@@ -189,7 +189,7 @@ function LoginForm() {
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{' '}
-        <Link href="/auth/register" className="text-primary hover:underline font-medium">
+        <Link href="/auth/register" className="text-link hover:underline font-medium">
           Create account
         </Link>
       </p>

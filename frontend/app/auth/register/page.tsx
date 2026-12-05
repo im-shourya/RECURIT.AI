@@ -62,7 +62,7 @@ export default function RegisterPage() {
   if (sent) {
     return (
       <div className="text-center p-6 bg-muted/30 rounded-lg border border-border/50" role="status">
-        <Mail className="mx-auto h-8 w-8 text-primary" />
+        <Mail className="mx-auto h-8 w-8 text-link" />
         <h1 className="mt-4 text-2xl font-bold tracking-tight">Check your inbox</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           We sent an email to {formData.email}. Use the link in it within 24 hours to
@@ -230,11 +230,11 @@ export default function RegisterPage() {
                 />
                 <Label htmlFor="terms" className="text-sm font-normal cursor-pointer leading-relaxed">
                   I agree to the{' '}
-                  <Link href="/terms" className="text-primary hover:underline">
+                  <Link href="/terms" className="text-link hover:underline">
                     Terms of Service
                   </Link>{' '}
                   and{' '}
-                  <Link href="/privacy" className="text-primary hover:underline">
+                  <Link href="/privacy" className="text-link hover:underline">
                     Privacy Policy
                   </Link>
                 </Label>
@@ -280,7 +280,7 @@ export default function RegisterPage() {
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
         Already have an account?{' '}
-        <Link href="/auth/login" className="text-primary hover:underline font-medium">
+        <Link href="/auth/login" className="text-link hover:underline font-medium">
           Sign in
         </Link>
       </p>

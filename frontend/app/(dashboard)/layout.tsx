@@ -61,7 +61,7 @@ export default function DashboardLayout({
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Spinner className="h-8 w-8 text-primary" />
+        <Spinner className="h-8 w-8 text-link" />
       </div>
     )
   }
@@ -85,10 +85,10 @@ export default function DashboardLayout({
       )}>
         {(!isCollapsed || mobile) ? (
           <span className="text-lg font-bold tracking-tight text-foreground">
-            RECRUIT<span className="text-primary">.AI</span>
+            RECRUIT<span className="text-link">.AI</span>
           </span>
         ) : (
-          <span className="text-lg font-bold text-primary">R.</span>
+          <span className="text-lg font-bold text-link">R.</span>
         )}
       </div>
 
@@ -177,7 +177,7 @@ export default function DashboardLayout({
             </SheetContent>
           </Sheet>
           <span className="text-base font-bold tracking-tight text-foreground">
-            RECRUIT<span className="text-primary">.AI</span>
+            RECRUIT<span className="text-link">.AI</span>
           </span>
         </div>
 
@@ -244,7 +244,7 @@ function UserMenu({
         <Button variant="ghost" className="relative h-9 w-9 rounded-full bg-secondary/50 hover:bg-secondary">
           <Avatar className="h-9 w-9">
             <AvatarImage src="" alt="User" />
-            <AvatarFallback className="bg-primary/10 text-primary font-medium">
+            <AvatarFallback className="bg-primary/10 text-link font-medium">
               {user?.name?.slice(0, 2).toUpperCase() || 'OR'}
             </AvatarFallback>
           </Avatar>
@@ -275,7 +275,7 @@ function UserMenu({
                 >
                   <Building2 className="mr-2 h-4 w-4" />
                   <span className="flex-1 truncate">{org.name}</span>
-                  {current && <Check className="ml-2 h-4 w-4 text-primary" aria-label="Current" />}
+                  {current && <Check className="ml-2 h-4 w-4 text-link" aria-label="Current" />}
                 </DropdownMenuItem>
               )
             })}

@@ -45,7 +45,7 @@ export function Navbar() {
             <span className="text-base font-extrabold tracking-tight text-foreground transition-colors">
               RECRUIT
             </span>
-            <span className="text-primary transition-transform group-hover:scale-125">.</span>
+            <span className="text-link transition-transform group-hover:scale-125">.</span>
             <span className="text-base font-extrabold tracking-tight text-foreground transition-colors">
               AI
             </span>

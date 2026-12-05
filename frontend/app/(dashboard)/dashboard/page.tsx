@@ -111,7 +111,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-32">
-        <Spinner className="h-6 w-6 text-primary" />
+        <Spinner className="h-6 w-6 text-link" />
       </div>
     )
   }
@@ -179,7 +179,7 @@ export default function DashboardPage() {
                   <div key={drive.id} className="p-4 sm:p-6 hover:bg-secondary/20 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-3 mb-1">
-                        <Link href={`/dashboard/drives/${drive.id}`} className="font-semibold text-foreground hover:text-primary transition-colors truncate block min-w-0">
+                        <Link href={`/dashboard/drives/${drive.id}`} className="font-semibold text-foreground hover:text-link transition-colors truncate block min-w-0">
                           {drive.name}
                         </Link>
                         <Badge variant="outline" className={drive.status === 'active' ? 'bg-success-subtle border-success/20 font-medium' : 'bg-secondary text-muted-foreground'}>

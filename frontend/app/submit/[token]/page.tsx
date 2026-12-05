@@ -151,7 +151,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 p-4">
-        <Spinner className="h-8 w-8 text-primary" />
+        <Spinner className="h-8 w-8 text-link" />
         <p className="text-muted-foreground">Loading your task…</p>
       </div>
     )
@@ -204,7 +204,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
               </p>
 
               <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 mb-6">
-                <div className="flex items-center justify-center gap-2 text-primary">
+                <div className="flex items-center justify-center gap-2 text-link">
                   <Brain className="h-5 w-5" />
                   <span className="font-medium">Next: your AI interview</span>
                 </div>
@@ -230,10 +230,10 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-0.5">
             <span className="text-lg font-extrabold tracking-tight">
-              RECRUIT<span className="text-primary">.</span>AI
+              RECRUIT<span className="text-link">.</span>AI
             </span>
           </Link>
-          <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+          <Badge variant="secondary" className="bg-primary/10 text-link border-primary/20">
             {orgName || 'Organization'}
           </Badge>
         </div>

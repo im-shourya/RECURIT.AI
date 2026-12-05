@@ -108,7 +108,7 @@ export function CapabilitiesSection() {
                   className="panel lift w-[360px] h-[320px] shrink-0 flex flex-col p-8"
                 >
                   <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
-                    <Icon className="w-7 h-7 text-primary" />
+                    <Icon className="w-7 h-7 text-link" />
                   </div>
                   {/* Top-aligned so every card's title sits on the same baseline,
                       regardless of how long its description runs. */}
@@ -132,7 +132,7 @@ export function CapabilitiesSection() {
               <Reveal key={`mobile-${cap.id}`}>
                 <article className="panel p-6 flex flex-col gap-4">
                   <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-                    <Icon className="w-6 h-6 text-primary" />
+                    <Icon className="w-6 h-6 text-link" />
                   </div>
                   <div>
                     <h3 className="text-xl font-semibold tracking-tight text-foreground mb-3">{cap.title}</h3>

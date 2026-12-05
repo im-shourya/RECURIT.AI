@@ -76,12 +76,12 @@ export function OrganizationWorkflowSection() {
                     <div className="absolute inset-0 bg-primary/5 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out" />
 
                     <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center relative z-10">
-                      <Icon className="w-8 h-8 text-primary" />
+                      <Icon className="w-8 h-8 text-link" />
                     </div>
                     
                     <div className="relative z-10">
                       <div className="flex items-center gap-3 mb-3">
-                        <span className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
+                        <span className="w-6 h-6 rounded-full bg-primary/10 text-link flex items-center justify-center text-xs font-bold">
                           {step.id}
                         </span>
                         <h3 className="text-xl font-semibold tracking-tight text-foreground">{step.title}</h3>
@@ -112,7 +112,7 @@ export function OrganizationWorkflowSection() {
               <div key={`mobile-${step.id}`} className="flex flex-col items-center">
                 <div className="panel w-full p-6 flex items-start gap-4">
                   <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
-                    <step.icon className="w-6 h-6 text-primary" />
+                    <step.icon className="w-6 h-6 text-link" />
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold tracking-tight text-foreground mb-1">{step.title}</h3>

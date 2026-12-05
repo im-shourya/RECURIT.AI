@@ -232,7 +232,7 @@ export function ErrorPage({
             transition={{ duration: 0.5, delay: 0.08, ease: appleEase }}
             className="-mt-12 mb-6 flex justify-center"
           >
-            <div className="h-12 w-12 rounded-xl bg-primary/8 flex items-center justify-center text-primary">
+            <div className="h-12 w-12 rounded-xl bg-primary/8 flex items-center justify-center text-link">
               <Icon className="h-6 w-6" />
             </div>
           </motion.div>

@@ -61,7 +61,7 @@ const CustomTooltip = ({ active, payload, label }: TipProps) => {
     return (
       <div className="bg-card border border-border/50 p-3 rounded-lg shadow-xl backdrop-blur-md">
         <p className="text-sm font-medium mb-1">{label}</p>
-        <p className="text-sm text-primary">
+        <p className="text-sm text-link">
           {payload[0].name}: <span className="font-bold">{payload[0].value}</span>
         </p>
       </div>
@@ -109,7 +109,7 @@ export default function AnalyticsPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <Spinner className="h-10 w-10 text-primary" />
+        <Spinner className="h-10 w-10 text-link" />
         <p className="text-muted-foreground animate-pulse">Gathering insights...</p>
       </div>
     )
@@ -133,7 +133,7 @@ export default function AnalyticsPage() {
       value: data.total_drives,
       change: `${data.active_drives} active currently`,
       icon: FolderOpen,
-      color: 'text-primary',
+      color: 'text-link',
       bgColor: 'bg-primary/10',
     },
     {
@@ -200,7 +200,7 @@ export default function AnalyticsPage() {
           <Card className="border-border/50 bg-card/50 h-full">
             <CardHeader>
               <div className="flex items-center gap-2">
-                <Activity className="h-5 w-5 text-primary" />
+                <Activity className="h-5 w-5 text-link" />
                 <CardTitle>Application Trend</CardTitle>
               </div>
               <CardDescription>Number of applications over the last 7 days</CardDescription>
@@ -250,7 +250,7 @@ export default function AnalyticsPage() {
           <Card className="border-border/50 bg-card/50 h-full flex flex-col">
             <CardHeader>
               <div className="flex items-center gap-2">
-                <PieChartIcon className="h-5 w-5 text-primary" />
+                <PieChartIcon className="h-5 w-5 text-link" />
                 <CardTitle>Domain Distribution</CardTitle>
               </div>
               <CardDescription>Candidate primary skills</CardDescription>

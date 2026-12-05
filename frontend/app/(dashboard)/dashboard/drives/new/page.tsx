@@ -421,7 +421,7 @@ function StepTwo({ formData, updateFormData }: {
           )}>
             <Github className={cn(
               'h-6 w-6',
-              formData.taskType === 'github' ? 'text-primary' : 'text-muted-foreground'
+              formData.taskType === 'github' ? 'text-link' : 'text-muted-foreground'
             )} />
           </div>
           <div className="text-center">
@@ -449,7 +449,7 @@ function StepTwo({ formData, updateFormData }: {
           )}>
             <FileText className={cn(
               'h-6 w-6',
-              formData.taskType === 'task' ? 'text-primary' : 'text-muted-foreground'
+              formData.taskType === 'task' ? 'text-link' : 'text-muted-foreground'
             )} />
           </div>
           <div className="text-center">
@@ -526,7 +526,7 @@ function StepThree({ formData, updateFormData }: {
       <div className="space-y-6">
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <Brain className="h-5 w-5 text-primary" />
+            <Brain className="h-5 w-5 text-ai" />
             <Label>Question Difficulty Level</Label>
           </div>
 
@@ -546,7 +546,7 @@ function StepThree({ formData, updateFormData }: {
                   className={cn(
                     'text-sm capitalize transition-colors',
                     formData.questionLevel === level
-                      ? 'text-primary font-medium'
+                      ? 'text-link font-medium'
                       : 'text-muted-foreground'
                   )}
                 >
@@ -562,7 +562,7 @@ function StepThree({ formData, updateFormData }: {
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-primary/10">
-                <Brain className="h-5 w-5 text-primary" />
+                <Brain className="h-5 w-5 text-ai" />
               </div>
               <div>
                 <h4 className="font-medium capitalize">{formData.questionLevel} Level</h4>
@@ -597,7 +597,7 @@ function StepThree({ formData, updateFormData }: {
           <div className="grid gap-3">
             {[
               // Full literal class names, so Tailwind can see and generate them.
-              { round: 'Round 1', title: 'Introduction', duration: '60 sec', badge: 'bg-primary/10 text-primary border-primary/20' },
+              { round: 'Round 1', title: 'Introduction', duration: '60 sec', badge: 'bg-primary/10 text-link border-primary/20' },
               { round: 'Round 2', title: 'Project Deep-Dive', duration: '90 sec', badge: 'bg-indigo/10 text-indigo border-indigo/20' },
               { round: 'Round 3', title: 'Domain Knowledge', duration: '90 sec', badge: 'bg-cyan/10 text-cyan border-cyan/20' },
             ].map((item) => (

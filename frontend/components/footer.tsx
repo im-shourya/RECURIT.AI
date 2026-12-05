@@ -98,7 +98,7 @@ export function Footer() {
           <div>
             <Link href="/" className="inline-flex items-center gap-0.5" aria-label="RECRUIT.AI home">
               <span className="text-base font-extrabold tracking-tight text-foreground">RECRUIT</span>
-              <span className="text-primary">.</span>
+              <span className="text-link">.</span>
               <span className="text-base font-extrabold tracking-tight text-foreground">AI</span>
             </Link>
             <p className="mt-4 max-w-xs text-xs leading-relaxed text-muted-foreground">

@@ -75,7 +75,7 @@ function UI_Candidate() {
         <div className="flex items-center gap-3 p-2.5 rounded-lg border border-border bg-muted">
           <Share2 className="w-4 h-4 text-muted-foreground" />
           <span className="text-xs font-medium flex-1">github.com/alexdev</span>
-          <CheckCircle className="w-3.5 h-3.5 text-primary" />
+          <CheckCircle className="w-3.5 h-3.5 text-link" />
         </div>
       </div>
     </PanelWrapper>
@@ -87,7 +87,7 @@ function UI_Interview() {
     <PanelWrapper title="Interview · Project round">
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-2">
-          <MessageSquare className="w-4 h-4 text-primary" />
+          <MessageSquare className="w-4 h-4 text-link" />
           <span className="text-xs font-medium text-foreground">Question 4 of 9</span>
         </div>
         <div className="p-3 rounded-2xl rounded-tl-sm bg-muted border border-border text-sm leading-relaxed text-muted-foreground">
@@ -96,7 +96,7 @@ function UI_Interview() {
       </div>
       <div className="flex flex-col items-end">
         <span className="text-xs font-medium text-foreground mb-2">Alex Developer</span>
-        <div className="p-3 rounded-2xl rounded-tr-sm bg-primary/10 border border-primary/20 text-sm leading-relaxed text-primary">
+        <div className="p-3 rounded-2xl rounded-tr-sm bg-primary/10 border border-primary/20 text-sm leading-relaxed text-link">
           <div className="flex gap-1 items-center justify-end mb-1">
             <span className="w-1.5 h-1.5 rounded-full bg-primary/60 animate-bounce" style={{ animationDelay: '0ms' }} />
             <span className="w-1.5 h-1.5 rounded-full bg-primary/60 animate-bounce" style={{ animationDelay: '150ms' }} />
@@ -114,7 +114,7 @@ function UI_Evidence() {
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-            <Code className="w-4 h-4 text-primary" />
+            <Code className="w-4 h-4 text-link" />
           </div>
           <div>
             <p className="text-sm font-semibold text-foreground">Submitted work</p>
@@ -125,7 +125,7 @@ function UI_Evidence() {
         </div>
         <div className="flex items-start gap-3">
           <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-            <FileSearch className="w-4 h-4 text-primary" />
+            <FileSearch className="w-4 h-4 text-link" />
           </div>
           <div>
             <p className="text-sm font-semibold text-foreground">Recording and transcript</p>

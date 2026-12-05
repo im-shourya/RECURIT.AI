@@ -40,24 +40,24 @@ const PAGE_SIZE = 50
 
 /** Action -> how it reads in the timeline, and the icon that carries it. */
 const ACTIONS: Record<string, { label: string; icon: typeof CheckSquare; tone: string }> = {
-  'applicant.invited': { label: 'invited to interview', icon: Send, tone: 'text-primary' },
+  'applicant.invited': { label: 'invited to interview', icon: Send, tone: 'text-link' },
   'applicant.selected': { label: 'selected', icon: CheckSquare, tone: 'text-emerald' },
   'applicant.rejected': { label: 'rejected', icon: XSquare, tone: 'text-muted-foreground' },
   'applicant.deleted': { label: 'erased', icon: Trash2, tone: 'text-destructive' },
   'applicant.exported': { label: 'exported', icon: Download, tone: 'text-muted-foreground' },
-  'drive.created': { label: 'created drive', icon: FileText, tone: 'text-primary' },
+  'drive.created': { label: 'created drive', icon: FileText, tone: 'text-link' },
   'drive.updated': { label: 'updated drive', icon: FileText, tone: 'text-muted-foreground' },
-  'drive.opened': { label: 'opened drive', icon: DoorOpen, tone: 'text-primary' },
+  'drive.opened': { label: 'opened drive', icon: DoorOpen, tone: 'text-link' },
   'drive.closed': { label: 'closed drive', icon: DoorClosed, tone: 'text-muted-foreground' },
   'drive.deleted': { label: 'deleted drive', icon: Trash2, tone: 'text-destructive' },
-  'member.invited': { label: 'invited', icon: UserPlus, tone: 'text-primary' },
+  'member.invited': { label: 'invited', icon: UserPlus, tone: 'text-link' },
   'member.role_changed': { label: 'changed role of', icon: UserPlus, tone: 'text-muted-foreground' },
   'member.removed': { label: 'removed', icon: UserMinus, tone: 'text-destructive' },
   'org.password_changed': { label: 'changed password', icon: KeyRound, tone: 'text-muted-foreground' },
-  'org.registered': { label: 'created organisation', icon: Building2, tone: 'text-primary' },
+  'org.registered': { label: 'created organisation', icon: Building2, tone: 'text-link' },
   'user.signed_in': { label: 'sign-in by', icon: LogIn, tone: 'text-muted-foreground' },
   'user.sign_in_failed': { label: 'failed sign-in for', icon: ShieldAlert, tone: 'text-destructive' },
-  'user.two_factor_enabled': { label: 'turned on two-factor for', icon: KeyRound, tone: 'text-primary' },
+  'user.two_factor_enabled': { label: 'turned on two-factor for', icon: KeyRound, tone: 'text-link' },
   'user.two_factor_disabled': { label: 'turned off two-factor for', icon: ShieldAlert, tone: 'text-destructive' },
 }
 
@@ -136,7 +136,7 @@ export default function AuditPage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Spinner className="h-8 w-8 text-primary" />
+          <Spinner className="h-8 w-8 text-link" />
         </div>
       ) : entries.length === 0 ? (
         <Card>

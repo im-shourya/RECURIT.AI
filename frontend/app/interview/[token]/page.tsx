@@ -29,7 +29,7 @@ import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer
 import { useSnapshots } from './useSnapshots'
 
 const ROUNDS: Record<string, { name: string; badge: string }> = {
-  intro: { name: 'Introduction', badge: 'bg-primary/10 text-primary border-primary/20' },
+  intro: { name: 'Introduction', badge: 'bg-primary/10 text-link border-primary/20' },
   project: { name: 'Project', badge: 'bg-indigo/10 text-indigo border-indigo/20' },
   domain: { name: 'Domain knowledge', badge: 'bg-cyan/10 text-cyan border-cyan/20' },
   closing: { name: 'Wrap-up', badge: 'bg-muted text-muted-foreground border-border' },
@@ -548,7 +548,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     </div>
   )
 
-  if (stage === 'checking') return shell(<Spinner className="h-8 w-8 text-primary" />)
+  if (stage === 'checking') return shell(<Spinner className="h-8 w-8 text-link" />)
 
   if (stage === 'unavailable')
     return shell(
@@ -581,7 +581,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     ]
     const row = ([icon, text]: [React.ReactNode, string], k: number) => (
       <li key={k} className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">{icon}</span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-link">{icon}</span>
         <span className="text-sm leading-snug">{text}</span>
       </li>
     )
@@ -608,7 +608,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           <Card className="border-border/50">
             <CardContent className="space-y-4">
               <h2 className="text-sm font-semibold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" aria-hidden /> Your data and consent
+                <ShieldCheck className="h-4 w-4 text-link" aria-hidden /> Your data and consent
               </h2>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 AI scores your answers as advice; a person makes every decision. We never detect emotions or lies or
@@ -731,7 +731,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   if (stage === 'processing')
     return shell(
       <div className="text-center space-y-3" role="status">
-        <Spinner className="h-8 w-8 text-primary mx-auto" />
+        <Spinner className="h-8 w-8 text-link mx-auto" />
         <p className="text-sm text-muted-foreground">Saving your interview. Please keep this page open.</p>
       </div>,
     )
@@ -808,7 +808,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3">
             <h2 className="text-sm font-semibold">Conversation</h2>
             <Button variant="ghost" size="sm" className="ml-auto" onClick={replay} aria-label="Replay question">
-              <Volume2 className={cn('h-4 w-4 mr-1.5', aiSpeaking && 'text-primary')} aria-hidden /> Replay
+              <Volume2 className={cn('h-4 w-4 mr-1.5', aiSpeaking && 'text-link')} aria-hidden /> Replay
             </Button>
           </div>
           <ol className="flex-1 overflow-y-auto space-y-4 px-5 py-4 text-sm" aria-label="Conversation transcript" aria-live="polite">

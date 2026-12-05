@@ -84,7 +84,7 @@ export default function DriveDetailsPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <Spinner className="h-10 w-10 text-primary" />
+        <Spinner className="h-10 w-10 text-link" />
         <p className="text-muted-foreground animate-pulse">Loading drive details...</p>
       </div>
     )
@@ -351,7 +351,7 @@ export default function DriveDetailsPage() {
               <div className="space-y-1">
                 <span className="text-sm text-muted-foreground">Task Type</span>
                 <p className="font-medium capitalize flex items-center gap-2">
-                  <Brain className="h-4 w-4 text-primary" /> {drive.task_type === 'github' ? 'GitHub project' : 'Custom task'}
+                  <Brain className="h-4 w-4 text-link" /> {drive.task_type === 'github' ? 'GitHub project' : 'Custom task'}
                 </p>
               </div>
               <div className="space-y-1">
@@ -427,7 +427,7 @@ export default function DriveDetailsPage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary" />
+              <Users className="h-5 w-5 text-link" />
               Applicants
             </CardTitle>
             <CardDescription>Manage and review {applicants.length} of {drive.applicant_count} candidates</CardDescription>
@@ -443,7 +443,7 @@ export default function DriveDetailsPage() {
               {applicants.map((candidate) => (
                <div key={candidate.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-border/50 rounded-lg hover:border-primary/30 transition-colors gap-4">
                  <div className="flex min-w-0 items-center gap-4">
-                   <div className="h-10 w-10 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold">
+                   <div className="h-10 w-10 bg-primary/10 rounded-full flex items-center justify-center text-link font-bold">
                      {candidate.name.charAt(0)}
                    </div>
                    <div>

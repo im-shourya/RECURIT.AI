@@ -218,7 +218,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
   if (loadingDrive) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Spinner className="h-8 w-8 text-primary" />
+        <Spinner className="h-8 w-8 text-link" />
       </div>
     )
   }
@@ -247,10 +247,10 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-0.5">
             <span className="text-lg font-extrabold tracking-tight">
-              RECRUIT<span className="text-primary">.</span>AI
+              RECRUIT<span className="text-link">.</span>AI
             </span>
           </Link>
-          <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+          <Badge variant="secondary" className="bg-primary/10 text-link border-primary/20">
             {drive.organisation_name}
           </Badge>
         </div>

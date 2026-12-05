@@ -222,7 +222,7 @@ export default function ApplicantProfilePage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-32 gap-4">
-        <Spinner className="h-8 w-8 text-primary" />
+        <Spinner className="h-8 w-8 text-link" />
         <p className="text-muted-foreground">Loading candidate…</p>
       </div>
     )
@@ -326,7 +326,7 @@ export default function ApplicantProfilePage() {
                   href={safeExternalUrl(applicant.github_url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+                  className="inline-flex items-center gap-2 text-sm text-link hover:underline"
                 >
                   <Github className="h-4 w-4" />
                   {applicant.github_url.replace(/^https?:\/\//, '')}
