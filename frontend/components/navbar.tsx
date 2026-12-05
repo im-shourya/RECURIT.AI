@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet'
-import { Menu } from 'lucide-react'
+import { ArrowUpRight, Menu } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -30,59 +30,53 @@ export function Navbar() {
   }, [])
 
   return (
-    <header
-      className={cn(
-        'fixed top-0 left-0 right-0 z-50 h-14 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-        isScrolled
-          ? 'liquid-glass-bar border-b'
-          : 'bg-transparent border-b border-transparent'
-      )}
-    >
-      <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-full">
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4">
+      {/* A floating pill: clear at the top of the page, glass once content
+          scrolls beneath it. */}
+      <nav
+        className={cn(
+          'mx-auto h-14 max-w-6xl rounded-2xl border px-4 sm:px-5 transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          isScrolled ? 'liquid-glass-bar shadow-elevation-2' : 'border-transparent bg-transparent'
+        )}
+      >
         <div className="flex h-full items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-0.5 group">
-            <span className="text-base font-extrabold tracking-tight text-foreground transition-colors">
-              RECRUIT
-            </span>
-            <span className="text-link transition-transform group-hover:scale-125">.</span>
-            <span className="text-base font-extrabold tracking-tight text-foreground transition-colors">
-              AI
-            </span>
+          <Link href="/" className="flex items-center text-base font-semibold tracking-tight text-foreground">
+            RECRUIT<span className="text-link">.AI</span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  'rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200',
-                  pathname === link.href
-                    ? 'text-foreground'
-                    : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground'
-                )}
-              >
-                {link.label}
-              </Link>
+          {/* Desktop Navigation: links separated by small square dots */}
+          <ul className="hidden md:flex items-center">
+            {navLinks.map((link, i) => (
+              <li key={link.href} className="flex items-center">
+                {i > 0 && <span aria-hidden className="mx-1 size-1 rounded-[1px] bg-muted-foreground/40" />}
+                <Link
+                  href={link.href}
+                  className={cn(
+                    'rounded-lg px-3 py-2 text-sm transition-colors duration-150',
+                    pathname === link.href
+                      ? 'text-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {link.label}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
 
           {/* Desktop Actions */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-2">
             <Link
               href="/auth/login"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200"
+              className="rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground"
             >
-              Sign In
+              Sign in
             </Link>
-            <Button
-              asChild
-              className="press h-8 px-4 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90"
-            >
+            <Button asChild size="sm" className="group h-9 px-4">
               <Link href="/auth/register">
-                Get Started
+                Start recruiting
+                <ArrowUpRight className="size-3.5 transition-transform duration-150 group-hover:-translate-y-px group-hover:translate-x-px" aria-hidden />
               </Link>
             </Button>
           </div>
@@ -141,12 +135,12 @@ export function Navbar() {
                 >
                   <Button variant="outline" asChild className="w-full h-12">
                     <Link href="/auth/login" onClick={() => setIsOpen(false)}>
-                      Sign In
+                      Sign in
                     </Link>
                   </Button>
-                  <Button asChild className="w-full bg-foreground text-background hover:bg-foreground/90 h-12">
+                  <Button asChild className="w-full h-12">
                     <Link href="/auth/register" onClick={() => setIsOpen(false)}>
-                      Get Started
+                      Start recruiting
                     </Link>
                   </Button>
                 </motion.div>

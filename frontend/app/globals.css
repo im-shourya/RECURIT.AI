@@ -339,7 +339,7 @@
     scroll-behavior: smooth;
   }
   [id] {
-    scroll-margin-top: 3.5rem;
+    scroll-margin-top: 4.5rem;
   }
   * {
     @apply border-border outline-ring/50;
