@@ -21,6 +21,7 @@ import {
   FolderOpen,
   BarChart3,
   Users,
+  UsersRound,
   ScrollText,
   Settings,
   Menu,
@@ -30,6 +31,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import type { OrgProfile } from '@/lib/api'
@@ -37,16 +39,32 @@ import { Spinner } from '@/components/ui/spinner'
 import { NotificationBell } from '@/components/notification-bell'
 import { ThemeSwitcher } from '@/components/theme-switcher'
 
-const navItems = [
-  { icon: LayoutDashboard, label: 'Dashboard', href: '/dashboard' },
-  { icon: Plus, label: 'Create Drive', href: '/dashboard/drives/new' },
-  { icon: FolderOpen, label: 'All Drives', href: '/dashboard/drives' },
-  { icon: Users, label: 'Candidates', href: '/dashboard/applicants' },
-  { icon: BarChart3, label: 'Analytics', href: '/dashboard/analytics' },
-  { icon: ScrollText, label: 'Activity', href: '/dashboard/audit' },
-  { icon: Users, label: 'Team', href: '/dashboard/team' },
-  { icon: Settings, label: 'Settings', href: '/dashboard/settings' },
+const navGroups = [
+  {
+    label: 'Hiring',
+    items: [
+      { icon: LayoutDashboard, label: 'Overview', href: '/dashboard' },
+      { icon: Plus, label: 'Create Drive', href: '/dashboard/drives/new' },
+      { icon: FolderOpen, label: 'All Drives', href: '/dashboard/drives' },
+      { icon: Users, label: 'Candidates', href: '/dashboard/applicants' },
+    ],
+  },
+  {
+    label: 'Insights',
+    items: [
+      { icon: BarChart3, label: 'Analytics', href: '/dashboard/analytics' },
+      { icon: ScrollText, label: 'Activity', href: '/dashboard/audit' },
+    ],
+  },
+  {
+    label: 'Organisation',
+    items: [
+      { icon: UsersRound, label: 'Team', href: '/dashboard/team' },
+      { icon: Settings, label: 'Settings', href: '/dashboard/settings' },
+    ],
+  },
 ]
+const navItems = navGroups.flatMap((g) => g.items)
 
 export default function DashboardLayout({
   children,
@@ -77,56 +95,71 @@ export default function DashboardLayout({
 
   if (!user) return null
 
-  const renderNav = (mobile = false) => (
+  // The longest matching href wins, so /dashboard/drives/new lights
+  // "Create Drive", not "All Drives".
+  const activeHref = navItems
+    .filter((i) => pathname === i.href || pathname.startsWith(i.href + '/'))
+    .sort((x, y) => y.href.length - x.href.length)[0]?.href
+
+  const renderNav = (mobile = false) => {
+    const compact = isCollapsed && !mobile
+    return (
     <div className="flex flex-col h-full bg-sidebar">
       <div className={cn(
-        "flex items-center px-4 h-16 border-b border-border",
-        isCollapsed && !mobile && "justify-center px-3"
+        "flex items-center px-5 h-16",
+        compact && "justify-center px-3"
       )}>
-        {(!isCollapsed || mobile) ? (
-          <span className="text-lg font-bold tracking-tight text-foreground">
-            RECRUIT<span className="text-link">.AI</span>
-          </span>
-        ) : (
-          <span className="text-lg font-bold text-link">R.</span>
-        )}
+        <Link href="/dashboard" className="text-base font-semibold tracking-tight text-foreground">
+          {compact ? <span className="text-link">R.</span> : <>RECRUIT<span className="text-link">.AI</span></>}
+        </Link>
       </div>
 
-      {/* Nav Items */}
-      <nav className="flex-1 py-6 space-y-1 px-3">
-        {navItems.map((item) => {
-          const activeHref = navItems
-            .filter((i) => pathname === i.href || pathname.startsWith(i.href + '/'))
-            .sort((x, y) => y.href.length - x.href.length)[0]?.href
-          const isActive = item.href === activeHref
-          
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => mobile && setIsMobileOpen(false)}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors relative",
-                isActive
-                  ? "bg-secondary text-foreground font-semibold"
-                  : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground font-medium",
-                isCollapsed && !mobile && "justify-center px-2"
-              )}
-            >
-              <item.icon className="h-5 w-5 flex-shrink-0" />
-              {(!isCollapsed || mobile) && <span>{item.label}</span>}
-              {isActive && (!isCollapsed || mobile) && (
-                <div className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-primary rounded-r-md" />
-              )}
-            </Link>
-          )
-        })}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Dashboard">
+        {navGroups.map((group) => (
+          <div key={group.label}>
+            {!compact && (
+              <p className="px-3 pb-2 text-2xs font-medium text-muted-foreground">{group.label}</p>
+            )}
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const isActive = item.href === activeHref
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={() => mobile && setIsMobileOpen(false)}
+                      aria-current={isActive ? 'page' : undefined}
+                      title={compact ? item.label : undefined}
+                      className={cn(
+                        "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150",
+                        isActive ? "text-foreground font-medium" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60",
+                        compact && "justify-center px-2"
+                      )}
+                    >
+                      {isActive && (
+                        // One pill that slides between items instead of blinking.
+                        <motion.span
+                          layoutId={mobile ? 'nav-active-mobile' : 'nav-active'}
+                          className="absolute inset-0 rounded-lg border border-border bg-sidebar-accent shadow-[var(--highlight)]"
+                          transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                        >
+                          <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-primary" />
+                        </motion.span>
+                      )}
+                      <item.icon className={cn("relative h-4 w-4 shrink-0", isActive && "text-link")} aria-hidden />
+                      {!compact && <span className="relative">{item.label}</span>}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
-
 
       {/* Collapse Toggle - Desktop Only */}
       {!mobile && (
-        <div className="p-3 border-t border-border">
+        <div className="p-3 border-t border-sidebar-border">
           <Button
             variant="ghost"
             size="sm"
@@ -148,14 +181,15 @@ export default function DashboardLayout({
         </div>
       )}
     </div>
-  )
+    )
+  }
 
   return (
     <div className="min-h-screen bg-background">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "fixed left-0 top-0 z-40 h-screen border-r border-border bg-sidebar transition-all duration-300 hidden lg:block",
+          "fixed left-0 top-0 z-40 h-screen border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hidden lg:block",
           isCollapsed ? "w-16" : "w-64"
         )}
       >
@@ -191,14 +225,14 @@ export default function DashboardLayout({
       <main
         id="main-content"
         className={cn(
-          "transition-all duration-300",
+          "transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           isCollapsed ? "lg:pl-16" : "lg:pl-64"
         )}
       >
         {/* Desktop Top Bar */}
-        <header className="hidden lg:flex items-center justify-between h-16 px-8 border-b liquid-glass-bar sticky top-0 z-30">
+        <header className="hidden lg:flex items-center justify-between h-16 px-10 border-b liquid-glass-bar sticky top-0 z-30">
           <div>
-            <p className="text-lg font-semibold text-foreground">
+            <p className="text-sm text-muted-foreground">
               {(() => {
                 const hour = new Date().getHours()
                 const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
