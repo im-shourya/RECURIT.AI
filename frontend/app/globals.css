@@ -6,172 +6,203 @@
 /* ══════════════════════════════════════════════
    RECRUIT.AI design tokens
 
-   Apple-inspired: quiet paper neutrals, ink text, and one product accent —
-   "lagoon", a deep teal — used only for primary actions, links, focus and
-   the active state. Status colours are semantic and never decorative.
+   Dark-first: obsidian ground, graphite panels, off-white ink. One action
+   colour, Electric Cobalt, for buttons, links and the active state. Electric
+   Violet marks anything the AI produced. Signal Lime means success. Status
+   colours are semantic and never decorative.
 
-   Every text pair below meets WCAG AA (4.5:1) in both themes; see the
-   contrast notes beside the values. Dark mode is re-tuned, not inverted.
+   Cobalt as a fill carries white text (4.8:1); as text on obsidian it is only
+   4.1:1, so text uses the lifted --link. Every text pair below meets WCAG AA
+   (4.5:1) on its surface; light is re-tuned, not inverted.
    ══════════════════════════════════════════════ */
 
 :root {
   /* Surfaces */
-  --background: #FBFBFD;
-  --foreground: #1D1D1F;            /* 16.3:1 on background */
+  --background: #F7F8FA;
+  --foreground: #0B0D12;            /* 18.6:1 */
   --card: #FFFFFF;
-  --card-foreground: #1D1D1F;
+  --card-foreground: #0B0D12;
   --popover: #FFFFFF;
-  --popover-foreground: #1D1D1F;
+  --popover-foreground: #0B0D12;
   --surface: #FFFFFF;
-  --surface-foreground: #1D1D1F;
-  --surface-elevated: #F9F9FB;
+  --surface-foreground: #0B0D12;
+  --surface-elevated: #EEF0F4;
 
   /* Neutrals */
-  --secondary: #EDEDF0;
-  --secondary-foreground: #1D1D1F;
-  --muted: #F5F5F7;
-  --muted-foreground: #6B6B70;      /* >=4.9:1 on background, headroom on card/muted */
+  --secondary: #EEF0F4;
+  --secondary-foreground: #0B0D12;
+  --muted: #EEF0F4;
+  --muted-foreground: #5B5F6B;      /* 6.0:1 on background, 5.4:1 on muted */
   /* shadcn uses "accent" as the hover/selected surface, so it stays neutral */
-  --accent: #EEEEF1;
-  --accent-foreground: #1D1D1F;
-  --border: #D2D2D7;
-  --input: #D2D2D7;
+  --accent: #EEF0F4;
+  --accent-foreground: #0B0D12;
+  --border: #E3E6EC;
+  --input: #D9DDE5;
 
-  /* Brand — lagoon */
-  --primary: #0B7A75;               /* 5.2:1 under white text, 5.0:1 as link text */
-  --primary-hover: #096560;
+  /* Brand — Electric Cobalt */
+  --primary: #2868F6;               /* 4.8:1 under white text */
+  --primary-hover: #1F5BE6;
   --primary-foreground: #FFFFFF;
-  --primary-subtle: #E7F3F2;
-  --ring: #0B7A75;
+  --primary-subtle: #E8EFFE;
+  --link: #2459D8;                  /* 5.8:1 as text on background */
+  --ring: #2868F6;
+
+  /* AI — Electric Violet */
+  --ai: #6D4AE8;                    /* 5.2:1 as text */
+  --ai-foreground: #FFFFFF;
+  --ai-subtle: rgb(109 74 232 / 0.1);
 
   /* Status — each usable as text on the background */
-  --destructive: #D70015;
+  --destructive: #DC2626;
   --destructive-foreground: #FFFFFF;
-  --success: #1A7F37;
+  --success: #4D7C0F;
   --success-foreground: #FFFFFF;
-  --warning: #9A6700;
+  --warning: #B45309;
   --warning-foreground: #FFFFFF;
-  --info: #0068B8;
+  --info: #2563EB;
   --info-foreground: #FFFFFF;
 
-  /* Charts — categorical, distinct from the status colours so a chart
-     never reads as "error" or "success" by accident */
-  --chart-1: #0B7A75;
-  --chart-2: #0068B8;
-  --chart-3: #B26B00;
-  --chart-4: #7D5BB5;
-  --chart-5: #5C6773;
+  /* Charts — violet and blue lead; status colours stay out of charts */
+  --chart-1: #6D4AE8;
+  --chart-2: #2868F6;
+  --chart-3: #0EA5E9;
+  --chart-4: #A78BFA;
+  --chart-5: #71717A;
 
   /* Liquid glass */
-  --glass-fill: rgb(251 251 253 / 0.66);
-  --glass-fill-strong: rgb(255 255 255 / 0.78);
+  --glass-fill: rgb(247 248 250 / 0.7);
+  --glass-fill-strong: rgb(255 255 255 / 0.8);
   --glass-sheen: rgb(255 255 255 / 0.32);
-  --glass-border: rgb(0 0 0 / 0.08);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 32px -12px rgb(0 0 0 / 0.18);
+  --glass-border: rgb(11 13 18 / 0.08);
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 32px -12px rgb(11 13 18 / 0.18);
 
   /* Elevation: tight contact shadow + soft ambient spread */
-  --elevation-1: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.03);
-  --elevation-2: 0 2px 6px rgb(0 0 0 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.08);
-  --elevation-3: 0 4px 12px rgb(0 0 0 / 0.06), 0 24px 48px -16px rgb(0 0 0 / 0.12);
+  --elevation-1: 0 1px 2px rgb(11 13 18 / 0.04), 0 1px 1px rgb(11 13 18 / 0.03);
+  --elevation-2: 0 2px 6px rgb(11 13 18 / 0.05), 0 8px 24px -8px rgb(11 13 18 / 0.08);
+  --elevation-3: 0 4px 12px rgb(11 13 18 / 0.06), 0 24px 48px -16px rgb(11 13 18 / 0.12);
+  --highlight: none;                /* the lit top edge only reads on dark */
+
+  /* Glows for hover and emphasis */
+  --glow-primary: 0 0 0 1px rgb(40 104 246 / 0.35), 0 8px 24px -6px rgb(40 104 246 / 0.45);
+  --glow-ai: 0 0 0 1px rgb(109 74 232 / 0.3), 0 8px 24px -6px rgb(109 74 232 / 0.4);
 
   /* Shape — 8–12px on controls, larger on surfaces */
   --radius: 0.75rem;
 
-  --sidebar: #F5F5F7;
-  --sidebar-foreground: #1D1D1F;
-  --sidebar-primary: #0B7A75;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0B0D12;
+  --sidebar-primary: #2868F6;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EAEAED;
-  --sidebar-accent-foreground: #1D1D1F;
-  --sidebar-border: #D2D2D7;
-  --sidebar-ring: #0B7A75;
+  --sidebar-accent: #EEF0F4;
+  --sidebar-accent-foreground: #0B0D12;
+  --sidebar-border: #E3E6EC;
+  --sidebar-ring: #2868F6;
 }
 
 .dark {
-  --background: #0B0B0C;
-  --foreground: #F5F5F7;            /* 18.1:1 */
-  --card: #1C1C1E;
-  --card-foreground: #F5F5F7;
-  --popover: #1C1C1E;
-  --popover-foreground: #F5F5F7;
-  --surface: #1C1C1E;
-  --surface-foreground: #F5F5F7;
-  --surface-elevated: #2C2C2E;
+  --background: #080A0F;            /* obsidian */
+  --foreground: #F4F4F5;            /* 18.7:1 */
+  --card: #11151D;                  /* graphite */
+  --card-foreground: #F4F4F5;
+  --popover: #11151D;
+  --popover-foreground: #F4F4F5;
+  --surface: #11151D;
+  --surface-foreground: #F4F4F5;
+  --surface-elevated: #171C26;
 
-  --secondary: #2C2C2E;
-  --secondary-foreground: #F5F5F7;
-  --muted: #1C1C1E;
-  --muted-foreground: #A1A1A6;      /* 7.7:1 on background, 6.6:1 on card */
-  --accent: #2C2C2E;
-  --accent-foreground: #F5F5F7;
-  --border: #38383A;
-  --input: #38383A;
+  --secondary: #171C26;
+  --secondary-foreground: #F4F4F5;
+  --muted: #171C26;
+  --muted-foreground: #A1A1AA;      /* 7.6:1 on obsidian, 7.1:1 on graphite */
+  --accent: #1C2230;
+  --accent-foreground: #F4F4F5;
+  --border: #222835;
+  --input: #2A3140;
 
-  /* Lifted for a dark ground; carries dark text, not white */
-  --primary: #2BC4B4;               /* 9.1:1 as text; 7.9:1 under its foreground */
-  --primary-hover: #4FD3C5;
-  --primary-foreground: #04201E;
-  --primary-subtle: #0E2E2C;
-  --ring: #2BC4B4;
+  --primary: #2868F6;               /* 4.8:1 under white text */
+  --primary-hover: #1F5BE6;
+  --primary-foreground: #FFFFFF;
+  --primary-subtle: rgb(40 104 246 / 0.14);
+  --link: #5B8DFF;                  /* 6.2:1 on obsidian */
+  --ring: #5B8DFF;
 
-  --destructive: #FF453A;
-  --destructive-foreground: #FFFFFF;
-  --success: #30D158;
-  --success-foreground: #04200C;
-  --warning: #FFD60A;
-  --warning-foreground: #1C1C1E;
-  --info: #64D2FF;
+  --ai: #9675FF;                    /* 5.8:1 on obsidian */
+  --ai-foreground: #0B0714;
+  --ai-subtle: rgb(150 117 255 / 0.12);
+
+  --destructive: #F87171;
+  --destructive-foreground: #1A0505;
+  --success: #A3E635;               /* Signal Lime; carries dark text */
+  --success-foreground: #0B1200;
+  --warning: #FBBF24;
+  --warning-foreground: #1A1200;
+  --info: #60A5FA;
   --info-foreground: #04131C;
 
-  --chart-1: #2BC4B4;
-  --chart-2: #64B5FF;
-  --chart-3: #F5B544;
-  --chart-4: #B79CF0;
-  --chart-5: #9AA4AF;
+  --chart-1: #9675FF;
+  --chart-2: #2868F6;
+  --chart-3: #60A5FA;
+  --chart-4: #C4B5FD;
+  --chart-5: #A1A1AA;
 
-  --glass-fill: rgb(28 28 30 / 0.6);
-  --glass-fill-strong: rgb(36 36 38 / 0.78);
-  --glass-sheen: rgb(255 255 255 / 0.05);
-  --glass-border: rgb(255 255 255 / 0.1);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 12px 40px -12px rgb(0 0 0 / 0.7);
+  --glass-fill: rgb(8 10 15 / 0.62);
+  --glass-fill-strong: rgb(17 21 29 / 0.8);
+  --glass-sheen: rgb(255 255 255 / 0.04);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 12px 40px -12px rgb(0 0 0 / 0.7);
 
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.5);
-  --elevation-2: 0 2px 6px rgb(0 0 0 / 0.55), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-  --elevation-3: 0 4px 12px rgb(0 0 0 / 0.6), 0 24px 48px -16px rgb(0 0 0 / 0.7);
+  --elevation-2: 0 2px 6px rgb(0 0 0 / 0.5), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --elevation-3: 0 4px 12px rgb(0 0 0 / 0.55), 0 24px 48px -16px rgb(0 0 0 / 0.7);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
 
-  --sidebar: #0B0B0C;
-  --sidebar-foreground: #F5F5F7;
-  --sidebar-primary: #2BC4B4;
-  --sidebar-primary-foreground: #04201E;
-  --sidebar-accent: #2C2C2E;
-  --sidebar-accent-foreground: #F5F5F7;
-  --sidebar-border: #38383A;
-  --sidebar-ring: #2BC4B4;
+  --glow-primary: 0 0 0 1px rgb(91 141 255 / 0.4), 0 8px 28px -6px rgb(40 104 246 / 0.55);
+  --glow-ai: 0 0 0 1px rgb(150 117 255 / 0.35), 0 8px 28px -6px rgb(150 117 255 / 0.45);
+
+  --sidebar: #080A0F;
+  --sidebar-foreground: #F4F4F5;
+  --sidebar-primary: #2868F6;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #11151D;
+  --sidebar-accent-foreground: #F4F4F5;
+  --sidebar-border: #1A1F2A;
+  --sidebar-ring: #5B8DFF;
 }
 
 @theme inline {
-  /*
-   * SF Pro cannot be self-hosted: its licence limits it to Apple platforms.
-   * The system names come first, so Apple devices render SF Pro Text and
-   * Display natively, with the OS choosing the optical size. Everyone else
-   * gets Inter, loaded through next/font, rather than falling to Arial.
-   */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", var(--font-inter), "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", var(--font-jetbrains-mono, 'JetBrains Mono'), monospace;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
 
-  /* Type scale — 17px body, as on Apple platforms */
+  /* Type scale — 16px body, 14px dense UI, 12px labels, 11px metadata */
   --text-2xs: 11px;
-  --text-xs: 13px;
-  --text-sm: 15px;
-  --text-base: 17px;
-  --text-lg: 19px;
-  --text-xl: 21px;
-  --text-2xl: 28px;
-  --text-3xl: 34px;
-  --text-4xl: 40px;
-  --text-5xl: 48px;
-  --text-6xl: 60px;
-  --text-7xl: 80px;
+  --text-2xs--line-height: 1.45;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.5;
+  --text-base: 16px;
+  --text-base--line-height: 1.6;
+  --text-lg: 18px;
+  --text-lg--line-height: 1.5;
+  --text-xl: 20px;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 28px;               /* dashboard title */
+  --text-3xl--line-height: 1.15;
+  --text-3xl--letter-spacing: -0.03em;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 1.1;
+  --text-4xl--letter-spacing: -0.03em;
+  --text-5xl: 44px;               /* section heading */
+  --text-5xl--line-height: 1.05;
+  --text-5xl--letter-spacing: -0.035em;
+  --text-6xl: 64px;
+  --text-6xl--line-height: 1.05;
+  --text-6xl--letter-spacing: -0.04em;
+  --text-7xl: 76px;               /* landing hero */
+  --text-7xl--line-height: 1.02;
+  --text-7xl--letter-spacing: -0.045em;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -183,6 +214,10 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-subtle: var(--primary-subtle);
+  --color-link: var(--link);
+  --color-ai: var(--ai);
+  --color-ai-foreground: var(--ai-foreground);
+  --color-ai-subtle: var(--ai-subtle);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -227,7 +262,7 @@
   --color-rose: var(--destructive);
   --color-amber: var(--warning);
   --color-cyan: var(--info);
-  --color-indigo: var(--primary);
+  --color-indigo: var(--ai);
 
   --radius-sm: 6px;    /* chips, menu items */
   --radius-md: 8px;    /* buttons, inputs */
@@ -309,19 +344,13 @@
   * {
     @apply border-border outline-ring/50;
   }
-  /*
-   * Icons. SF Symbols are licensed for Apple-platform apps only, so they
-   * cannot ship on the web. Lucide shares their grammar (outline glyphs,
-   * round caps and joins), and at a 1.75 stroke on its 24px grid it matches
-   * SF's regular weight beside 15-17px text instead of reading heavier.
-   */
+  /* Lucide at a 1.75 stroke matches Geist's regular weight at 14–16px. */
   svg.lucide {
     stroke-width: 1.75;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -339,60 +368,59 @@
 }
 
 @layer utilities {
-  /* Typography Hierarchy for Apple-style cinematic storytelling */
+  /* Display type — Geist, tight tracking. Hero 44–76px, sections 36–44px. */
   .hero-title {
-    font-size: clamp(4rem, 8vw, 8rem);
-    line-height: 0.95;
+    font-size: clamp(2.75rem, 6vw, 4.75rem);
+    line-height: 1.02;
     letter-spacing: -0.045em;
     font-weight: 600;
   }
-  
+
   .section-title {
-    font-size: clamp(3rem, 6vw, 6rem);
-    line-height: 0.98;
-    letter-spacing: -0.05em;
+    font-size: clamp(2.25rem, 4vw, 2.75rem);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
     font-weight: 600;
   }
 
   .body-large {
-    font-size: clamp(1.25rem, 2vw, 2rem);
-    line-height: 1.35;
-    letter-spacing: -0.02em;
+    font-size: clamp(1rem, 1.4vw, 1.125rem);
+    line-height: 1.6;
     font-weight: 400;
   }
-  
+
   .body-text {
     @apply text-base text-muted-foreground leading-relaxed;
   }
-  
-  /* Apple-style eyebrow: sentence case in the accent, never letter-spaced
-     capitals. */
+
+  /* Sentence case in the accent, never letter-spaced capitals. */
   .eyebrow {
-    @apply text-lg font-semibold tracking-tight text-primary;
+    @apply text-sm font-medium text-link;
   }
-  
+
   .data-value {
     @apply font-mono font-medium tracking-tight tabular-nums;
   }
 
   /* Structural elements */
   .solid-panel {
-    @apply bg-card border border-border shadow-sm rounded-lg;
+    @apply bg-card border border-border rounded-xl;
+    box-shadow: var(--elevation-1), var(--highlight);
   }
 
   .subtle-panel {
     @apply bg-secondary/50 border border-border/50 rounded-lg;
   }
-  
+
   /* The workhorse card surface across the landing page */
   .panel {
-    @apply bg-surface border border-border/70 rounded-2xl;
-    box-shadow: var(--elevation-2);
+    @apply bg-surface border border-border rounded-2xl;
+    box-shadow: var(--elevation-2), var(--highlight);
   }
 
   .panel-flat {
-    @apply bg-surface border border-border/70 rounded-2xl;
-    box-shadow: var(--elevation-1);
+    @apply bg-surface border border-border rounded-2xl;
+    box-shadow: var(--elevation-1), var(--highlight);
   }
 
   /* Hairline divider that fades at both ends */
@@ -401,49 +429,92 @@
     background: linear-gradient(90deg, transparent, var(--border), transparent);
   }
 
-  /* Soft ambient glow behind hero / CTA typography */
+  /* Cobalt-to-violet wash behind hero / CTA typography */
   .ambient-glow {
-    background: radial-gradient(
-      ellipse 60% 50% at 50% 50%,
-      color-mix(in srgb, var(--primary) 14%, transparent),
-      transparent 70%
-    );
+    background:
+      radial-gradient(ellipse 50% 45% at 35% 40%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
+      radial-gradient(ellipse 45% 40% at 65% 55%, color-mix(in srgb, var(--ai) 12%, transparent), transparent 70%);
   }
 
-  /* Gradient text sweep for accent words */
-  .text-gradient {
-    background: linear-gradient(
-      135deg,
-      var(--primary),
-      color-mix(in srgb, var(--primary) 55%, var(--foreground))
-    );
+  /* Headline fade: ink at the top settling into grey, as if lit from above */
+  .text-fade {
+    background: linear-gradient(180deg, var(--foreground) 15%, color-mix(in srgb, var(--foreground) 45%, var(--background)));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
 
-  /* Press feedback — Apple's signature slight-shrink on tap */
+  /* Accent words: cobalt into violet */
+  .text-gradient {
+    background: linear-gradient(100deg, var(--link), var(--ai));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Press feedback — slight shrink on tap */
   .press {
-    transition: transform 200ms var(--ease-apple-out);
+    transition: transform 150ms var(--ease-apple-out);
   }
   .press:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
 
   /* Lift on hover for interactive cards */
   .lift {
-    transition: transform 220ms var(--ease-apple-out), box-shadow 220ms var(--ease-apple-out);
+    transition: transform 200ms var(--ease-apple-out), box-shadow 200ms var(--ease-apple-out), border-color 150ms var(--ease-apple-out);
   }
   .lift:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--elevation-3);
+    transform: translateY(-2px);
+    box-shadow: var(--elevation-3), var(--highlight);
+  }
+
+  /* Cursor-following highlight. --mx/--my are set by a pointermove handler. */
+  .spotlight {
+    position: relative;
+    isolation: isolate;
+  }
+  .spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 200ms var(--ease-apple-out);
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--spot, var(--primary)) 14%, transparent), transparent 60%);
+    pointer-events: none;
+  }
+  .spotlight:hover::before {
+    opacity: 1;
   }
 
   /* Status backgrounds */
-  .bg-success-subtle { @apply bg-success/10 text-success; }
-  .bg-warning-subtle { @apply bg-warning/10 text-[#8A5D00] dark:text-warning; }
-  .bg-destructive-subtle { @apply bg-destructive/10 text-destructive; }
-  .bg-primary-subtle { @apply bg-primary/10 text-primary; }
+  .bg-success-subtle { @apply bg-success/12 text-success; }
+  .bg-warning-subtle { @apply bg-warning/12 text-warning; }
+  .bg-destructive-subtle { @apply bg-destructive/12 text-destructive; }
+  .bg-primary-subtle { @apply bg-primary/12 text-link; }
+  .bg-ai-subtle { @apply bg-ai/12 text-ai; }
+
+  /* Loading placeholder sweep */
+  @keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+  }
+  .animate-shimmer {
+    background-image: linear-gradient(90deg, transparent 30%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 70%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s linear infinite;
+  }
+
+  /* Three-dot "thinking" pulse */
+  @keyframes dot-pulse {
+    0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+    40% { opacity: 1; transform: translateY(-2px); }
+  }
+  .animate-dot-pulse {
+    animation: dot-pulse 1.2s var(--ease-apple) infinite;
+  }
 
   /* Marquee animation */
   @keyframes marquee {
@@ -468,8 +539,11 @@
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .animate-marquee,
-  .animate-scroll-cue {
+  .animate-scroll-cue,
+  .animate-shimmer,
+  .animate-dot-pulse {
     animation: none;
   }
   .lift:hover { transform: none; }
+  .spotlight::before { display: none; }
 }
