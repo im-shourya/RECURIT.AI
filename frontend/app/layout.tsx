@@ -40,9 +40,9 @@ export const metadata: Metadata = {
     images: [
       {
         url: '/og-image.png',
-        width: 1024,
-        height: 1024,
-        alt: 'RECRUIT.AI logo',
+        width: 1200,
+        height: 630,
+        alt: 'RECRUIT.AI: Hiring, rethought.',
       },
     ],
     locale: 'en_US',
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     title: 'RECRUIT.AI',
     description,
     creator: '@im_SParashar',
-    images: [{ url: '/og-image.png', alt: 'RECRUIT.AI logo' }],
+    images: [{ url: '/og-image.png', alt: 'RECRUIT.AI: Hiring, rethought.' }],
   },
   icons: {
     icon: [
