@@ -6,6 +6,8 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
 ### Added
 
 - **Candidate data rights (India DPDP Act).** From the status link a candidate
@@ -242,6 +244,7 @@ The MongoDB release: the move from PostgreSQL, membership of several
 organisations, the email outbox, roles and the audit trail. Recorded in the
 pull request history up to #155.
 
+[1.2.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.2.0
 [1.1.1]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.1
 [1.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.0
 [2.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v2.1.0
