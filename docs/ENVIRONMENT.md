@@ -77,6 +77,7 @@ OAuth callback URL to register with each provider:
 | `RESEND_FROM_NAME` | `RECRUIT.AI` | | Sender display name. |
 | `RESEND_WEBHOOK_SECRET` | empty | **Yes** | Signing secret (`whsec_…`) of the Resend webhook. Unset, the webhook rejects every call. |
 | `SUPPORT_EMAIL` | `support@shouryaparashar.in` | | Reply-to address on outgoing mail. |
+| `GRIEVANCE_EMAIL` | empty | | Grievance contact shown to candidates (India DPDP Act). Empty uses `SUPPORT_EMAIL`. |
 | `EMAIL_LOGO_URL` | empty | | Logo in emails. Empty uses `APP_URL/icon.png`. |
 | `OUTBOX_SWEEPER_ENABLED` | `true` | | Runs the in-process retry loop for queued mail. |
 | `OUTBOX_SWEEP_INTERVAL_SECONDS` | `60` | | How often the sweeper runs. |
@@ -157,6 +158,7 @@ backend uses its fallbacks.
 | `GEMINI_MODEL` | `flash` | | `flash` or `pro`. |
 | `GITHUB_TOKEN` | empty | **Yes** | Optional. Raises GitHub API rate limits. |
 | `GITANALYSER_API_KEY` | empty | **Yes** | Callers must send it as `X-Api-Key`. Unset, protected endpoints return `503` unless `ENVIRONMENT` is `development` or `test`. |
+| `ANALYSIS_RETENTION_DAYS` | `30` | | Analyses older than this are deleted with all their rows, at start-up and daily. |
 | `ENVIRONMENT` | unset | | `development` or `test` allow open access without a key. |
 | `CORS_ALLOWED_ORIGINS` | empty | | Browser origins allowed to call the API, comma-separated. `*` is refused. |
 | `PORT` | `8000` | | Port when run with `python main.py`. Render sets it, and its start command passes it to `uvicorn`. |

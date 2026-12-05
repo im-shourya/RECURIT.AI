@@ -67,7 +67,7 @@ interview, while leaving the decision with a person.
 technical hiring, internships and graduate intake, and any role where a short
 task or a code sample says more than a CV.
 
-**Status.** Version 1.1.1. It works end to end, but it is young: read
+**Status.** Version 1.1.1. Offered in India only, to people aged 18 or older. It works end to end, but it is young: read
 [Current limitations](#current-limitations) before relying on it. AI scores
 and fit screening are advice for a recruiter, never a decision.
 
@@ -110,6 +110,9 @@ and fit screening are advice for a recruiter, never a decision.
   submission (files up to 10MB).
 - A browser interview with a spoken interviewer. Answers can be spoken or
   typed, so a candidate without a microphone can still take part.
+- Data rights from the same private link: download their data, request a
+  correction, or delete their application (India's DPDP Act). Applicants
+  confirm they are 18 or older.
 
 ### The interview
 
