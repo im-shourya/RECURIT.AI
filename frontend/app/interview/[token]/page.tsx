@@ -777,6 +777,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         ? 'listening'
         : 'idle'
   const roundInfo = ROUNDS[round] ?? ROUNDS.intro
+  const lastQuestion = messages.findLast((m) => m.role === 'ai')
   return (
     <div id="main-content" className="min-h-screen lg:h-screen bg-background flex flex-col">
       <header className="liquid-glass-bar sticky top-0 z-10 border-b px-4 py-3 flex items-center gap-3">
@@ -812,43 +813,43 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         {timeRemaining === 60 ? 'One minute remaining' : timeRemaining === 30 ? '30 seconds remaining' : ''}
       </p>
 
-      <main className="flex-1 grid gap-4 p-4 lg:grid-cols-2 min-h-0">
-        {/* Left: the conversation */}
-        <section className="order-2 lg:order-1 flex flex-col min-h-0 rounded-2xl border border-border bg-card shadow-[var(--highlight)]">
-          <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3">
-            <h2 className="text-sm font-semibold">Conversation</h2>
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={replay} aria-label="Replay question">
-              <Volume2 className={cn('h-4 w-4 mr-1.5', aiSpeaking && 'text-link')} aria-hidden /> Replay
-            </Button>
-          </div>
-          <ol className="flex-1 overflow-y-auto space-y-4 px-5 py-4 text-sm" aria-label="Conversation transcript" aria-live="polite">
-            {messages.map((m, i) => (
-              <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
-                <div
-                  className={cn(
-                    'max-w-[85%] rounded-2xl px-4 py-3 leading-relaxed',
-                    m.role === 'ai' ? 'border border-border bg-secondary rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
-                  )}
+      <main className="flex-1 grid gap-4 p-4 min-h-0 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Stage: the interviewer, the question it is asking, and your answer */}
+        <section aria-label="Interviewer" className="flex min-h-[80vh] flex-col items-center overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--highlight)] lg:min-h-0">
+          <div className="flex w-full flex-1 min-h-0 flex-col items-center justify-center px-6 pt-6">
+            <AiOrb state={orbState} getLevel={orbLevel} className="aspect-square w-[min(24rem,78vw,44vh)]" />
+            <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+              {orbState === 'thinking' && <Dots />}
+              {orbState === 'speaking'
+                ? 'Interviewer is speaking'
+                : orbState === 'thinking'
+                  ? 'Thinking…'
+                  : phase === 'confirm_end'
+                    ? 'Waiting for your decision'
+                    : orbState === 'listening'
+                      ? 'Listening to you'
+                      : 'Type your answer'}
+            </p>
+            {lastQuestion && (
+              <div className="mt-6 max-w-2xl text-center">
+                {lastQuestion.phase === 'follow_up' && <p className="mb-2 text-xs text-muted-foreground">Follow-up</p>}
+                {/* Keyed on the text, so each new question eases in like a caption */}
+                <p
+                  key={lastQuestion.text}
+                  className="text-balance text-xl font-medium leading-snug text-foreground animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none sm:text-2xl"
                 >
-                  <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
-                    {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
-                  </span>
-                  {m.text}
-                </div>
-              </li>
-            ))}
-            {listening === 'transcribing' && (
-              <li className="flex justify-end">
-                <div className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-4 py-3 text-muted-foreground">
-                  <Dots /> Writing down your answer…
-                </div>
-              </li>
+                  {lastQuestion.text}
+                </p>
+                <Button variant="ghost" size="sm" className="mt-3 text-muted-foreground" onClick={replay} aria-label="Replay question">
+                  <Volume2 className={cn('h-4 w-4', aiSpeaking && 'text-link')} aria-hidden /> Replay
+                </Button>
+              </div>
             )}
-            <li ref={chatEnd} aria-hidden />
-          </ol>
-          <div className="border-t border-border/60 p-4 space-y-2">
+          </div>
+
+          <div className="w-full max-w-2xl space-y-2 p-4 sm:p-6">
             {phase === 'confirm_end' && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="End the interview?">
+              <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="End the interview?">
                 <Button size="sm" onClick={endInterview} disabled={sending}>
                   Yes, end interview
                 </Button>
@@ -874,47 +875,30 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               disabled={sending || aiSpeaking || phase === 'confirm_end'}
             />
             <div className="flex items-center gap-2">
+              <p className="min-w-0 truncate text-xs text-muted-foreground">
+                {!voiceSupported || voiceOff
+                  ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
+                  : orbState === 'speaking'
+                    ? 'You can answer when the question finishes.'
+                    : phase === 'confirm_end'
+                      ? 'Say yes or no, or use the buttons.'
+                      : 'Speak naturally. Your answer sends after a 4-second pause.'}
+              </p>
               {listening === 'hearing' && (
-                <Button variant="outline" size="sm" onClick={finishSegment}>
+                <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={finishSegment}>
                   I&apos;m done
                 </Button>
               )}
-              <Button className="ml-auto" size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
-                <Send className="h-4 w-4 mr-2" aria-hidden /> Send (Ctrl+Enter)
+              <Button className={cn('shrink-0', listening !== 'hearing' && 'ml-auto')} size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
+                <Send className="h-4 w-4" aria-hidden /> Send
               </Button>
             </div>
           </div>
         </section>
 
-        {/* Right: the interviewer and you */}
-        <aside className="order-1 lg:order-2 flex flex-col gap-4 min-h-0">
-          <div className="relative flex flex-1 min-h-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border bg-card px-6 py-6 shadow-[var(--highlight)]">
-            <AiOrb state={orbState} getLevel={orbLevel} />
-            <p className="mt-2 flex items-center gap-2 text-sm font-medium" aria-live="polite">
-              {orbState === 'thinking' && <Dots />}
-              {orbState === 'speaking'
-                ? 'Interviewer is speaking'
-                : orbState === 'thinking'
-                  ? 'Thinking…'
-                  : phase === 'confirm_end'
-                    ? 'Waiting for your decision'
-                    : orbState === 'listening'
-                      ? 'Listening to you'
-                      : 'Type your answer'}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground text-center">
-              {!voiceSupported || voiceOff
-                ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
-                : orbState === 'speaking'
-                  ? 'Listen to the question. You can answer when it finishes.'
-                  : orbState === 'thinking'
-                    ? 'One moment.'
-                    : phase === 'confirm_end'
-                      ? 'Say yes or no, or use the buttons.'
-                      : 'Speak naturally. Your answer sends after a 4-second pause.'}
-            </p>
-          </div>
-          <div className="relative aspect-video w-full shrink-0 self-center overflow-hidden rounded-2xl border border-border bg-muted lg:h-[32vh] lg:w-auto">
+        {/* Side: you on camera, and the full transcript */}
+        <aside className="flex flex-col gap-4 min-h-0">
+          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-border bg-muted">
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
             <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
               <span className="h-2 w-2 rounded-full bg-destructive" aria-hidden /> Live
@@ -934,6 +918,35 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             <span className="flex items-center gap-1.5"><Video className="h-3.5 w-3.5" aria-hidden /> Random camera photos</span>
             <span className="flex items-center gap-1.5"><MonitorUp className="h-3.5 w-3.5" aria-hidden /> Random screenshots</span>
           </p>
+
+          <section className="flex min-h-[18rem] flex-1 flex-col rounded-2xl border border-border bg-card shadow-[var(--highlight)] lg:min-h-0">
+            <h2 className="border-b border-border px-4 py-3 text-sm font-medium">Transcript</h2>
+            <ol className="flex-1 overflow-y-auto space-y-3 px-4 py-4 text-sm" aria-label="Conversation transcript" aria-live="polite">
+              {messages.map((m, i) => (
+                <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
+                  <div
+                    className={cn(
+                      'max-w-[90%] rounded-2xl px-3.5 py-2.5 leading-relaxed',
+                      m.role === 'ai' ? 'border border-border bg-secondary rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
+                    )}
+                  >
+                    <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
+                      {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
+                    </span>
+                    {m.text}
+                  </div>
+                </li>
+              ))}
+              {listening === 'transcribing' && (
+                <li className="flex justify-end">
+                  <div className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2.5 text-muted-foreground">
+                    <Dots /> Writing down your answer…
+                  </div>
+                </li>
+              )}
+              <li ref={chatEnd} aria-hidden />
+            </ol>
+          </section>
         </aside>
       </main>
 
