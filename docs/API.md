@@ -118,10 +118,13 @@ endpoints. They are listed with each endpoint as *requests per window*.
 | Method | Path | Access | Body → Response | Limit |
 |:--|:--|:--|:--|:--|
 | GET | `/apply/{link_token}` | Token | → public drive details for the apply form | 120/hour |
-| POST | `/apply/{link_token}` | Token | multipart: `payload` (JSON `{name, email, reg_no?, skills?, primary_domain?, github_url?}`) and `resume` (PDF or .docx, up to 5MB) → `201` | 10/hour |
+| POST | `/apply/{link_token}` | Token | multipart: `payload` (JSON `{name, email, confirm_age: true, reg_no?, skills?, primary_domain?, github_url?}`; `confirm_age` must be `true`, else `422`) and `resume` (PDF or .docx, up to 5MB) → `201` | 10/hour |
 | POST | `/submit/{submit_token}` | Token | `{file_url?, github_url?, description?}` → `201` submission | 10/hour |
 | POST | `/submit/{submit_token}/upload` | Token | multipart `file` (pdf, zip, doc, docx, png, jpg, txt, md; up to 10MB) → `{file_url, filename}` | 10/hour |
-| GET | `/status/{submit_token}` | Token | → the candidate's own status and deadlines | 120/hour |
+| GET | `/status/{submit_token}` | Token | → the candidate's own status, deadlines and `grievance_email` | 120/hour |
+| GET | `/status/{submit_token}/export` | Token | → JSON copy of all the candidate's data (no storage keys or tokens); audited | 10/hour |
+| POST | `/status/{submit_token}/correction` | Token | `{message}` (5-2000 chars) → `202`; the organisation is notified; audited | 10/hour |
+| POST | `/status/{submit_token}/erasure` | Token | → `204`; deletes the application and its files; organisation notified without the name; audited | 10/hour |
 
 ### Interview: `/api/interview/{token}`
 

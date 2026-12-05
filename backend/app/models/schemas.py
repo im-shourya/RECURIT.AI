@@ -282,6 +282,9 @@ class DrivePublicResponse(BaseModel):
 # ══════════════════════════════════════════════
 class ApplyRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=255)
+    # India's DPDP Act treats under-18s as children needing verified parental
+    # consent, which the product does not collect, so applicants confirm 18+.
+    confirm_age: bool
     email: EmailStr
     reg_no: str = Field("", max_length=64)
     skills: list[Tag] = Field([], max_length=MAX_TAGS)
@@ -292,6 +295,18 @@ class ApplyRequest(BaseModel):
     @classmethod
     def _github_url_is_on_github(cls, value):
         return web_url(value, github=True)
+
+    @field_validator("confirm_age")
+    @classmethod
+    def _must_be_an_adult(cls, value):
+        if value is not True:
+            raise ValueError("You must be 18 or older to apply")
+        return value
+
+
+class CorrectionRequest(BaseModel):
+    """A candidate asks the organisation to correct something about them."""
+    message: str = Field(..., min_length=5, max_length=2_000)
 
 
 class ApplicantResponse(BaseModel):
@@ -352,6 +367,8 @@ class ApplicantStatusView(BaseModel):
     has_submitted: bool
     interview_completed: bool
     decision: Optional[str]
+    # Where to raise a grievance about their data (DPDP Act).
+    grievance_email: str = ""
 
 
 class ApplicantDecisionRequest(BaseModel):

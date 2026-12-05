@@ -43,13 +43,14 @@ from app.models.schemas import (
     ApplicantStatusView,
     ApplyAcceptedResponse,
     ApplyRequest,
+    CorrectionRequest,
     DrivePublicResponse,
     FileUploadResponse,
     SubmissionCreateRequest,
     SubmissionResponse,
 )
 from app.integrations import git_analyzer, interview_ai
-from app.services import audit, notifications, storage_service
+from app.services import audit, cascade, notifications, storage_service
 from app.services import resume as resume_service
 from app.services.email_service import send_application_email, send_interview_email
 from app.services.rate_limit import RateLimit
@@ -216,6 +217,8 @@ async def submit_application(
         # Capability token for the submission endpoint, so that route never
         # keys off a bare id.
         submit_token=secrets.token_urlsafe(32),
+        consents={"age_18_plus": True, "notice": PRIVACY_NOTICE_VERSION,
+                  "at": datetime.now(timezone.utc).isoformat()},
         resume={
             "filename": (resume.filename or "").replace("\\", "/").split("/")[-1][:120],
             "uploaded_at": datetime.now(timezone.utc),
@@ -616,6 +619,14 @@ async def upload_submission_file(
     return FileUploadResponse(file_url=key, filename=file.filename or "")
 
 
+# The privacy notice an applicant accepted; bump when the policy changes.
+PRIVACY_NOTICE_VERSION = "2026-12-05"
+
+
+def _grievance_email() -> str:
+    return settings.GRIEVANCE_EMAIL or settings.SUPPORT_EMAIL
+
+
 # ──────────────────────────────────────────────
 # CANDIDATE SELF-SERVICE STATUS
 # ──────────────────────────────────────────────
@@ -654,4 +665,90 @@ async def get_own_status(submit_token: str):
         has_submitted=applicant.submission is not None,
         interview_completed=bool(applicant.interview and applicant.interview.ended_at),
         decision=applicant.status.value if decided else None,
+        grievance_email=_grievance_email(),
     )
+
+
+# ──────────────────────────────────────────────
+# CANDIDATE DATA RIGHTS (DPDP Act: access, correction, erasure)
+# ──────────────────────────────────────────────
+_rights_limit = RateLimit("data_rights", limit=10, window_seconds=3600, key_param="submit_token")
+
+
+@router.get("/status/{submit_token}/export", dependencies=[Depends(_rights_limit)])
+async def export_own_data(submit_token: str):
+    """
+    Everything held about the candidate, as JSON. Storage keys and internal
+    tokens are left out: they are not personal data and would grant access.
+    """
+    applicant = await _applicant_by_submit_token(submit_token)
+    drive = await Drive.get(applicant.drive_id)
+    iv = applicant.interview
+    sub = applicant.submission
+    resume = applicant.resume or {}
+    await audit.record(org_id=applicant.org_id, action=AuditAction.APPLICANT_DATA_EXPORTED,
+                       entity_type="applicant", entity_id=applicant.id)
+    return {
+        "application": {
+            "name": applicant.name, "email": applicant.email, "reg_no": applicant.reg_no,
+            "skills": applicant.skills, "primary_domain": applicant.primary_domain,
+            "github_url": applicant.github_url, "status": applicant.status.value,
+            "applied_at": applicant.applied_at, "drive": drive.name if drive else "",
+            "consents": applicant.consents,
+        },
+        "resume": {k: resume.get(k) for k in ("filename", "uploaded_at", "status", "parsed", "ats")
+                   if k in resume},
+        "submission": {"github_url": sub.github_url, "description": sub.description,
+                       "has_file": bool(sub.file_url), "submitted_at": sub.submitted_at} if sub else None,
+        "screening": applicant.screening or None,
+        "interview": {
+            "started_at": iv.started_at, "ended_at": iv.ended_at, "transcript": iv.transcript,
+            "scores": {"intro": iv.score_intro, "project": iv.score_project,
+                       "domain": iv.score_domain, "total": iv.total_score,
+                       "source": iv.score_source, "ai_feedback": iv.ai_feedback},
+            "integrity_events": iv.proctor_events,
+            "snapshots": len(iv.snapshots or []),
+        } if iv else None,
+        "emails": [{"type": e.type.value, "status": e.status.value, "sent_at": e.sent_at} for e in applicant.email_logs],
+        "grievance_email": _grievance_email(),
+    }
+
+
+@router.post("/status/{submit_token}/erasure", status_code=status.HTTP_204_NO_CONTENT,
+             dependencies=[Depends(_rights_limit)])
+async def erase_own_data(submit_token: str):
+    """
+    The candidate withdraws and erases their application. Same erasure as an
+    owner deleting them: the record, embedded data and stored files. The audit
+    entry and a notification to the organisation outlive it, without the name.
+    """
+    applicant = await _applicant_by_submit_token(submit_token)
+    drive = await Drive.get(applicant.drive_id)
+    keys = cascade.stored_file_keys(applicant)
+    await audit.record(org_id=applicant.org_id, action=AuditAction.APPLICANT_SELF_ERASED,
+                       entity_type="applicant", entity_id=applicant.id,
+                       detail={"drive": drive.name if drive else "", "stored_files": len(keys)})
+    await notifications.notify(
+        org_id=applicant.org_id, kind=NotificationKind.CANDIDATE_REQUEST,
+        title="A candidate erased their application",
+        body=f"An applicant to {drive.name if drive else 'a drive'} withdrew and erased their data.",
+        link="/dashboard/applicants", drive_id=applicant.drive_id,
+    )
+    await cascade.delete_applicant(applicant)
+    await cascade.delete_stored_files(keys)
+    return None
+
+
+@router.post("/status/{submit_token}/correction", status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[Depends(_rights_limit)])
+async def request_correction(submit_token: str, body: CorrectionRequest):
+    """The organisation holds the data, so a correction is routed to it."""
+    applicant = await _applicant_by_submit_token(submit_token)
+    await audit.record(org_id=applicant.org_id, action=AuditAction.APPLICANT_CORRECTION_REQUESTED,
+                       entity_type="applicant", entity_id=applicant.id)
+    await notifications.about_applicant(
+        applicant, NotificationKind.CANDIDATE_REQUEST,
+        title="Correction requested",
+        body=f"{applicant.name} asked for a correction: {body.message}",
+    )
+    return {"status": "sent", "grievance_email": _grievance_email()}

@@ -226,6 +226,7 @@ export interface ApplicantStatusView {
   has_submitted: boolean;
   interview_completed: boolean;
   decision: string | null;
+  grievance_email: string;
 }
 
 export interface TeamMember {
@@ -644,6 +645,7 @@ export const api = {
     skills: string[];
     primary_domain: string;
     github_url?: string;
+    confirm_age: boolean;
   }, resume: File): Promise<ApplyAcceptedResponse> => {
     // Multipart with a résumé of up to 5 MB, so it goes straight to the API
     // like the other public uploads rather than through the size-capped proxy.
@@ -895,6 +897,19 @@ export const api = {
   // introduced. Backs the /status/[token] page.
   getOwnStatus: (submitToken: string) =>
     request<ApplicantStatusView>(`/api/status/${submitToken}`),
+
+  // Data rights (India DPDP Act): access, correction, erasure.
+  exportOwnData: (submitToken: string) =>
+    request<Record<string, unknown>>(`/api/status/${submitToken}/export`),
+
+  requestCorrection: (submitToken: string, message: string) =>
+    request<{ status: string; grievance_email: string }>(`/api/status/${submitToken}/correction`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+
+  eraseOwnData: (submitToken: string) =>
+    request<void>(`/api/status/${submitToken}/erasure`, { method: 'POST' }),
 
   getAnalytics: () => request<AnalyticsResponse>('/api/analytics/dashboard', {}, true),
 };

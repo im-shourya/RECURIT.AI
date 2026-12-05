@@ -123,12 +123,17 @@ class AuditAction(str, Enum):
     SIGN_IN_FAILED = "user.sign_in_failed"
     TWO_FACTOR_ENABLED = "user.two_factor_enabled"
     TWO_FACTOR_DISABLED = "user.two_factor_disabled"
+    # A candidate erased their own application from their status link.
+    APPLICANT_SELF_ERASED = "applicant.self_erased"
+    APPLICANT_DATA_EXPORTED = "applicant.data_exported"
+    APPLICANT_CORRECTION_REQUESTED = "applicant.correction_requested"
 
 
 class NotificationKind(str, Enum):
     APPLICATION_RECEIVED = "application.received"
     SUBMISSION_RECEIVED = "submission.received"
     INTERVIEW_COMPLETED = "interview.completed"
+    CANDIDATE_REQUEST = "candidate.request"
 
 
 # ──────────────────────────────────────────────
@@ -340,6 +345,8 @@ class Applicant(Document):
     # queued|parsed|failed, text (scrubbed, until parsed), parsed?, ats?, note?}.
     # Advisory: shown to recruiters and used for interview questions, never to rank or screen.
     resume: dict = Field(default_factory=dict)
+    # What the candidate agreed to at apply (age, notice version, time).
+    consents: dict = Field(default_factory=dict)
     email_logs: list[EmailLogEntry] = Field(default_factory=list)
 
     class Settings:

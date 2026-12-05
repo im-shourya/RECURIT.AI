@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     # Webhook signing secret ("whsec_..."); unset, the webhook refuses every call.
     RESEND_WEBHOOK_SECRET: str = ""
     SUPPORT_EMAIL: str = "support@shouryaparashar.in"
+    # Grievance contact candidates see (DPDP Act). Empty uses SUPPORT_EMAIL.
+    GRIEVANCE_EMAIL: str = ""
 
     # Public base URL used for logo and footer links inside emails. Mail
     # clients cannot resolve relative paths, so these must be absolute.

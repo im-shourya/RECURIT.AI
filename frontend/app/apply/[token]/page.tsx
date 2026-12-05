@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
 import {
@@ -82,6 +83,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
 
   const [resume, setResume] = useState<File | null>(null)
   const [resumeError, setResumeError] = useState('')
+  const [ageConfirmed, setAgeConfirmed] = useState(false)
 
   const [drive, setDrive] = useState<DrivePublicResponse | null>(null)
   const [loadingDrive, setLoadingDrive] = useState(true)
@@ -114,7 +116,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
       formData.email &&
       formData.primaryDomain &&
       selectedSkills.length >= 3 &&
-      resume && !resumeError &&
+      resume && !resumeError && ageConfirmed &&
       (drive?.task_type === 'task' || formData.githubUrl)
     )
   }
@@ -132,6 +134,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
         skills: selectedSkills,
         primary_domain: formData.primaryDomain,
         github_url: formData.githubUrl || undefined,
+        confirm_age: ageConfirmed,
       }, resume)
 
       setIsComplete(true)
@@ -511,6 +514,31 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                         <p id="resume-help" className="text-xs text-muted-foreground">
                           Your résumé is read by AI to match it to the role and to prepare your
                           interview questions; contact details are removed first.
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-start gap-3">
+                          <Checkbox
+                            id="confirm-age"
+                            checked={ageConfirmed}
+                            onCheckedChange={v => setAgeConfirmed(v === true)}
+                            aria-required="true"
+                          />
+                          <Label htmlFor="confirm-age" className="text-sm font-normal leading-snug">
+                            I am 18 or older, and I have read the{' '}
+                            <Link href="/privacy" className="underline underline-offset-2" target="_blank">
+                              Privacy Policy
+                            </Link>{' '}
+                            and{' '}
+                            <Link href="/ai" className="underline underline-offset-2" target="_blank">
+                              how AI is used
+                            </Link>
+                            .
+                          </Label>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          RECRUIT.AI is offered in India only. Applicants must be 18 or older.
                         </p>
                       </div>
 

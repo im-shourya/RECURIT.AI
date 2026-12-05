@@ -45,7 +45,7 @@ async def _kinds(org_id) -> list[str]:
 async def test_an_application_notifies_the_organisation(drive):
     await submit_application(
         drive.link_token,
-        ApplyRequest(name="Sam Candidate", email="sam@example.com"),
+        ApplyRequest(confirm_age=True, name="Sam Candidate", email="sam@example.com"),
         BackgroundTasks(),
     )
 

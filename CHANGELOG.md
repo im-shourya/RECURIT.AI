@@ -6,6 +6,33 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
+### Added
+
+- **Candidate data rights (India DPDP Act).** From the status link a candidate
+  can download their data, request a correction (sent to the organisation) and
+  delete their application and files. A grievance contact is shown
+  (`GRIEVANCE_EMAIL`, else `SUPPORT_EMAIL`).
+- Applying requires confirming the applicant is 18 or older; the consent and
+  notice version are stored.
+- Pages explaining how AI is used and listing sub-processors.
+
+### Changed
+
+- Privacy Policy, Terms and Cookie Policy rewritten for India's DPDP Act and
+  SPDI Rules (marked as drafts under legal review). The service is offered in
+  India only, to people aged 18 or older.
+- Interview photos are deleted after 60 days by the backend itself; the S3
+  lifecycle rule is now only a backstop.
+- The git analyzer deletes analyses after 30 days (`ANALYSIS_RETENTION_DAYS`)
+  and no longer logs any part of `GEMINI_API_KEY`.
+- Copyright notices name Shourya Parashar, matching the LICENSE.
+
+### Upgrade notes
+
+- API clients that create applications must send `"confirm_age": true`.
+
 ## [1.1.1] - 2026-12-05
 
 ### Changed
@@ -217,6 +244,7 @@ The MongoDB release: the move from PostgreSQL, membership of several
 organisations, the email outbox, roles and the audit trail. Recorded in the
 pull request history up to #155.
 
+[1.2.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.2.0
 [1.1.1]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.1
 [1.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v1.1.0
 [2.1.0]: https://github.com/im-shourya/RECURIT.AI/releases/tag/v2.1.0
