@@ -117,7 +117,7 @@ export default function DashboardPage() {
 
   // Only the trend changes with the range; the rest of the page keeps its data.
   useEffect(() => {
-    if (range === 7) return setTrend(null)
+    if (range === 7) return
     api.getAnalytics(range).then((a) => setTrend(a.recent_trend)).catch(() => setTrend(null))
   }, [range])
 
