@@ -6,6 +6,83 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-07
+
+### Added
+
+- **Applications ask for GitHub and LinkedIn.** Both are required on every
+  drive, with an optional website or portfolio. Addresses are checked
+  (LinkedIn must be on linkedin.com, scripts and other schemes are refused)
+  and shown as links on the candidate page and in the candidate's data export.
+- **Dashboard redesign.** A sidebar with a separate "New drive" action and a
+  lime active state; a "Needs you" card that lists the candidates waiting for
+  review or a decision, each one click away; a detailed applications chart
+  with a 7 and 30 day range; a segmented completion gauge; bold stat tiles.
+- **Team page:** summary tiles, filter tabs, search, and a table with role,
+  status, joined and last active.
+- **Settings page:** a section menu, one panel per section and a save bar that
+  stays in reach.
+- `GET /api/analytics/dashboard?days=30` for a month of daily applications
+  (default 7; other values are refused).
+- The candidate list opens pre-filtered with `?status=submitted` and similar.
+- Local sample data: `scripts/seed_local.py` creates an owner, drives,
+  applicants at every stage, teammates and notifications, and refuses to run
+  against anything but a local database.
+- `docs/EMAIL-BIMI.md` and a BIMI-ready logo for showing the RECRUIT.AI logo
+  next to the sender in inboxes.
+
+### Changed
+
+- **Depth across the app:** raised panels with a lit top edge and layered
+  shadow, recessed inputs and tab tracks, raised selected controls.
+- Every email uses the brand palette, the logo in the header and footer, and
+  the canonical tagline. The footer no longer tells recruiters a message is
+  about "an application you submitted".
+- Charts, stat tiles and the pipeline donut use brand shades only, with each
+  pipeline stage coloured by meaning.
+- Landing page: colour and depth for features and the audience section.
+- The account menu shows the organisation's logo and refreshes as soon as it
+  is uploaded; the top bar greets the person by first name.
+- Notifications use brand icon chips with a clear unread state.
+- Team, Activity, Settings and candidate pages fill the full content width.
+
+### Fixed
+
+- Drive cards open the drive when clicked anywhere, not only from the menu.
+- The candidate page said "Interview sent automatically" for every good fit,
+  even when auto-invite was off and nothing was sent. It now says so only when
+  an invite went out.
+- An AI check that could not run is shown as "did not run", not as a verdict.
+- Bar charts on the analytics page lost their axis labels.
+- Cards rendered with no shadow, because their clip path cut it off.
+
+## [1.4.0] - 2026-12-06
+
+### Added
+
+- Third-party notices page on the site, rendered from `THIRD_PARTY_NOTICES.md`.
+- FAQ section on the landing page.
+
+### Changed
+
+- Landing page reduced to one story per section.
+
+### Fixed
+
+- "Remember me for 30 days" now keeps the session for 30 days; it was never
+  sent to the API.
+
+## [1.3.0] - 2026-12-06
+
+### Changed
+
+- Obsidian and cobalt redesign of the landing page, dashboard and interview
+  room, with Geist type and new brand assets.
+
+### Fixed
+
+- Ending an interview no longer flags the candidate for leaving full screen.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added
