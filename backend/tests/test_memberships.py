@@ -13,6 +13,7 @@ from mongomock_motor import AsyncMongoMockClient
 
 from app.config import get_settings
 from app.db import drop_superseded_indexes
+from app.services.auth_service import issue_token
 from app.models.documents import Organisation, User, UserRole
 from app.models.schemas import (
     OrgLoginRequest,
@@ -140,7 +141,8 @@ async def test_switch_moves_the_session_to_the_other_membership(
 ):
     response = Response()
     profile = await switch_organisation(
-        SwitchOrganisationRequest(org_id=other_org.id), response, user=owner
+        SwitchOrganisationRequest(org_id=other_org.id), response, user=owner,
+        token=issue_token(owner),
     )
 
     assert profile.id == other_org.id

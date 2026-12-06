@@ -43,7 +43,7 @@ function LoginForm() {
 
     try {
       if (needsCode) await loginWithCode(code)
-      else if (await login(formData.email, formData.password)) {
+      else if (await login(formData.email, formData.password, formData.rememberMe)) {
         setNeedsCode(true)
         return
       }

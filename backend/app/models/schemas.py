@@ -89,6 +89,8 @@ class OrgRegisterRequest(BaseModel):
 class OrgLoginRequest(BaseModel):
     email: AccountEmail
     password: Password
+    # Keep this browser signed in for REMEMBER_ME_DAYS instead of one day.
+    remember_me: bool = False
 
 
 class MembershipSummary(BaseModel):

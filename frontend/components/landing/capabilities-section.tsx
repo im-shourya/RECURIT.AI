@@ -1,10 +1,11 @@
 'use client'
 
 import type { PointerEvent } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { CheckSquare, FileUp, Link as LinkIcon, Mail, QrCode, UserCheck, Video } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
-import { Reveal } from './motion'
+import { Reveal, appleOut } from './motion'
 
 const capabilities = [
   {
@@ -55,14 +56,15 @@ const capabilities = [
 const WAVE = [30, 55, 80, 45, 95, 60, 35, 70, 100, 50, 75, 40, 85, 55, 30, 65, 90, 45, 25, 60]
 
 function Visual({ kind }: { kind?: string }) {
+  const reduce = useReducedMotion()
   if (kind === 'interview') {
     return (
       <div aria-hidden className="flex h-16 items-center gap-1">
         {WAVE.map((h, i) => (
           <span
             key={i}
-            className="w-1.5 rounded-full bg-link/70 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-110"
-            style={{ height: `${h}%`, transitionDelay: `${i * 12}ms` }}
+            className="animate-wave w-1.5 rounded-full bg-link/70"
+            style={{ height: `${h}%`, animationDelay: `${-(i % 7) * 0.2}s` }}
           />
         ))}
       </div>
@@ -70,18 +72,37 @@ function Visual({ kind }: { kind?: string }) {
   }
   if (kind === 'decisions') {
     return (
-      <ul aria-hidden className="space-y-2 text-xs">
+      <motion.ul
+        aria-hidden
+        className="space-y-2 text-xs"
+        initial={reduce ? false : 'hidden'}
+        whileInView="shown"
+        viewport={{ once: true, margin: '-15% 0px' }}
+        transition={{ staggerChildren: 0.12, delayChildren: 0.2 }}
+      >
         {[
           ['Candidate A', 'Selected', 'bg-success text-success-foreground'],
           ['Candidate B', 'Interviewed', 'bg-info/12 text-info'],
           ['Candidate C', 'Submitted', 'bg-primary-subtle'],
         ].map(([name, status, cls]) => (
-          <li key={name} className="flex items-center justify-between rounded-lg border border-border bg-background/60 px-3 py-2">
+          <motion.li
+            key={name}
+            variants={{ hidden: { opacity: 0, x: -12 }, shown: { opacity: 1, x: 0 } }}
+            transition={{ duration: 0.45, ease: appleOut }}
+            className="flex items-center justify-between rounded-lg border border-border bg-background/60 px-3 py-2"
+          >
             <span className="text-muted-foreground">{name}</span>
-            <span className={cn('rounded-md px-2 py-0.5 font-medium', cls)}>{status}</span>
-          </li>
+            <motion.span
+              // The verdict lands after its row, with a small settle.
+              variants={{ hidden: { opacity: 0, scale: 0.9 }, shown: { opacity: 1, scale: 1 } }}
+              transition={{ type: 'spring', duration: 0.5, bounce: 0.2, delay: 0.15 }}
+              className={cn('rounded-md px-2 py-0.5 font-medium', cls)}
+            >
+              {status}
+            </motion.span>
+          </motion.li>
         ))}
-      </ul>
+      </motion.ul>
     )
   }
   if (kind === 'link') {
@@ -98,6 +119,12 @@ function Visual({ kind }: { kind?: string }) {
   }
   return null
 }
+
+// Brand accents only (cobalt, lime), alternated so neighbouring tiles differ.
+const TINTS = [
+  { card: 'bg-link/[0.05]', icon: 'border-link/25 bg-link/12 text-link' },
+  { card: 'bg-success/[0.05]', icon: 'border-success/25 bg-success/12 text-success' },
+] as const
 
 /** Feeds the cursor position to the hovered tile's .spotlight highlight. */
 function trackSpotlight(e: PointerEvent<HTMLElement>) {
@@ -125,12 +152,9 @@ export function CapabilitiesSection() {
             const Icon = cap.icon
             return (
               <Reveal key={cap.id} delay={(i % 3) * 0.06} className={cn('flex', 'span' in cap && cap.span)}>
-                <article className="panel spotlight group flex w-full flex-col justify-between gap-8 overflow-hidden p-7 transition-colors duration-150 hover:border-foreground/15">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
-                      <Icon className="size-5" aria-hidden />
-                    </div>
-                    <span className="font-mono text-2xs text-muted-foreground">{cap.id}</span>
+                <article className={cn('panel spotlight group flex w-full flex-col justify-between gap-8 overflow-hidden p-7 transition-colors duration-150 hover:border-foreground/15', TINTS[i % 2].card)}>
+                  <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl border', TINTS[i % 2].icon)}>
+                    <Icon className="size-5" aria-hidden />
                   </div>
 
                   {'visual' in cap && <Visual kind={cap.visual} />}
