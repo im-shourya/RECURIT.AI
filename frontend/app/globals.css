@@ -59,11 +59,12 @@
   --info-foreground: #FFFFFF;
 
   /* Charts — cobalt, its tints and zinc; status colours stay out of charts */
+  /* Brand shades only: cobalt and lime, light to deep, then grey. */
   --chart-1: #2868F6;
-  --chart-2: #1E3A8A;
-  --chart-3: #0284C7;
-  --chart-4: #71717A;
-  --chart-5: #3F3F46;
+  --chart-2: #4D7C0F;
+  --chart-3: #93B4FB;
+  --chart-4: #84CC16;
+  --chart-5: #71717A;
 
   /* Liquid glass */
   --glass-fill: rgb(247 248 250 / 0.7);
@@ -73,10 +74,16 @@
   --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 32px -12px rgb(11 13 18 / 0.18);
 
   /* Elevation: tight contact shadow + soft ambient spread */
-  --elevation-1: 0 1px 2px rgb(11 13 18 / 0.04), 0 1px 1px rgb(11 13 18 / 0.03);
-  --elevation-2: 0 2px 6px rgb(11 13 18 / 0.05), 0 8px 24px -8px rgb(11 13 18 / 0.08);
-  --elevation-3: 0 4px 12px rgb(11 13 18 / 0.06), 0 24px 48px -16px rgb(11 13 18 / 0.12);
-  --highlight: none;                /* the lit top edge only reads on dark */
+  --elevation-1: 0 1px 2px rgb(11 13 18 / 0.06), 0 1px 1px rgb(11 13 18 / 0.04);
+  --elevation-2: 0 1px 2px rgb(11 13 18 / 0.06), 0 4px 10px -4px rgb(11 13 18 / 0.08), 0 16px 32px -12px rgb(11 13 18 / 0.12);
+  --elevation-3: 0 2px 4px rgb(11 13 18 / 0.06), 0 12px 24px -8px rgb(11 13 18 / 0.12), 0 32px 56px -20px rgb(11 13 18 / 0.18);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  /* Depth: raised controls, recessed wells, and light falling from above */
+  --raised-sm: 0 1px 2px rgb(11 13 18 / 0.10), 0 2px 6px -2px rgb(11 13 18 / 0.10);
+  --inset: inset 0 1px 2px rgb(11 13 18 / 0.08), inset 0 0 0 1px rgb(11 13 18 / 0.04);
+  --surface-lit: linear-gradient(180deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 45%);
+  /* The page floor, a touch darker towards the bottom */
+  --page-floor: color-mix(in oklab, var(--background), black 5%);
 
   /* Shape — 8–12px on controls, larger on surfaces */
   --radius: 0.75rem;
@@ -128,9 +135,9 @@
   --info-foreground: #04131C;
 
   --chart-1: #2868F6;
-  --chart-2: #60A5FA;
-  --chart-3: #BFD3FF;
-  --chart-4: #D4D4D8;
+  --chart-2: #A3E635;
+  --chart-3: #93B4FB;
+  --chart-4: #65A30D;
   --chart-5: #71717A;
 
   --glass-fill: rgb(8 10 15 / 0.62);
@@ -140,9 +147,13 @@
   --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 12px 40px -12px rgb(0 0 0 / 0.7);
 
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.5);
-  --elevation-2: 0 2px 6px rgb(0 0 0 / 0.5), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-  --elevation-3: 0 4px 12px rgb(0 0 0 / 0.55), 0 24px 48px -16px rgb(0 0 0 / 0.7);
-  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --elevation-2: 0 1px 1px rgb(0 0 0 / 0.4), 0 6px 12px -4px rgb(0 0 0 / 0.5), 0 20px 40px -12px rgb(0 0 0 / 0.6);
+  --elevation-3: 0 2px 4px rgb(0 0 0 / 0.45), 0 14px 28px -8px rgb(0 0 0 / 0.6), 0 36px 64px -20px rgb(0 0 0 / 0.75);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --raised-sm: 0 1px 1px rgb(0 0 0 / 0.5), 0 3px 8px -2px rgb(0 0 0 / 0.55);
+  --inset: inset 0 1px 3px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.3);
+  --surface-lit: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 50%);
+  --page-floor: color-mix(in oklab, var(--background), black 30%);
 
   --sidebar: #080A0F;
   --sidebar-foreground: #F4F4F5;
@@ -385,9 +396,23 @@
   }
 
   /* Structural elements */
+  /* Raised surface: lit from above, edge caught by the light, shadow below */
   .solid-panel {
-    @apply bg-card border border-border rounded-xl;
-    box-shadow: var(--elevation-1), var(--highlight);
+    @apply bg-card border border-border rounded-2xl;
+    background-image: var(--surface-lit);
+    box-shadow: var(--elevation-2), var(--highlight);
+  }
+
+  /* A small control standing up from its surface (selected tab, chip) */
+  .raised-sm {
+    background-image: var(--surface-lit);
+    box-shadow: var(--raised-sm), var(--highlight);
+  }
+
+  /* A recessed well: tab tracks, search fields, table headers */
+  .well {
+    @apply bg-background/60 border border-border;
+    box-shadow: var(--inset);
   }
 
   .subtle-panel {
@@ -397,6 +422,7 @@
   /* The workhorse card surface across the landing page */
   .panel {
     @apply bg-surface border border-border rounded-2xl;
+    background-image: var(--surface-lit);
     box-shadow: var(--elevation-2), var(--highlight);
   }
 
@@ -499,6 +525,13 @@
   .animate-scroll-cue {
     animation: scroll-cue 2.2s var(--ease-apple) infinite;
   }
+}
+
+/* A faint dot grid that fades out at the edges: depth without a glow */
+.dot-grid {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, black 40%, transparent 100%);
 }
 
 /* FAQ answers grow open instead of snapping (Chromium 131+; others snap as before) */

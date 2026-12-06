@@ -5,15 +5,10 @@ import { Squircle } from './squircle'
 
 function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <Squircle
-      cornerRadius={16}
-      cornerSmoothing={1}
-      borderClassName="stroke-border"
+    // Not a Squircle: its clip-path would cut the shadow off, and the shadow is the depth.
+    <div
       data-slot="card"
-      className={cn(
-        'bg-card text-card-foreground flex flex-col gap-6 py-6 shadow-[var(--highlight)]',
-        className,
-      )}
+      className={cn('solid-panel text-card-foreground flex flex-col gap-6 py-6', className)}
       {...props}
     />
   )

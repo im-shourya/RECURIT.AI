@@ -139,7 +139,8 @@ function trackSpotlight(e: PointerEvent<HTMLElement>) {
 export function CapabilitiesSection() {
   return (
     <section id="features" className="relative border-t border-border/40 bg-background py-24 sm:py-32">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div aria-hidden className="dot-grid pointer-events-none absolute inset-0" />
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-12 max-w-2xl">
           <h2 className="section-title text-foreground">Everything a drive needs.</h2>
           <p className="mt-4 text-lg text-muted-foreground">
@@ -152,7 +153,7 @@ export function CapabilitiesSection() {
             const Icon = cap.icon
             return (
               <Reveal key={cap.id} delay={(i % 3) * 0.06} className={cn('flex', 'span' in cap && cap.span)}>
-                <article className={cn('panel spotlight group flex w-full flex-col justify-between gap-8 overflow-hidden p-7 transition-colors duration-150 hover:border-foreground/15', TINTS[i % 2].card)}>
+                <article className={cn('panel spotlight group flex w-full flex-col justify-between gap-8 overflow-hidden p-7 transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-elevation-3', TINTS[i % 2].card)}>
                   <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl border', TINTS[i % 2].icon)}>
                     <Icon className="size-5" aria-hidden />
                   </div>
