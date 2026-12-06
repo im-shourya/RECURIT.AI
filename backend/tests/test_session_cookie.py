@@ -159,3 +159,31 @@ def test_the_cookie_is_secure_in_production_unless_overridden(environment, overr
         SESSION_COOKIE_SECURE=override,
     )
     assert settings.session_cookie_secure is expected
+
+
+def _session_max_age(response) -> int:
+    cookie = next(c for c in response.headers.get_list("set-cookie") if c.startswith(f"{NAME}="))
+    return int(cookie.lower().split("max-age=")[1].split(";")[0])
+
+
+async def test_a_normal_sign_in_lasts_one_day(browser, owner):
+    response = _sign_in(browser)
+    assert _session_max_age(response) == get_settings().ACCESS_TOKEN_EXPIRE_MINUTES * 60
+
+
+async def test_remember_me_keeps_the_browser_signed_in_for_thirty_days(browser, owner):
+    response = browser.post(
+        "/api/auth/login",
+        json={"email": "owner@example.com", "password": "correct-horse", "remember_me": True},
+    )
+    assert response.status_code == 200
+    assert _session_max_age(response) == 30 * 24 * 3600
+
+    # A password change re-issues the cookie; it must keep the 30-day lifetime.
+    changed = browser.post(
+        "/api/auth/change-password",
+        json={"current_password": "correct-horse", "new_password": "battery-staple-9"},
+        headers=CSRF,
+    )
+    assert changed.status_code == 204
+    assert _session_max_age(changed) == 30 * 24 * 3600

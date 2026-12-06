@@ -57,9 +57,24 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def issue_token(user: User) -> str:
-    """A session token for this user, bound to their current token_version."""
-    return create_access_token(data={"sub": str(user.id), "ver": user.token_version})
+REMEMBER_ME_DAYS = 30
+
+
+def session_lifetime(remember: bool) -> timedelta:
+    return timedelta(days=REMEMBER_ME_DAYS) if remember else timedelta(
+        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+
+
+def issue_token(user: User, remember: bool = False) -> str:
+    """
+    A session token for this user, bound to their current token_version.
+    "rem" lets a re-issue (org switch, password change) keep the same lifetime.
+    """
+    data = {"sub": str(user.id), "ver": user.token_version}
+    if remember:
+        data["rem"] = True
+    return create_access_token(data=data, expires_delta=session_lifetime(remember))
 
 
 # The session cookie is scoped to /api, so the frontend proxy cannot see it.
@@ -68,16 +83,16 @@ def issue_token(user: User) -> str:
 SIGNED_IN_COOKIE = "recruit_signed_in"
 
 
-def set_session_cookie(response: Response, user: User) -> None:
+def set_session_cookie(response: Response, user: User, remember: bool = False) -> None:
     """Sign the user in on this browser. The token never reaches JavaScript."""
     for key, value, path in (
-        (settings.SESSION_COOKIE_NAME, issue_token(user), "/api"),
+        (settings.SESSION_COOKIE_NAME, issue_token(user, remember), "/api"),
         (SIGNED_IN_COOKIE, "1", "/"),
     ):
         response.set_cookie(
             key=key,
             value=value,
-            max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            max_age=int(session_lifetime(remember).total_seconds()),
             path=path,
             httponly=True,
             secure=settings.session_cookie_secure,

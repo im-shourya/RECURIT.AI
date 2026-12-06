@@ -59,6 +59,7 @@ async def test_changing_the_password_revokes_existing_tokens(owner):
         PasswordChangeRequest(current_password="correct-horse", new_password="battery-staple"),
         response=response,
         user=owner,
+        token=stolen,
     )
 
     with pytest.raises(HTTPException) as exc:
@@ -77,6 +78,7 @@ async def test_changing_the_password_revokes_legacy_tokens_too(owner):
         PasswordChangeRequest(current_password="correct-horse", new_password="battery-staple"),
         response=Response(),
         user=owner,
+        token=legacy,
     )
 
     with pytest.raises(HTTPException):

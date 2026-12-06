@@ -472,7 +472,7 @@ export const api = {
   verifyEmail: (data: { token: string }) =>
     request<OrgProfile | MfaRequired>('/api/auth/verify-email', { method: 'POST', body: JSON.stringify(data) }),
 
-  login: (data: { email: string; password: string }) =>
+  login: (data: { email: string; password: string; remember_me?: boolean }) =>
     request<OrgProfile | MfaRequired>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
 
   /** The second sign-in step: an authenticator or recovery code. */

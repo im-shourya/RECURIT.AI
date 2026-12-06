@@ -66,6 +66,8 @@ from app.services.auth_service import (
     encrypt_totp_secret,
     accepted_memberships,
     clear_session_cookie,
+    decode_token,
+    session_token,
     generate_reset_token,
     get_current_org,
     get_current_user,
@@ -298,8 +300,10 @@ async def login(body: OrgLoginRequest, response: Response):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     if any(m.totp_enabled for m in accepted):
-        return mfa_challenge(JSONResponse({"mfa_required": True}, status_code=202), user)
-    return await _finish_sign_in(response, user, org)
+        return mfa_challenge(
+            JSONResponse({"mfa_required": True}, status_code=202), user, body.remember_me
+        )
+    return await _finish_sign_in(response, user, org, body.remember_me)
 
 
 def _failed_attempt(email: str, error: HTTPException) -> NoReturn:
@@ -309,13 +313,14 @@ def _failed_attempt(email: str, error: HTTPException) -> NoReturn:
     raise error
 
 
-def mfa_challenge(response: Response, user: User) -> Response:
+def mfa_challenge(response: Response, user: User, remember: bool = False) -> Response:
     """Password (or provider) accepted; the code decides. Shared with oauth."""
     response.set_cookie(
         key=MFA_COOKIE,
         value=oauth.sign(
             MFA_PURPOSE, MFA_TTL,
             uid=str(user.id), ver=user.token_version, round=user.mfa_round,
+            rem=remember,
         ),
         max_age=int(MFA_TTL.total_seconds()),
         path="/api/auth",
@@ -326,7 +331,9 @@ def mfa_challenge(response: Response, user: User) -> Response:
     return response
 
 
-async def _finish_sign_in(response: Response, user: User, org: Organisation):
+async def _finish_sign_in(
+    response: Response, user: User, org: Organisation, remember: bool = False
+):
     _login_per_email.clear(user.email.lower())
     # Only this field: a whole-document save would undo the used-code update.
     await user.set({User.last_login_at: datetime.now(timezone.utc)})
@@ -339,7 +346,7 @@ async def _finish_sign_in(response: Response, user: User, org: Organisation):
         entity_label=user.email,
     )
 
-    set_session_cookie(response, user)
+    set_session_cookie(response, user, remember)
     return await _profile(org, user)
 
 
@@ -389,7 +396,7 @@ async def login_second_factor(
         raise expired
 
     response.delete_cookie(MFA_COOKIE, path="/api/auth")
-    return await _finish_sign_in(response, user, org)
+    return await _finish_sign_in(response, user, org, bool(claims.get("rem")))
 
 
 # ──────────────────────────────────────────────
@@ -500,6 +507,7 @@ async def switch_organisation(
     body: SwitchOrganisationRequest,
     response: Response,
     user: User = Depends(get_current_user),
+    token: str = Depends(session_token),
 ):
     """
     Move this session to another organisation the same person belongs to.
@@ -519,7 +527,7 @@ async def switch_organisation(
     target.last_login_at = datetime.now(timezone.utc)
     await target.save()
 
-    set_session_cookie(response, target)
+    set_session_cookie(response, target, bool(decode_token(token).get("rem")))
     return await _profile(org, target)
 
 
@@ -730,6 +738,7 @@ async def change_password(
     body: PasswordChangeRequest,
     response: Response,
     user: User = Depends(get_current_user),
+    token: str = Depends(session_token),
 ):
     """
     Requires the current password even though the caller is authenticated, so
@@ -758,7 +767,7 @@ async def change_password(
         entity_label=user.email,
     )
 
-    set_session_cookie(response, user)
+    set_session_cookie(response, user, bool(decode_token(token).get("rem")))
     return None
 
 

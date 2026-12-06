@@ -26,7 +26,7 @@ interface AuthContextType {
   error: boolean
   isAuthenticated: boolean
   /** Resolves true when an authenticator code is still needed. */
-  login: (email: string, password: string) => Promise<boolean>
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<boolean>
   loginWithCode: (code: string) => Promise<void>
   /** Re-read the profile, e.g. after settings change what it reports. */
   refresh: () => Promise<void>
@@ -72,8 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Sets the session cookie and answers with the profile, unless the account
   // has two-factor on: then the code step finishes it.
-  const login = useCallback(async (email: string, password: string) => {
-    const result = await api.login({ email, password })
+  const login = useCallback(async (email: string, password: string, rememberMe = false) => {
+    const result = await api.login({ email, password, remember_me: rememberMe })
     if ('mfa_required' in result) return true
     setUser(result)
     return false
