@@ -167,12 +167,14 @@ export interface ApplicantResponse {
   skills: string[];
   primary_domain: string;
   github_url: string;
+  linkedin_url?: string;
+  website_url?: string;
   status: string;
   applied_at: string;
   submission?: SubmissionResponse | null;
   interview?: InterviewSummary | null;
   /** AI fit check after submission. Advisory: a fit auto-invites, a non-fit waits for you. */
-  screening?: { fit?: boolean; reason?: string; at?: string };
+  screening?: { ran?: boolean; fit?: boolean; auto_invited?: boolean; reason?: string; at?: string };
   /** Résumé from the apply form. The ATS match is advice only, never a ranking. */
   resume?: ResumeView;
 }
@@ -645,6 +647,8 @@ export const api = {
     skills: string[];
     primary_domain: string;
     github_url?: string;
+    linkedin_url?: string;
+    website_url?: string;
     confirm_age: boolean;
   }, resume: File): Promise<ApplyAcceptedResponse> => {
     // Multipart with a résumé of up to 5 MB, so it goes straight to the API
@@ -911,5 +915,5 @@ export const api = {
   eraseOwnData: (submitToken: string) =>
     request<void>(`/api/status/${submitToken}/erasure`, { method: 'POST' }),
 
-  getAnalytics: () => request<AnalyticsResponse>('/api/analytics/dashboard', {}, true),
+  getAnalytics: (days: 7 | 30 = 7) => request<AnalyticsResponse>(`/api/analytics/dashboard?days=${days}`, {}, true),
 };

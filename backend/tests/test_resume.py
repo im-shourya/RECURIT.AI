@@ -23,7 +23,7 @@ from app.services.auth_service import get_current_user, hash_password
 from conftest import apply, make_docx, make_pdf, resume_upload
 
 client = TestClient(app)
-BODY = ApplyRequest(confirm_age=True, name="Asha Rao", email="asha@example.com")
+BODY = ApplyRequest(confirm_age=True, name="Asha Rao", email="asha@example.com", github_url="https://github.com/candidate", linkedin_url="https://linkedin.com/in/candidate")
 
 
 @pytest.fixture(autouse=True)

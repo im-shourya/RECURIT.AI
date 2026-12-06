@@ -23,6 +23,8 @@ import {
   Mail,
   Hash,
   Github,
+  Globe,
+  Linkedin,
   ArrowRight,
   Check,
   Calendar,
@@ -79,6 +81,8 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
     regNo: '',
     primaryDomain: '',
     githubUrl: '',
+    linkedinUrl: '',
+    websiteUrl: '',
   })
 
   const [resume, setResume] = useState<File | null>(null)
@@ -117,7 +121,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
       formData.primaryDomain &&
       selectedSkills.length >= 3 &&
       resume && !resumeError && ageConfirmed &&
-      (drive?.task_type === 'task' || formData.githubUrl)
+      formData.githubUrl && formData.linkedinUrl
     )
   }
 
@@ -134,6 +138,8 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
         skills: selectedSkills,
         primary_domain: formData.primaryDomain,
         github_url: formData.githubUrl || undefined,
+        linkedin_url: formData.linkedinUrl || undefined,
+        website_url: formData.websiteUrl || undefined,
         confirm_age: ageConfirmed,
       }, resume)
 
@@ -408,37 +414,74 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                           </Select>
                         </div>
 
-                        {drive.task_type === 'github' && (
+                        {/* Profiles: GitHub and LinkedIn are required, the website is optional */}
+                        <div className="space-y-2">
+                          <Label htmlFor="githubUrl">
+                            GitHub profile *
+                          </Label>
+                          <div className="relative">
+                            <Github className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              id="githubUrl"
+                              placeholder="https://github.com/username"
+                              value={formData.githubUrl}
+                              onChange={(e) => updateFormData('githubUrl', e.target.value)}
+                              className="pl-10"
+                              required
+                            />
+                          </div>
+                          {drive.task_type === 'github' && (
+                            <p className="text-xs text-muted-foreground">
+                              We will analyze your best projects using AI
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
                           <div className="space-y-2">
-                            <Label htmlFor="githubUrl">GitHub Profile URL *</Label>
+                            <Label htmlFor="linkedinUrl">
+                              LinkedIn profile *
+                            </Label>
                             <div className="relative">
-                              <Github className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Linkedin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                               <Input
-                                id="githubUrl"
-                                placeholder="https://github.com/username"
-                                value={formData.githubUrl}
-                                onChange={(e) => updateFormData('githubUrl', e.target.value)}
+                                id="linkedinUrl"
+                                placeholder="linkedin.com/in/username"
+                                value={formData.linkedinUrl}
+                                onChange={(e) => updateFormData('linkedinUrl', e.target.value)}
                                 className="pl-10"
                                 required
                               />
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                              We will analyze your best projects using AI
-                            </p>
                           </div>
-                        )}
+                          <div className="space-y-2">
+                            <Label htmlFor="websiteUrl">
+                              Website or portfolio <span className="font-normal text-muted-foreground">(optional)</span>
+                            </Label>
+                            <div className="relative">
+                              <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input
+                                id="websiteUrl"
+                                placeholder="yourname.dev"
+                                value={formData.websiteUrl}
+                                onChange={(e) => updateFormData('websiteUrl', e.target.value)}
+                                className="pl-10"
+                              />
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
                       <Button
                         type="button"
                         onClick={() => setStep(2)}
-                        disabled={!formData.name || !formData.email || !formData.primaryDomain || (drive.task_type === 'github' && !formData.githubUrl)}
+                        disabled={!formData.name || !formData.email || !formData.primaryDomain || !formData.githubUrl || !formData.linkedinUrl}
                         className="w-full border-0"
                       >
                         Continue
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
-                      {!(formData.name && formData.email && formData.primaryDomain && (drive.task_type !== 'github' || formData.githubUrl)) && (
+                      {!(formData.name && formData.email && formData.primaryDomain && formData.githubUrl && formData.linkedinUrl) && (
                         <p className="mt-2 text-center text-sm text-muted-foreground">Fill in the required fields (*) to continue.</p>
                       )}
                     </motion.div>

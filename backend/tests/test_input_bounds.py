@@ -50,7 +50,8 @@ def test_oversized_text_is_rejected(build):
 
 
 def _apply(**fields) -> ApplyRequest:
-    return ApplyRequest(confirm_age=True, name="Alex", email="alex@example.com", **fields)
+    profiles = {"github_url": "https://github.com/alex", "linkedin_url": "https://linkedin.com/in/alex"}
+    return ApplyRequest(confirm_age=True, name="Alex", email="alex@example.com", **{**profiles, **fields})
 
 
 def test_skills_are_bounded_in_count_and_length():
@@ -91,3 +92,30 @@ async def test_answers_stop_once_the_transcript_is_full(applicant):
     assert exc.value.status_code == 409
     stored = await Applicant.get(applicant.id)
     assert len(stored.interview.transcript) == MAX_TRANSCRIPT_ENTRIES + MAX_CLOSING_TURNS
+
+
+@pytest.mark.parametrize("field,value,expected", [
+    ("linkedin_url", "linkedin.com/in/alex", "https://linkedin.com/in/alex"),
+    ("linkedin_url", "https://in.linkedin.com/in/alex", "https://in.linkedin.com/in/alex"),
+    ("website_url", "alex.dev", "https://alex.dev"),
+    ("website_url", "", ""),
+])
+def test_profile_links_are_normalised(field, value, expected):
+    assert getattr(_apply(**{field: value}), field) == expected
+
+
+@pytest.mark.parametrize("field,value", [
+    ("linkedin_url", "https://example.com/in/alex"),
+    ("linkedin_url", "https://evil-linkedin.com/in/alex"),
+    ("website_url", "javascript:alert(1)"),
+    ("website_url", "data:text/html,hi"),
+])
+def test_profile_links_refuse_other_hosts_and_scripts(field, value):
+    with pytest.raises(ValidationError):
+        _apply(**{field: value})
+
+
+@pytest.mark.parametrize("field", ["github_url", "linkedin_url"])
+def test_github_and_linkedin_are_required(field):
+    with pytest.raises(ValidationError):
+        _apply(**{field: ""})

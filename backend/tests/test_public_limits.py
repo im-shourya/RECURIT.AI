@@ -209,7 +209,7 @@ async def test_apply_never_returns_the_submit_token(drive):
     from conftest import apply as submit_application
 
     assert "submit_token" not in ApplyAcceptedResponse.model_fields
-    body = ApplyRequest(confirm_age=True, name="Victim", email="victim@example.com")
+    body = ApplyRequest(confirm_age=True, name="Victim", email="victim@example.com", github_url="https://github.com/candidate", linkedin_url="https://linkedin.com/in/candidate")
     tasks = BackgroundTasks()
     accepted = await submit_application(drive.link_token, body, tasks)
     assert "submit_token" not in accepted.model_dump()
