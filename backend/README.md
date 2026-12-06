@@ -48,6 +48,18 @@ uvicorn app.main:app --reload --port 8000
 API at <http://localhost:8000>, OpenAPI docs at <http://localhost:8000/docs>
 (hidden in production).
 
+To try the dashboard with sample data, seed a local database. The script
+refuses any `MONGODB_URL` that is not on this machine, and writes the login to
+`backend/.local-login` (git-ignored) rather than printing it:
+
+```bash
+MONGODB_URL=mongodb://localhost:27017 MONGODB_DB=recruit_ai_local \
+  venv/bin/python -m scripts.seed_local
+```
+
+It creates an owner, three drives, applicants at every stage, teammates and a
+few notifications. Run the API with the same two variables to use that data.
+
 To use the AI features locally, start the services and point the backend at
 them in `.env`:
 
