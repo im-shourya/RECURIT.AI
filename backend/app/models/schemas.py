@@ -40,7 +40,7 @@ Password = Annotated[str, AfterValidator(_fits_bcrypt)]
 GITHUB_HOSTS = frozenset({"github.com", "www.github.com"})
 
 
-def web_url(value: Optional[str], *, github: bool = False) -> Optional[str]:
+def web_url(value: Optional[str], *, github: bool = False, linkedin: bool = False) -> Optional[str]:
     """
     Accept an http(s) URL, or an empty string meaning "none".
 
@@ -64,6 +64,9 @@ def web_url(value: Optional[str], *, github: bool = False) -> Optional[str]:
         raise ValueError("Must be a web address starting with http:// or https://")
     if github and parts.hostname.lower() not in GITHUB_HOSTS:
         raise ValueError("Must be a github.com address")
+    host = parts.hostname.lower()
+    if linkedin and host != "linkedin.com" and not host.endswith(".linkedin.com"):
+        raise ValueError("Must be a linkedin.com address")
     return value
 
 
@@ -291,12 +294,32 @@ class ApplyRequest(BaseModel):
     reg_no: str = Field("", max_length=64)
     skills: list[Tag] = Field([], max_length=MAX_TAGS)
     primary_domain: str = Field("", max_length=SHORT_TEXT)
-    github_url: str = ""
+    # GitHub and LinkedIn are required on every application; the website is optional.
+    # validate_default so a missing field gets the friendly message, not a bare "required".
+    github_url: str = Field("", validate_default=True)
+    linkedin_url: str = Field("", validate_default=True)
+    website_url: str = ""
 
     @field_validator("github_url")
     @classmethod
     def _github_url_is_on_github(cls, value):
-        return web_url(value, github=True)
+        value = web_url(value, github=True)
+        if not value:
+            raise ValueError("Add your GitHub profile")
+        return value
+
+    @field_validator("linkedin_url")
+    @classmethod
+    def _linkedin_url_is_on_linkedin(cls, value):
+        value = web_url(value, linkedin=True)
+        if not value:
+            raise ValueError("Add your LinkedIn profile")
+        return value
+
+    @field_validator("website_url")
+    @classmethod
+    def _website_url_is_a_web_url(cls, value):
+        return web_url(value)
 
     @field_validator("confirm_age")
     @classmethod
@@ -320,6 +343,8 @@ class ApplicantResponse(BaseModel):
     skills: list[str]
     primary_domain: str
     github_url: str
+    linkedin_url: str = ""
+    website_url: str = ""
     status: str
     applied_at: datetime
     submission: Optional["SubmissionResponse"] = None

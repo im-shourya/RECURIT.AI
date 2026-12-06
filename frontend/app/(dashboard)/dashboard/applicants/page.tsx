@@ -60,7 +60,8 @@ export default function ApplicantsPage() {
 }
 
 function ApplicantsContent() {
-  const driveId = useSearchParams().get('drive_id') ?? undefined
+  const params = useSearchParams()
+  const driveId = params.get('drive_id') ?? undefined
   const { can } = useAuth()
 
   const [applicants, setApplicants] = useState<ApplicantResponse[]>([])
@@ -70,7 +71,11 @@ function ApplicantsContent() {
 
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<string>('all')
+  // ?status=submitted opens the list already filtered, e.g. from the overview.
+  const [status, setStatus] = useState<string>(() => {
+    const s = params.get('status')
+    return s && (STATUSES as readonly string[]).includes(s) ? s : 'all'
+  })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [working, setWorking] = useState(false)
 

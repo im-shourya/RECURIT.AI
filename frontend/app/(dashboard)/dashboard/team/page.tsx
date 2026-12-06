@@ -1,14 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Mail, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
+import { formatDistanceToNow } from 'date-fns'
+import { Activity, Mail, Search, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Badge } from '@/components/ui/badge'
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { StatCard } from '@/components/dashboard/stat-card'
 import {
   Dialog,
   DialogContent,
@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { errMsg } from '@/lib/utils'
+import { cn, errMsg } from '@/lib/utils'
 import { api, TeamMember } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 
@@ -36,6 +36,33 @@ const ROLE_DESCRIPTION: Record<string, string> = {
   owner: 'Everything, including managing members',
   admin: 'Create drives and decide on candidates',
   member: 'Review candidates, but cannot decide',
+}
+
+const TABS = [
+  { key: 'all', label: 'All', match: () => true },
+  { key: 'admins', label: 'Owner & admins', match: (m: TeamMember) => m.role !== 'member' },
+  { key: 'members', label: 'Members', match: (m: TeamMember) => m.role === 'member' },
+  { key: 'invited', label: 'Invited', match: (m: TeamMember) => !m.has_accepted_invite },
+] as const
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+function initials(m: TeamMember) {
+  return (m.name || m.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+}
+
+function StatusPill({ m }: { m: TeamMember }) {
+  const [label, cls] = !m.is_active
+    ? ['Disabled', 'bg-secondary text-muted-foreground']
+    : !m.has_accepted_invite
+      ? ['Invited', 'bg-primary/12 text-link']
+      : ['Active', 'bg-success/15 text-success']
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', cls)}>
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {label}
+    </span>
+  )
 }
 
 export default function TeamPage() {
@@ -49,6 +76,8 @@ export default function TeamPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<'admin' | 'member'>('member')
+  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('all')
+  const [query, setQuery] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -123,7 +152,7 @@ export default function TeamPage() {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-6 max-w-4xl"
+      className="space-y-6"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeader title="Team" description="People who can sign in to this organization." />
@@ -201,79 +230,175 @@ export default function TeamPage() {
           <Spinner className="h-8 w-8 text-link" />
         </div>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              {members.length} member{members.length === 1 ? '' : 's'}
-            </CardTitle>
-            <CardDescription>
-              Roles are ranked: owner can do everything an admin can, and admin
-              everything a member can.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y p-0">
-            {members.map((m) => (
-              <div key={m.id} className="flex flex-wrap items-center gap-3 px-6 py-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium truncate">{m.name || m.email}</p>
-                    {m.role === 'owner' && (
-                      <ShieldCheck className="h-4 w-4 text-link" aria-label="Owner" />
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground truncate">{m.email}</p>
-                  {!m.has_accepted_invite && (
-                    <Badge variant="secondary" className="mt-1.5 font-normal">
-                      Invitation pending
-                    </Badge>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Select
-                    value={m.role}
-                    onValueChange={(v) => changeRole(m, v)}
-                    disabled={!can('owner')}
-                  >
-                    <SelectTrigger className="w-[130px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(['owner', 'admin', 'member'] as const).map((r) => (
-                        <SelectItem key={r} value={r}>
-                          {r[0].toUpperCase() + r.slice(1)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => remove(m)}
-                    // The owner cannot be removed — that would leave the
-                    // organization with nobody able to manage it.
-                    disabled={m.role === 'owner' || !can('owner')}
-                    aria-label={`Remove ${m.email}`}
-                    className="text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        <TeamBody
+          members={members}
+          tab={tab}
+          setTab={setTab}
+          query={query}
+          setQuery={setQuery}
+          canManage={can('owner')}
+          onRole={changeRole}
+          onRemove={remove}
+        />
       )}
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        {(['owner', 'admin', 'member'] as const).map((r) => (
-          <div key={r} className="rounded-xl border p-4">
-            <p className="font-medium capitalize">{r}</p>
-            <p className="text-sm text-muted-foreground mt-1">{ROLE_DESCRIPTION[r]}</p>
-          </div>
-        ))}
-      </div>
     </motion.div>
+  )
+}
+
+function TeamBody({ members, tab, setTab, query, setQuery, canManage, onRole, onRemove }: {
+  members: TeamMember[]
+  tab: (typeof TABS)[number]['key']
+  setTab: (t: (typeof TABS)[number]['key']) => void
+  query: string
+  setQuery: (q: string) => void
+  canManage: boolean
+  onRole: (m: TeamMember, role: string) => void
+  onRemove: (m: TeamMember) => void
+}) {
+  const [now] = useState(() => Date.now())
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const match = TABS.find((t) => t.key === tab)!.match
+    const rank = { owner: 0, admin: 1, member: 2 }
+    return members
+      .filter((m) => match(m) && (!q || `${m.name} ${m.email}`.toLowerCase().includes(q)))
+      .sort((x, y) => rank[x.role] - rank[y.role] || (x.name || x.email).localeCompare(y.name || y.email))
+  }, [members, tab, query])
+
+  const admins = members.filter((m) => m.role !== 'member').length
+  const pending = members.filter((m) => !m.has_accepted_invite).length
+  const activeWeek = members.filter((m) => m.last_login_at && now - new Date(m.last_login_at).getTime() < WEEK_MS).length
+
+  return (
+    <>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Members" value={members.length} note="Everyone who can sign in" icon={Users} tone="cobalt" />
+        <StatCard label="Owner & admins" value={admins} note="Can run drives and decide" icon={ShieldCheck} tone="lime" />
+        <StatCard label="Invites pending" value={pending} note={pending ? 'Waiting to set a password' : 'Nobody waiting'} icon={Mail} tone="cobalt" />
+        <StatCard label="Active this week" value={activeWeek} note="Signed in in the last 7 days" icon={Activity} tone="lime" />
+      </div>
+
+      <section className="solid-panel overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+          <div>
+            <h2 className="text-base font-medium text-foreground">All members</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">{shown.length} of {members.length} shown</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div role="tablist" aria-label="Filter members" className="well flex rounded-xl p-1 text-sm">
+              {TABS.map((t) => (
+                <button
+                  key={t.key}
+                  role="tab"
+                  type="button"
+                  aria-selected={tab === t.key}
+                  onClick={() => setTab(t.key)}
+                  className={cn(
+                    'rounded-lg px-3 py-1.5 transition-colors duration-150',
+                    tab === t.key ? 'raised-sm bg-secondary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <label className="relative">
+              <span className="sr-only">Search members</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name or email"
+                className="h-10 w-64 rounded-xl pl-9"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="border-y border-border bg-background/50 text-left text-xs text-muted-foreground shadow-[var(--inset)]">
+                <th scope="col" className="px-6 py-3 font-medium">Member</th>
+                <th scope="col" className="px-3 py-3 font-medium">Role</th>
+                <th scope="col" className="px-3 py-3 font-medium">Status</th>
+                <th scope="col" className="px-3 py-3 font-medium">Joined</th>
+                <th scope="col" className="px-3 py-3 font-medium">Last active</th>
+                <th scope="col" className="px-6 py-3 text-right font-medium"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">No members match.</td>
+                </tr>
+              )}
+              {shown.map((m) => (
+                <tr key={m.id} className="transition-colors duration-150 hover:bg-secondary/30">
+                  <td className="px-6 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-xs font-medium text-foreground">
+                        {initials(m)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1.5 truncate font-medium text-foreground">
+                          {m.name || m.email}
+                          {m.role === 'owner' && <ShieldCheck className="size-3.5 shrink-0 text-link" aria-label="Owner" />}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <Select value={m.role} onValueChange={(v) => onRole(m, v)} disabled={!canManage}>
+                      <SelectTrigger className="h-9 w-[120px] rounded-lg" aria-label={`Role for ${m.email}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(['owner', 'admin', 'member'] as const).map((r) => (
+                          <SelectItem key={r} value={r}>
+                            {r[0].toUpperCase() + r.slice(1)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </td>
+                  <td className="px-3 py-3.5"><StatusPill m={m} /></td>
+                  <td className="whitespace-nowrap px-3 py-3.5 text-muted-foreground">
+                    {new Date(m.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5 text-muted-foreground">
+                    {m.last_login_at ? formatDistanceToNow(new Date(m.last_login_at), { addSuffix: true }) : 'Never'}
+                  </td>
+                  <td className="px-6 py-3.5 text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onRemove(m)}
+                      // The owner cannot be removed: nobody would be left to manage the organization.
+                      disabled={m.role === 'owner' || !canManage}
+                      aria-label={`Remove ${m.email}`}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* What each role can do, where the role is chosen */}
+        <div className="grid gap-px border-t border-border bg-border sm:grid-cols-3">
+          {(['owner', 'admin', 'member'] as const).map((r) => (
+            <div key={r} className="bg-card px-6 py-4">
+              <p className="text-sm font-medium capitalize text-foreground">{r}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{ROLE_DESCRIPTION[r]}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
   )
 }

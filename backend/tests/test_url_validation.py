@@ -25,7 +25,8 @@ HOSTILE = [
 
 
 def _apply(github_url: str) -> ApplyRequest:
-    return ApplyRequest(confirm_age=True, name="Alex", email="alex@example.com", github_url=github_url)
+    return ApplyRequest(confirm_age=True, name="Alex", email="alex@example.com", github_url=github_url,
+                        linkedin_url="https://linkedin.com/in/alex")
 
 
 @pytest.mark.parametrize("url", HOSTILE)
@@ -71,7 +72,6 @@ def test_ordinary_github_links_are_accepted(typed, stored):
 
 
 def test_empty_values_still_mean_none():
-    assert _apply("").github_url == ""
     assert SubmissionCreateRequest().github_url == ""
     assert OrgProfileUpdate(logo_url="").logo_url == ""
     # Absent from a partial update means "leave it alone", not "clear it".

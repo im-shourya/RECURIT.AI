@@ -186,7 +186,7 @@ export function DotField({ className, terrain = 1 }: { className?: string; terra
       theme.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [])
+  }, [terrain])
 
   return <canvas ref={canvasRef} aria-hidden className={className} />
 }

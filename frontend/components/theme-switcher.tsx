@@ -30,7 +30,7 @@ export function ThemeSwitcher({ labelled = false }: { labelled?: boolean }) {
     <div
       role="radiogroup"
       aria-label="Appearance"
-      className={cn('inline-flex rounded-lg border p-0.5', labelled && 'bg-muted')}
+      className="well inline-flex rounded-lg p-0.5"
     >
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const selected = mounted && theme === value
@@ -47,9 +47,7 @@ export function ThemeSwitcher({ labelled = false }: { labelled?: boolean }) {
               'flex items-center justify-center gap-2 rounded-md text-muted-foreground transition-colors',
               labelled ? 'h-9 px-4 text-sm font-medium' : 'h-7 w-8',
               selected
-                ? labelled
-                  ? 'bg-card text-foreground shadow-elevation-1'
-                  : 'bg-secondary text-foreground'
+                ? 'raised-sm bg-secondary text-foreground'
                 : 'hover:text-foreground',
             )}
           >

@@ -128,13 +128,21 @@ export default function DrivesPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, delay: index * 0.05 }}
           >
-            <Card className="card-hover border-border/50 bg-card/50 overflow-hidden">
+            <Card className="card-hover relative border-border/50 bg-card/50 overflow-hidden">
               <CardContent className="p-6">
                 {/* Header */}
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-semibold text-lg">{drive.name}</h3>
+                      <h3 className="font-semibold text-lg">
+                        {/* The link's ::after covers the card, so a click anywhere opens the drive */}
+                        <Link
+                          href={`/dashboard/drives/${drive.id}`}
+                          className="after:absolute after:inset-0 after:rounded-[inherit] hover:text-link focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+                        >
+                          {drive.name}
+                        </Link>
+                      </h3>
                       <Badge
                         variant="secondary"
                         className={
@@ -154,7 +162,7 @@ export default function DrivesPage() {
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon">
+                      <Button variant="ghost" size="icon" className="relative z-10" aria-label={`Actions for ${drive.name}`}>
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -194,16 +202,16 @@ export default function DrivesPage() {
 
                 {/* Stats */}
                 <div className="grid grid-cols-3 gap-4 mb-4">
-                  <div className="text-center p-3 rounded-lg bg-muted/50">
+                  <div className="min-w-0 text-center p-3 rounded-lg bg-muted/50">
                     <div className="text-2xl font-bold">{drive.applicant_count}</div>
                     <div className="text-xs text-muted-foreground">Applicants</div>
                   </div>
-                  <div className="text-center p-3 rounded-lg bg-muted/50">
-                    <div className="text-2xl font-bold">{drive.task_type === 'github' ? 'GitHub' : 'Custom'}</div>
+                  <div className="min-w-0 text-center p-3 rounded-lg bg-muted/50">
+                    <div className="truncate text-lg font-bold">{drive.task_type === 'github' ? 'GitHub' : 'Custom'}</div>
                     <div className="text-xs text-muted-foreground">Task Type</div>
                   </div>
-                  <div className="text-center p-3 rounded-lg bg-muted/50">
-                    <div className="text-2xl font-bold capitalize">{drive.question_level}</div>
+                  <div className="min-w-0 text-center p-3 rounded-lg bg-muted/50">
+                    <div className="truncate text-lg font-bold capitalize">{drive.question_level}</div>
                     <div className="text-xs text-muted-foreground">Level</div>
                   </div>
                 </div>
@@ -214,15 +222,16 @@ export default function DrivesPage() {
                     <Calendar className="h-4 w-4" />
                     <span>Deadline: {new Date(drive.apply_deadline).toLocaleDateString()}</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="relative z-10 flex items-center gap-2">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => copyLink(drive.link_token)}
+                      aria-label={`Copy apply link for ${drive.name}`}
                     >
                       <Link2 className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="sm">
+                    <Button variant="ghost" size="sm" aria-label={`QR code for ${drive.name}`}>
                       <QrCode className="h-4 w-4" />
                     </Button>
                   </div>

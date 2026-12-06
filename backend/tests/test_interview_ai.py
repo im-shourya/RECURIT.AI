@@ -264,6 +264,7 @@ async def test_fit_candidate_is_invited_automatically(applicant, drive, monkeypa
     assert stored.interview and stored.interview.token
     assert stored.screening["fit"] is True
     assert sent and stored.interview.token in sent[0]["interview_link"]
+    assert stored.screening["auto_invited"] is True
 
 
 async def test_not_fit_or_ai_down_waits_for_a_person(applicant, monkeypatch):
@@ -305,6 +306,8 @@ async def test_fit_without_recruiter_opt_in_only_suggests(applicant, monkeypatch
     assert stored.status == ApplicantStatus.SUBMITTED
     assert stored.screening["fit"] is True
     assert sent == []
+    # The page must not claim an invite went out.
+    assert "auto_invited" not in stored.screening
 
 
 # ── GitHub drives follow auto_invite; unscreened work is picked up later ──
@@ -320,7 +323,8 @@ async def _apply_github(drive, monkeypatch, fit=True):
 
     monkeypatch.setattr(applicants_router, "send_application_email", _mail)
     bt = BackgroundTasks()
-    body = ApplyRequest(confirm_age=True, name="Gita Hub", email="gita@example.com", github_url="https://github.com/x/y")
+    body = ApplyRequest(confirm_age=True, name="Gita Hub", email="gita@example.com", github_url="https://github.com/x/y",
+                        linkedin_url="https://linkedin.com/in/gita")
     await apply(drive.link_token, body, bt)
     await bt()
     stored = await Applicant.find_one(Applicant.email == "gita@example.com")

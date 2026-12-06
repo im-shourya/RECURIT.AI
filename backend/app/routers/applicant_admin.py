@@ -127,6 +127,8 @@ def applicant_to_response(a: Applicant) -> ApplicantResponse:
         skills=a.skills or [],
         primary_domain=a.primary_domain or "",
         github_url=a.github_url or "",
+        linkedin_url=a.linkedin_url or "",
+        website_url=a.website_url or "",
         status=a.status.value,
         applied_at=a.applied_at,
         submission=submission,

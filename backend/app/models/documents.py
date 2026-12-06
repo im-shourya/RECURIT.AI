@@ -332,6 +332,8 @@ class Applicant(Document):
     skills: list[str] = Field(default_factory=list)
     primary_domain: str = ""
     github_url: str = ""
+    linkedin_url: str = ""
+    website_url: str = ""
     submit_token: Optional[str] = None
     status: ApplicantStatus = ApplicantStatus.APPLIED
     applied_at: datetime = Field(default_factory=_now)

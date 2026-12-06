@@ -2,20 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { 
-  Building2, 
-  Mail, 
-  Tag, 
-  AlignLeft,
-  Save,
-  KeyRound,
+import {
   AlertTriangle,
-  ShieldCheck
+  Bell,
+  Building2,
+  KeyRound,
+  Palette,
+  Save,
+  ShieldCheck,
+  type LucideIcon,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { toast } from 'sonner'
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -88,6 +88,8 @@ export default function SettingsPage() {
     setUploadingLogo(true)
     try {
       setProfile(await api.uploadLogo(file))
+      // The account menu reads the signed-in profile, so refresh it too.
+      await refresh()
       toast.success('Logo updated')
     } catch (err: unknown) {
       toast.error('Could not upload the logo', { description: (err as Error).message })
@@ -100,6 +102,7 @@ export default function SettingsPage() {
     setUploadingLogo(true)
     try {
       setProfile(await api.removeLogo())
+      await refresh()
       toast.success('Logo removed')
     } catch (err: unknown) {
       toast.error('Could not remove the logo', { description: (err as Error).message })
@@ -213,396 +216,428 @@ export default function SettingsPage() {
 
   if (!profile) return null
 
+  const sections = [
+    { id: 'organization', label: 'Organization', icon: Building2 },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'appearance', label: 'Appearance', icon: Palette },
+    { id: 'password', label: 'Password', icon: KeyRound },
+    { id: 'two-factor', label: 'Two-factor', icon: ShieldCheck },
+    ...(can('owner') ? [{ id: 'danger', label: 'Danger zone', icon: AlertTriangle }] : []),
+  ]
+
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 20 }}
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-8 max-w-4xl"
+      className="space-y-8"
     >
-      <PageHeader title="Organization Settings" description="Manage your account profile and organization information." />
+      <PageHeader title="Settings" description="Your organization, how you are notified, and the security of your account." />
 
       {profile.profile_complete === false && (
-        <div role="alert" className="rounded-lg border border-primary/40 bg-primary/5 p-4 text-sm">
-          <p className="font-medium">Finish your organization profile</p>
-          <p className="text-muted-foreground">
-            Candidates see these details on every application page. Add a description and at
-            least one domain tag, then save, before creating drives.
-          </p>
+        <div role="alert" className="raised-sm flex gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 text-sm">
+          <Building2 className="mt-0.5 size-4 shrink-0 text-link" aria-hidden />
+          <div>
+            <p className="font-medium text-foreground">Finish your organization profile</p>
+            <p className="text-muted-foreground">
+              Candidates see these details on every application page. Add a description and at
+              least one domain tag, then save, before creating drives.
+            </p>
+          </div>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Profile Card */}
-        <Card className="border-border/50 bg-card/50">
-          <CardHeader>
-            <CardTitle>General</CardTitle>
-            <CardDescription>Update your public facing organization identity</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center gap-6 pb-6 border-b border-border/50">
-              <Avatar className="h-24 w-24">
-                <AvatarImage src={profile.logo_url} alt={profile.name} />
-                <AvatarFallback className="text-2xl font-bold bg-primary/10 text-link">
-                  {profile.name.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="space-y-2">
-                <h3 className="font-medium text-sm">Organization Logo</h3>
-                <p className="text-sm text-muted-foreground">
-                  Shown on your public application form. PNG, JPEG, SVG or WebP,
-                  up to 2MB.
-                </p>
-                <input
-                  id="logo-file"
-                  ref={fileInput}
-                  type="file"
-                  accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                  className="sr-only"
-                  onChange={handleLogoChange}
-                />
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={uploadingLogo || !canEdit}
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    {uploadingLogo && <Spinner className="mr-2 h-4 w-4" />}
-                    Upload new
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive"
-                    disabled={uploadingLogo || !profile.logo_url || !canEdit}
-                    onClick={handleLogoRemove}
-                  >
-                    Remove
-                  </Button>
+      <div className="grid gap-8 lg:grid-cols-[200px_1fr]">
+        {/* Section menu: jumps within the page, stays in view */}
+        <nav aria-label="Settings sections" className="hidden lg:block">
+          <ul className="well sticky top-24 space-y-0.5 rounded-2xl p-1.5">
+            {sections.map((sec) => (
+              <li key={sec.id}>
+                <a
+                  href={`#${sec.id}`}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150 hover:bg-secondary hover:text-foreground',
+                    sec.id === 'danger' ? 'text-destructive' : 'text-muted-foreground',
+                  )}
+                >
+                  <sec.icon className="size-4 shrink-0" aria-hidden />
+                  {sec.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="min-w-0 space-y-6">
+          <form onSubmit={handleSave} className="space-y-6">
+            <Section id="organization" icon={Building2} tone="cobalt" title="Organization" description="Shown to candidates on every application page.">
+              <Row label="Logo" hint="PNG, JPEG, SVG or WebP, up to 2MB.">
+                <div className="flex items-center gap-5">
+                  <Avatar className="raised-sm size-20 rounded-2xl border border-border">
+                    <AvatarImage src={profile.logo_url} alt={profile.name} className="rounded-2xl" />
+                    <AvatarFallback className="rounded-2xl bg-primary/12 text-2xl font-semibold text-link">
+                      {profile.name.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <input
+                    id="logo-file"
+                    ref={fileInput}
+                    type="file"
+                    accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                    className="sr-only"
+                    onChange={handleLogoChange}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={uploadingLogo || !canEdit}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      {uploadingLogo && <Spinner className="mr-2 h-4 w-4" />}
+                      Upload new
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive"
+                      disabled={uploadingLogo || !profile.logo_url || !canEdit}
+                      onClick={handleLogoRemove}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </Row>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-               <div className="space-y-2">
-                 <Label htmlFor="name" className="flex items-center gap-2">
-                   <Building2 className="h-4 w-4" /> Organization Name
-                 </Label>
-                 <Input 
-                   id="name" 
-                   disabled={!canEdit}
-                   value={profile.name} 
-                   onChange={e => setProfile({ ...profile, name: e.target.value })} 
-                 />
-               </div>
-               <div className="space-y-2">
-                 <Label htmlFor="email" className="flex items-center gap-2">
-                   <Mail className="h-4 w-4" /> Account Email
-                 </Label>
-                 <Input id="email" defaultValue={profile.email} disabled className="bg-muted/50 cursor-not-allowed" />
-                 <p className="text-xs text-muted-foreground">Contact support to change your account email.</p>
-               </div>
-            </div>
-
-            <div className="space-y-2">
-               <Label htmlFor="description" className="flex items-center gap-2">
-                 <AlignLeft className="h-4 w-4" /> Description
-               </Label>
-               <Textarea 
-                 id="description" 
-                 disabled={!canEdit}
-                 value={profile.description} 
-                 onChange={e => setProfile({ ...profile, description: e.target.value })} 
-                 rows={4} 
-                 placeholder="Tell candidates about your organization..."
-               />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Preferences */}
-        <Card className="border-border/50 bg-card/50">
-          <CardHeader>
-            <CardTitle>Tags & Domains</CardTitle>
-            <CardDescription>Categorize your organization to help candidates find you</CardDescription>
-          </CardHeader>
-          <CardContent>
-             <div className="space-y-2">
-               <Label htmlFor="tags" className="flex items-center gap-2">
-                 <Tag className="h-4 w-4" /> Domain Tags (comma separated)
-               </Label>
-               <Input 
-                 id="tags" 
-                 disabled={!canEdit}
-                 value={profile.domain_tags.join(', ')} 
-                 onChange={e => setProfile({ ...profile, domain_tags: e.target.value.split(',').map(t => t.trim()).filter(Boolean) })} 
-                 placeholder="Engineering, Marketing, Data Science..." 
-               />
-             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/50 bg-card/50">
-          <CardHeader>
-            <CardTitle>Email notifications</CardTitle>
-            <CardDescription>What the organization&apos;s address is emailed about</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="notify-interview" className="flex flex-col items-start gap-1">
-                <span>Interview completed</span>
-                <span className="text-sm font-normal text-muted-foreground">
-                  Email when a candidate finishes their interview
-                </span>
-              </Label>
-              <Switch
-                id="notify-interview"
-                checked={profile.notify_on_interview ?? true}
-                onCheckedChange={checked => setProfile({ ...profile, notify_on_interview: checked })}
-                disabled={!canEdit}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="flex justify-end gap-4">
-          <Button type="button" variant="outline" onClick={() => loadProfile()}>
-            Reset
-          </Button>
-          <Button type="submit" className="border-0" disabled={saving || !canEdit}>
-            {saving ? <Spinner className="h-4 w-4 mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-            Save Changes
-          </Button>
-        </div>
-      </form>
-
-      {/* Appearance belongs to the person, not the organization, so it applies
-          at once, needs no Save and is open to every role. */}
-      <Card className="border-border/50 bg-card/50">
-        <CardHeader>
-          <CardTitle>Appearance</CardTitle>
-          <CardDescription>
-            Choose light or dark, or follow your device. Saved in this browser.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ThemeSwitcher labelled />
-        </CardContent>
-      </Card>
-
-      {/* Password — applies to the signed-in user, not the organization, so it
-          is a separate form rather than part of Save Changes. */}
-      <Card className="border-border/50 bg-card/50">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5" /> Password
-          </CardTitle>
-          <CardDescription>
-            Change the password for {profile.user_email ?? 'your account'}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="current-password">Current password</Label>
-              <Input
-                id="current-password"
-                type="password"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="new-password">New password</Label>
+              <Row label="Name" htmlFor="name">
                 <Input
-                  id="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
+                  id="name"
+                  disabled={!canEdit}
+                  value={profile.name}
+                  onChange={e => setProfile({ ...profile, name: e.target.value })}
                 />
-                <p className="text-xs text-muted-foreground">At least 8 characters.</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm new password</Label>
+              </Row>
+
+              <Row label="Account email" htmlFor="email" hint="Contact support to change it.">
+                <Input id="email" defaultValue={profile.email} disabled className="cursor-not-allowed opacity-70" />
+              </Row>
+
+              <Row label="Description" htmlFor="description" hint="A few lines candidates read before applying.">
+                <Textarea
+                  id="description"
+                  disabled={!canEdit}
+                  value={profile.description}
+                  onChange={e => setProfile({ ...profile, description: e.target.value })}
+                  rows={4}
+                  placeholder="Tell candidates about your organization..."
+                />
+              </Row>
+
+              <Row label="Domain tags" htmlFor="tags" hint="Comma separated. Helps candidates find you.">
                 <Input
-                  id="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
+                  id="tags"
+                  disabled={!canEdit}
+                  value={profile.domain_tags.join(', ')}
+                  onChange={e => setProfile({ ...profile, domain_tags: e.target.value.split(',').map(t => t.trim()).filter(Boolean) })}
+                  placeholder="Engineering, Marketing, Data Science..."
                 />
-              </div>
-            </div>
+                {profile.domain_tags.length > 0 && (
+                  <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Tags">
+                    {profile.domain_tags.map((t) => (
+                      <li key={t} className="raised-sm rounded-full border border-success/25 bg-success/12 px-2.5 py-0.5 text-xs font-medium text-success">{t}</li>
+                    ))}
+                  </ul>
+                )}
+              </Row>
+            </Section>
 
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={changingPassword || !currentPassword || !newPassword}
-              >
-                {changingPassword && <Spinner className="h-4 w-4 mr-2" />}
-                Change password
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            <Section id="notifications" icon={Bell} tone="lime" title="Notifications" description="What the organization's address is emailed about.">
+              <Row label="Interview completed" htmlFor="notify-interview" hint="Email when a candidate finishes their interview.">
+                <Switch
+                  id="notify-interview"
+                  checked={profile.notify_on_interview ?? true}
+                  onCheckedChange={checked => setProfile({ ...profile, notify_on_interview: checked })}
+                  disabled={!canEdit}
+                />
+              </Row>
+            </Section>
 
-      {/* Two-factor belongs to the person, like the password. */}
-      <Card className="border-border/50 bg-card/50">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5" /> Two-factor sign-in
-          </CardTitle>
-          <CardDescription>
-            {profile.two_factor_enabled
-              ? 'On. Signing in asks for a code from your authenticator app.'
-              : 'Off. Add a code from an authenticator app (such as Google Authenticator) to every sign-in.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {recoveryCodes.length > 0 && (
-            <div className="rounded-lg border border-border/50 p-4 text-sm space-y-2">
-              <p className="font-medium">
-                Recovery codes. Save them now: each works once if you lose your phone, and they
-                are not shown again.
+            {/* Stays in reach while editing the two sections above */}
+            <div className="solid-panel sticky bottom-4 z-10 flex items-center justify-between gap-4 px-5 py-3">
+              <p className="text-sm text-muted-foreground">
+                {canEdit ? 'Organization and notification changes are saved together.' : 'Only admins can change organization settings.'}
               </p>
-              <ul className="grid grid-cols-2 gap-1 font-mono">
-                {recoveryCodes.map((c) => <li key={c}>{c}</li>)}
-              </ul>
-            </div>
-          )}
-          <form onSubmit={handleTwoFactor} className="space-y-4">
-            {totpSetup && (
-              <div className="flex flex-col sm:flex-row gap-4 items-start">
-                <div className="rounded-lg bg-white p-2">
-                  <QRCodeSVG value={totpSetup.otpauth_uri} size={160} />
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Scan this with your authenticator app, or enter the key by hand:
-                  <span className="block mt-1 font-mono break-all text-foreground">{totpSetup.secret}</span>
-                </p>
-              </div>
-            )}
-            {(totpSetup || profile.two_factor_enabled) && (
-              <div className="space-y-2">
-                <Label htmlFor="totp-password">Your password</Label>
-                <Input
-                  id="totp-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={totpPassword}
-                  onChange={(e) => setTotpPassword(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-            {(totpSetup || profile.two_factor_enabled) && (
-              <div className="space-y-2">
-                <Label htmlFor="totp-code">
-                  {profile.two_factor_enabled ? 'Authenticator or recovery code' : '6-digit code from the app'}
-                </Label>
-                <Input
-                  id="totp-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  required
-                  minLength={6}
-                  maxLength={32}
-                />
-              </div>
-            )}
-            <div className="flex justify-end gap-2">
-              {totpSetup && !profile.two_factor_enabled && (
-                <Button type="button" variant="ghost" disabled={totpBusy} onClick={() => { setTotpSetup(null); setTotpPassword(''); setTotpCode('') }}>
-                  Cancel
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => loadProfile()}>
+                  Reset
                 </Button>
-              )}
-              <Button
-                type="submit"
-                variant={profile.two_factor_enabled ? 'destructive' : totpSetup ? 'default' : 'outline'}
-                disabled={totpBusy}
-              >
-                {totpBusy && <Spinner className="h-4 w-4 mr-2" />}
-                {profile.two_factor_enabled ? 'Turn off' : totpSetup ? 'Confirm and turn on' : 'Set up'}
-              </Button>
+                <Button type="submit" disabled={saving || !canEdit}>
+                  {saving ? <Spinner className="h-4 w-4 mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                  Save changes
+                </Button>
+              </div>
             </div>
           </form>
-        </CardContent>
-      </Card>
 
-      {/* Owner-only, and irreversible. */}
-      {can('owner') && (
-        <Card className="border-destructive/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" /> Delete this organization
-            </CardTitle>
-            <CardDescription>
-              Permanently erases every drive, candidate, submission, interview
-              transcript and audit entry. This cannot be undone.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleDeleteAccount} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="delete-password">Your password</Label>
+          {/* Appearance belongs to the person, not the organization, so it applies
+              at once, needs no Save and is open to every role. */}
+          <Section id="appearance" icon={Palette} tone="cobalt" title="Appearance" description="Saved in this browser and applied at once.">
+            <Row label="Theme" hint="Light, dark, or follow your device.">
+              <ThemeSwitcher labelled />
+            </Row>
+          </Section>
+
+          {/* Password applies to the signed-in user, not the organization, so it
+              is a separate form rather than part of Save changes. */}
+          <Section id="password" icon={KeyRound} tone="lime" title="Password" description={`For ${profile.user_email ?? 'your account'}.`}>
+            <form onSubmit={handleChangePassword} className="divide-y divide-border">
+              <Row label="Current password" htmlFor="current-password">
                 <Input
-                  id="delete-password"
+                  id="current-password"
                   type="password"
                   autoComplete="current-password"
-                  value={deletePassword}
-                  onChange={(e) => setDeletePassword(e.target.value)}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
                   required
                 />
-                <p className="text-xs text-muted-foreground">
-                  Required even though you are signed in, so a borrowed session
-                  cannot trigger this.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="delete-confirm">
-                  Type <span className="font-mono font-semibold">{profile.name}</span> to confirm
-                </Label>
-                <Input
-                  id="delete-confirm"
-                  value={deleteConfirm}
-                  onChange={(e) => setDeleteConfirm(e.target.value)}
-                  placeholder={profile.name}
-                  required
-                />
-              </div>
-
-              <div className="flex justify-end">
+              </Row>
+              <Row label="New password" htmlFor="new-password" hint="At least 8 characters.">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    id="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                  />
+                  <Input
+                    id="confirm-password"
+                    type="password"
+                    aria-label="Confirm new password"
+                    placeholder="Confirm new password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </Row>
+              <div className="flex justify-end px-6 py-4">
                 <Button
                   type="submit"
-                  variant="destructive"
-                  disabled={
-                    deleting || !deletePassword || deleteConfirm !== profile.name
-                  }
+                  variant="outline"
+                  disabled={changingPassword || !currentPassword || !newPassword}
                 >
-                  {deleting && <Spinner className="h-4 w-4 mr-2" />}
-                  Delete organization permanently
+                  {changingPassword && <Spinner className="h-4 w-4 mr-2" />}
+                  Change password
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+          </Section>
+
+          {/* Two-factor belongs to the person, like the password. */}
+          <Section
+            id="two-factor"
+            icon={ShieldCheck}
+            tone="cobalt"
+            title="Two-factor sign-in"
+            description="A code from an authenticator app on every sign-in."
+            badge={
+              <span className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                profile.two_factor_enabled ? 'bg-success/15 text-success' : 'bg-secondary text-muted-foreground',
+              )}>
+                <span aria-hidden className="size-1.5 rounded-full bg-current" />
+                {profile.two_factor_enabled ? 'On' : 'Off'}
+              </span>
+            }
+          >
+            <div className="space-y-4 px-6 py-5">
+              {recoveryCodes.length > 0 && (
+                <div className="well rounded-xl p-4 text-sm space-y-2">
+                  <p className="font-medium">
+                    Recovery codes. Save them now: each works once if you lose your phone, and they
+                    are not shown again.
+                  </p>
+                  <ul className="grid grid-cols-2 gap-1 font-mono">
+                    {recoveryCodes.map((c) => <li key={c}>{c}</li>)}
+                  </ul>
+                </div>
+              )}
+              <form onSubmit={handleTwoFactor} className="space-y-4">
+                {!totpSetup && !profile.two_factor_enabled && (
+                  <p className="text-sm text-muted-foreground">
+                    Works with Google Authenticator, 1Password and similar apps.
+                  </p>
+                )}
+                {totpSetup && (
+                  <div className="flex flex-col sm:flex-row gap-4 items-start">
+                    <div className="raised-sm rounded-xl bg-white p-2">
+                      <QRCodeSVG value={totpSetup.otpauth_uri} size={160} />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Scan this with your authenticator app, or enter the key by hand:
+                      <span className="block mt-1 font-mono break-all text-foreground">{totpSetup.secret}</span>
+                    </p>
+                  </div>
+                )}
+                {(totpSetup || profile.two_factor_enabled) && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="totp-password">Your password</Label>
+                      <Input
+                        id="totp-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={totpPassword}
+                        onChange={(e) => setTotpPassword(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="totp-code">
+                        {profile.two_factor_enabled ? 'Authenticator or recovery code' : '6-digit code from the app'}
+                      </Label>
+                      <Input
+                        id="totp-code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value)}
+                        required
+                        minLength={6}
+                        maxLength={32}
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  {totpSetup && !profile.two_factor_enabled && (
+                    <Button type="button" variant="ghost" disabled={totpBusy} onClick={() => { setTotpSetup(null); setTotpPassword(''); setTotpCode('') }}>
+                      Cancel
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    variant={profile.two_factor_enabled ? 'destructive' : totpSetup ? 'default' : 'outline'}
+                    disabled={totpBusy}
+                  >
+                    {totpBusy && <Spinner className="h-4 w-4 mr-2" />}
+                    {profile.two_factor_enabled ? 'Turn off' : totpSetup ? 'Confirm and turn on' : 'Set up'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </Section>
+
+          {/* Owner-only, and irreversible. */}
+          {can('owner') && (
+            <Section
+              id="danger"
+              icon={AlertTriangle}
+              tone="danger"
+              title="Delete this organization"
+              description="Permanently erases every drive, candidate, submission, interview transcript and audit entry. This cannot be undone."
+              className="border-destructive/40"
+            >
+              <form onSubmit={handleDeleteAccount} className="divide-y divide-border">
+                <Row label="Your password" htmlFor="delete-password" hint="Required even though you are signed in, so a borrowed session cannot trigger this.">
+                  <Input
+                    id="delete-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    required
+                  />
+                </Row>
+                <Row label={<>Type <span className="font-mono font-semibold">{profile.name}</span> to confirm</>} htmlFor="delete-confirm">
+                  <Input
+                    id="delete-confirm"
+                    value={deleteConfirm}
+                    onChange={(e) => setDeleteConfirm(e.target.value)}
+                    placeholder={profile.name}
+                    required
+                  />
+                </Row>
+                <div className="flex justify-end px-6 py-4">
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    disabled={deleting || !deletePassword || deleteConfirm !== profile.name}
+                  >
+                    {deleting && <Spinner className="h-4 w-4 mr-2" />}
+                    Delete organization permanently
+                  </Button>
+                </div>
+              </form>
+            </Section>
+          )}
+        </div>
+      </div>
     </motion.div>
+  )
+}
+
+const TONES = {
+  cobalt: 'border-link/25 bg-link/12 text-link',
+  lime: 'border-success/25 bg-success/12 text-success',
+  danger: 'border-destructive/25 bg-destructive/10 text-destructive',
+} as const
+
+/** One settings group: a raised panel with an icon chip, title and rows. */
+function Section({ id, icon: Icon, tone, title, description, badge, className, children }: {
+  id: string
+  icon: LucideIcon
+  tone: keyof typeof TONES
+  title: string
+  description: string
+  badge?: React.ReactNode
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className={cn('solid-panel scroll-mt-24 overflow-hidden', className)}>
+      <header className="flex items-start gap-3 border-b border-border px-6 py-5">
+        <span className={cn('raised-sm flex size-9 shrink-0 items-center justify-center rounded-xl border', TONES[tone])}>
+          <Icon className="size-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id={`${id}-title`} className={cn('flex items-center gap-2 text-base font-medium', tone === 'danger' ? 'text-destructive' : 'text-foreground')}>
+            {title}
+            {badge}
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+        </div>
+      </header>
+      <div className="divide-y divide-border">{children}</div>
+    </section>
+  )
+}
+
+/** A label and hint on the left, the control on the right. */
+function Row({ label, hint, htmlFor, children }: {
+  label: React.ReactNode
+  hint?: string
+  htmlFor?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="grid gap-3 px-6 py-5 md:grid-cols-[220px_1fr] md:gap-8">
+      <div>
+        {htmlFor ? (
+          <Label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">{label}</Label>
+        ) : (
+          <p className="text-sm font-medium text-foreground">{label}</p>
+        )}
+        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </div>
   )
 }

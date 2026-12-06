@@ -39,7 +39,8 @@ async def test_apply_without_the_age_confirmation_is_422(drive):
 
 
 async def test_consent_is_recorded(drive):
-    await apply(drive.link_token, ApplyRequest(confirm_age=True, name="Asha Rao", email="asha@example.com"),
+    await apply(drive.link_token, ApplyRequest(confirm_age=True, name="Asha Rao", email="asha@example.com",
+                                               github_url="https://github.com/candidate", linkedin_url="https://linkedin.com/in/candidate"),
                 BackgroundTasks())
     consents = (await Applicant.find_one(Applicant.email == "asha@example.com")).consents
     assert consents["age_18_plus"] is True and consents["notice"] == ar.PRIVACY_NOTICE_VERSION

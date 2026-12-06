@@ -27,3 +27,6 @@ Thumbs.db
 
 # Alembic
 alembic/versions/__pycache__/
+
+# Local seed login (scripts/seed_local.py)
+.local-login

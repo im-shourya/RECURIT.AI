@@ -17,7 +17,7 @@ function Input({ className, type, style, ...props }: React.ComponentProps<'input
         cornerRadius={10}
         cornerSmoothing={1}
         borderClassName="stroke-input group-focus-within:stroke-ring group-focus-within:stroke-[4px]"
-        className="absolute inset-0 z-[0] pointer-events-none bg-transparent dark:bg-input/30"
+        className="absolute inset-0 z-[0] pointer-events-none bg-background/60 shadow-[var(--inset)] dark:bg-black/20"
       />
       <input
         type={type}

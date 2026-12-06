@@ -28,8 +28,8 @@ import {
   LogOut,
   Building2,
   Check,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
@@ -44,7 +44,6 @@ const navGroups = [
     label: 'Hiring',
     items: [
       { icon: LayoutDashboard, label: 'Overview', href: '/dashboard' },
-      { icon: Plus, label: 'Create Drive', href: '/dashboard/drives/new' },
       { icon: FolderOpen, label: 'All Drives', href: '/dashboard/drives' },
       { icon: Users, label: 'Candidates', href: '/dashboard/applicants' },
     ],
@@ -95,9 +94,10 @@ export default function DashboardLayout({
 
   if (!user) return null
 
-  // The longest matching href wins, so /dashboard/drives/new lights
-  // "Create Drive", not "All Drives".
-  const activeHref = navItems
+  // The longest matching href wins. The new-drive page lights its own
+  // action above the list, so no list item lights there.
+  const newDriveActive = pathname === '/dashboard/drives/new'
+  const activeHref = newDriveActive ? undefined : navItems
     .filter((i) => pathname === i.href || pathname.startsWith(i.href + '/'))
     .sort((x, y) => y.href.length - x.href.length)[0]?.href
 
@@ -105,16 +105,58 @@ export default function DashboardLayout({
     const compact = isCollapsed && !mobile
     return (
     <div className="flex flex-col h-full bg-sidebar">
+      {/* Brand, with the collapse control beside it */}
       <div className={cn(
-        "flex items-center px-5 h-16",
-        compact && "justify-center px-3"
+        "flex h-16 items-center justify-between gap-2 border-b border-sidebar-border px-4",
+        compact && "h-auto flex-col justify-center gap-2 px-2 py-3"
       )}>
-        <Link href="/dashboard" className="text-base font-semibold tracking-tight text-foreground">
-          {compact ? <span className="text-link">R.</span> : <>RECRUIT<span className="text-link">.AI</span></>}
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5" aria-label="RECRUIT.AI overview">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success/12">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static svg */}
+            <img src="/icon.svg" alt="" className="size-6 rounded-md" />
+          </span>
+          {!compact && (
+            <span className="truncate text-lg font-semibold tracking-tight text-foreground">
+              RECRUIT<span className="text-link">.AI</span>
+            </span>
+          )}
+        </Link>
+        {!mobile && (
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(!compact)}
+            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          >
+            {compact ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
+          </button>
+        )}
+      </div>
+
+      {/* The one action, set apart from navigation */}
+      <div className="border-b border-sidebar-border px-3 py-3">
+        <Link
+          href="/dashboard/drives/new"
+          onClick={() => mobile && setIsMobileOpen(false)}
+          aria-current={newDriveActive ? 'page' : undefined}
+          title={compact ? 'New drive' : undefined}
+          className={cn(
+            "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors duration-150",
+            newDriveActive ? "bg-success/12 text-success" : "text-foreground hover:bg-sidebar-accent/60",
+            compact && "justify-center px-2"
+          )}
+        >
+          <span className={cn(
+            "flex size-6 shrink-0 items-center justify-center rounded-full",
+            newDriveActive ? "bg-success text-success-foreground" : "bg-secondary text-foreground group-hover:bg-primary group-hover:text-primary-foreground"
+          )}>
+            <Plus className="size-3.5" aria-hidden />
+          </span>
+          {!compact && 'New drive'}
         </Link>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Dashboard">
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Dashboard">
         {navGroups.map((group) => (
           <div key={group.label}>
             {!compact && (
@@ -131,8 +173,8 @@ export default function DashboardLayout({
                       aria-current={isActive ? 'page' : undefined}
                       title={compact ? item.label : undefined}
                       className={cn(
-                        "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150",
-                        isActive ? "text-foreground font-medium" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60",
+                        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] transition-colors duration-150",
+                        isActive ? "text-success font-medium" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60",
                         compact && "justify-center px-2"
                       )}
                     >
@@ -140,13 +182,11 @@ export default function DashboardLayout({
                         // One pill that slides between items instead of blinking.
                         <motion.span
                           layoutId={mobile ? 'nav-active-mobile' : 'nav-active'}
-                          className="absolute inset-0 rounded-lg border border-border bg-sidebar-accent shadow-[var(--highlight)]"
+                          className="absolute inset-0 rounded-xl bg-success/12 shadow-[var(--raised-sm),var(--highlight)]"
                           transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                        >
-                          <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-primary" />
-                        </motion.span>
+                        />
                       )}
-                      <item.icon className={cn("relative h-4 w-4 shrink-0", isActive && "text-link")} aria-hidden />
+                      <item.icon className={cn("relative size-[18px] shrink-0", isActive && "text-success")} aria-hidden />
                       {!compact && <span className="relative">{item.label}</span>}
                     </Link>
                   </li>
@@ -157,39 +197,16 @@ export default function DashboardLayout({
         ))}
       </nav>
 
-      {/* Collapse Toggle - Desktop Only */}
-      {!mobile && (
-        <div className="p-3 border-t border-sidebar-border">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className={cn(
-              "w-full text-muted-foreground hover:bg-secondary/50",
-              isCollapsed ? "justify-center" : "justify-start"
-            )}
-          >
-            {isCollapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <>
-                <ChevronLeft className="h-4 w-4 mr-2" />
-                Collapse
-              </>
-            )}
-          </Button>
-        </div>
-      )}
     </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background bg-[linear-gradient(180deg,transparent,var(--page-floor))] bg-fixed">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "fixed left-0 top-0 z-40 h-screen border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hidden lg:block",
+          "fixed left-0 top-0 z-40 h-screen border-r border-sidebar-border bg-sidebar shadow-[var(--elevation-2)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hidden lg:block",
           isCollapsed ? "w-16" : "w-64"
         )}
       >
@@ -236,7 +253,9 @@ export default function DashboardLayout({
               {(() => {
                 const hour = new Date().getHours()
                 const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-                return `${greeting}${user?.name ? `, ${user.name}` : ''}`
+                // Greet the person, not the organization; first name only.
+                const who = user?.user_name?.trim().split(/\s+/)[0] || user?.name
+                return `${greeting}${who ? `, ${who}` : ''}`
               })()}
             </p>
           </div>
@@ -275,27 +294,36 @@ function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-9 w-9 rounded-full bg-secondary/50 hover:bg-secondary">
+        <Button variant="ghost" className="raised-sm relative h-9 w-9 rounded-full border border-border bg-secondary/50 hover:bg-secondary" aria-label="Account menu">
           <Avatar className="h-9 w-9">
-            <AvatarImage src="" alt="User" />
+            <AvatarImage src={user?.logo_url || undefined} alt="" className="object-cover" />
             <AvatarFallback className="bg-primary/10 text-link font-medium">
               {user?.name?.slice(0, 2).toUpperCase() || 'OR'}
             </AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56" align="end" forceMount>
-        <DropdownMenuLabel className="font-normal">
-          <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{user?.name || 'My Organization'}</p>
-            <p className="text-xs text-muted-foreground mt-1">{user?.email || ''}</p>
-          </div>
+      <DropdownMenuContent className="w-72" align="end" forceMount>
+        <DropdownMenuLabel className="flex items-center gap-3 px-2.5 py-2 font-normal">
+          <Avatar className="raised-sm size-10 shrink-0 border border-link/25">
+            <AvatarImage src={user?.logo_url || undefined} alt="" className="object-cover" />
+            <AvatarFallback className="bg-link/12 text-sm font-semibold text-link">
+              {(user?.name || 'Organization').slice(0, 2).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-foreground">{user?.name || 'My Organization'}</span>
+            <span className="block truncate text-xs text-muted-foreground">{user?.user_email || user?.email || ''}</span>
+          </span>
+          {user?.role && (
+            <span className="shrink-0 rounded-full bg-success/12 px-2 py-0.5 text-2xs font-medium capitalize text-success">{user.role}</span>
+          )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {/* Only offered to someone who belongs to more than one. */}
         {organisations.length > 1 && (
           <>
-            <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+            <DropdownMenuLabel className="px-2.5 text-xs font-medium text-muted-foreground">
               Organisations
             </DropdownMenuLabel>
             {organisations.map((org) => {
@@ -307,32 +335,37 @@ function UserMenu({
                   disabled={current}
                   onSelect={() => !current && switchTo(org.org_id)}
                 >
-                  <Building2 className="mr-2 h-4 w-4" />
+                  <Building2 />
                   <span className="flex-1 truncate">{org.name}</span>
-                  {current && <Check className="ml-2 h-4 w-4 text-link" aria-label="Current" />}
+                  {current && <Check className="text-link" aria-label="Current" />}
                 </DropdownMenuItem>
               )
             })}
             <DropdownMenuSeparator />
           </>
         )}
-        {/* Profile used to sit here with no page behind it. */}
         <DropdownMenuItem asChild className="cursor-pointer">
           <Link href="/dashboard/settings">
-            <Settings className="mr-2 h-4 w-4" />
+            <Settings />
             Settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="cursor-pointer">
+          <Link href="/dashboard/team">
+            <UsersRound />
+            Team
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {/* Not a menu item: the switcher has its own buttons, and selecting
             one should not close the menu. */}
-        <div className="flex items-center justify-between gap-3 px-2 py-1.5">
-          <span className="text-sm">Appearance</span>
+        <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
+          <span className="text-sm text-muted-foreground">Appearance</span>
           <ThemeSwitcher />
         </div>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="text-destructive cursor-pointer" onClick={onLogout}>
-          <LogOut className="mr-2 h-4 w-4" />
+        <DropdownMenuItem variant="destructive" className="cursor-pointer" onClick={onLogout}>
+          <LogOut />
           Log out
         </DropdownMenuItem>
       </DropdownMenuContent>

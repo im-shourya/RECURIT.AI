@@ -213,6 +213,8 @@ async def submit_application(
         skills=body.skills,
         primary_domain=body.primary_domain,
         github_url=body.github_url,
+        linkedin_url=body.linkedin_url,
+        website_url=body.website_url,
         status=ApplicantStatus.APPLIED,
         # Capability token for the submission endpoint, so that route never
         # keys off a bare id.
@@ -493,6 +495,8 @@ async def screen_and_invite(applicant_id) -> None:
 
     result = await interview_ai.screen_fit(drive, applicant)
     screening = {
+        # False when no model answered, so the page does not present it as a verdict.
+        "ran": result is not None,
         "fit": bool(result and result["fit"]),
         "reason": result["reason"] if result else "AI check unavailable; review manually.",
         "at": datetime.now(timezone.utc).isoformat(),
@@ -510,6 +514,8 @@ async def screen_and_invite(applicant_id) -> None:
 
     interview = new_interview()
     email_log = EmailLogEntry(type=EmailType.INTERVIEW)
+    # Recorded so the page only says "sent automatically" when it was.
+    screening["auto_invited"] = True
     # Conditional on still being "submitted": a recruiter who invited or
     # decided in the meantime wins, and no second link is minted.
     result = await Applicant.find_one(
@@ -692,7 +698,8 @@ async def export_own_data(submit_token: str):
         "application": {
             "name": applicant.name, "email": applicant.email, "reg_no": applicant.reg_no,
             "skills": applicant.skills, "primary_domain": applicant.primary_domain,
-            "github_url": applicant.github_url, "status": applicant.status.value,
+            "github_url": applicant.github_url, "linkedin_url": applicant.linkedin_url,
+            "website_url": applicant.website_url, "status": applicant.status.value,
             "applied_at": applicant.applied_at, "drive": drive.name if drive else "",
             "consents": applicant.consents,
         },

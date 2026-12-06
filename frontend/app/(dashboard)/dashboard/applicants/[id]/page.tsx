@@ -8,6 +8,8 @@ import {
   CheckSquare,
   Download,
   Github,
+  Globe,
+  Linkedin,
   Mail,
   Play,
   Send,
@@ -238,7 +240,7 @@ export default function ApplicantProfilePage() {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-6 max-w-5xl"
+      className="space-y-6"
     >
       <Button
         variant="ghost"
@@ -321,16 +323,24 @@ export default function ApplicantProfilePage() {
                 </div>
               )}
 
-              {safeExternalUrl(applicant.github_url) && (
-                <a
-                  href={safeExternalUrl(applicant.github_url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-sm text-link hover:underline"
-                >
-                  <Github className="h-4 w-4" />
-                  {applicant.github_url.replace(/^https?:\/\//, '')}
-                </a>
+              {/* Profiles the candidate chose to share */}
+              {([
+                [applicant.github_url, Github],
+                [applicant.linkedin_url, Linkedin],
+                [applicant.website_url, Globe],
+              ] as const).map(([url, Icon]) =>
+                safeExternalUrl(url) ? (
+                  <a
+                    key={url}
+                    href={safeExternalUrl(url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-sm text-link hover:underline"
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{url!.replace(/^https?:\/\//, '')}</span>
+                  </a>
+                ) : null,
               )}
             </CardContent>
           </Card>
@@ -430,21 +440,35 @@ export default function ApplicantProfilePage() {
                       </Button>
                     )}
                   </div>
-                  {applicant.screening?.reason && (
-                    <div
-                      className={cn(
-                        'rounded-md border p-3 text-sm',
-                        applicant.screening.fit ? 'border-cyan/40 bg-cyan/5' : 'border-border',
-                      )}
-                    >
-                      <p className="font-medium">
-                        {applicant.screening.fit
-                          ? 'AI check: good fit. Interview sent automatically.'
-                          : 'AI check: needs your review. Not rejected.'}
-                      </p>
-                      <p className="text-muted-foreground mt-1">{applicant.screening.reason}</p>
-                    </div>
-                  )}
+                  {applicant.screening?.reason && (() => {
+                    // Older records have no "ran" flag; their reason says it did not run.
+                    const ran = applicant.screening.ran ?? !applicant.screening.reason.startsWith('AI check unavailable')
+                    // Only claim an auto-invite the API recorded; older records cannot say, so they never claim it.
+                    const autoInvited = applicant.screening.auto_invited === true
+                    return (
+                      <div
+                        className={cn(
+                          'rounded-xl border p-3 text-sm',
+                          !ran ? 'well' : applicant.screening.fit ? 'border-success/30 bg-success/10' : 'border-border',
+                        )}
+                      >
+                        <p className="font-medium">
+                          {!ran
+                            ? 'AI check did not run. Review this submission yourself.'
+                            : applicant.screening.fit
+                              ? autoInvited
+                                ? 'AI check: good fit. Interview sent automatically.'
+                                : applicant.status === 'submitted'
+                                  ? 'AI check: good fit. Invite them when you are ready.'
+                                  : 'AI check: good fit.'
+                              : 'AI check: needs your review. Not rejected.'}
+                        </p>
+                        <p className="text-muted-foreground mt-1">
+                          {ran ? applicant.screening.reason : 'No AI model was available when this was submitted, so nothing was judged.'}
+                        </p>
+                      </div>
+                    )
+                  })()}
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
