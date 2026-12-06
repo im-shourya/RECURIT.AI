@@ -83,15 +83,16 @@ export default function AnalyticsPage() {
 
       {/* Highlights Grid */}
       <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total drives" value={data.total_drives} note={`${data.active_drives} active now`} icon={FolderOpen} />
-        <StatCard label="Candidates" value={data.total_applicants} note="All-time applications" icon={Users} />
-        <StatCard label="Interviews" value={data.total_interviews} note="Completed sessions" icon={Brain} />
+        <StatCard label="Total drives" value={data.total_drives} note={`${data.active_drives} active now`} icon={FolderOpen} tone="cobalt" />
+        <StatCard label="Candidates" value={data.total_applicants} note="All-time applications" icon={Users} tone="lime" />
+        <StatCard label="Interviews" value={data.total_interviews} note="Completed sessions" icon={Brain} tone="cobalt" />
         <StatCard
           label="Average answered"
           value={data.total_interviews ? data.avg_score : null}
           suffix="%"
           note="Across completed interviews"
           icon={TrendingUp}
+          tone="lime"
         />
       </motion.div>
 

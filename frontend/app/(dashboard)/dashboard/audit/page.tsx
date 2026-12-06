@@ -114,7 +114,7 @@ export default function AuditPage() {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-6 max-w-4xl"
+      className="space-y-6"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeader title="Activity" description="Who did what, and when. Entries cannot be edited or deleted." />

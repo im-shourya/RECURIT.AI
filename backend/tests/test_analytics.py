@@ -195,3 +195,28 @@ async def test_another_organisations_data_is_never_counted(org, other_org):
     assert result.total_applicants == 1
     assert result.avg_score == 80
     assert _as_dict(result.domain_distribution) == {"Web": 1}
+
+
+async def test_trend_covers_thirty_days_when_asked(org):
+    week = await get_dashboard_analytics(org=org)
+    month = await get_dashboard_analytics(org=org, days=30)
+    assert len(week.recent_trend) == 7
+    assert len(month.recent_trend) == 30
+    assert month.recent_trend[-1].name == week.recent_trend[-1].name
+
+
+@pytest.mark.parametrize("query,status", [("", 200), ("?days=7", 200), ("?days=30", 200), ("?days=12", 422)])
+async def test_the_days_query_is_read_from_the_url(org, query, status):
+    """Through HTTP, where the value arrives as text."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.services.auth_service import get_current_org
+
+    app.dependency_overrides[get_current_org] = lambda: org
+    try:
+        response = TestClient(app).get(f"/api/analytics/dashboard{query}")
+    finally:
+        app.dependency_overrides.pop(get_current_org, None)
+    assert response.status_code == status
+    if status == 200:
+        assert len(response.json()["recent_trend"]) == (30 if "30" in query else 7)

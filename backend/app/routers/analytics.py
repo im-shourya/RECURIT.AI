@@ -6,7 +6,7 @@ GET /analytics/dashboard — headline counts and distributions
 from collections import Counter
 from datetime import datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.models.documents import Applicant, Drive, DriveStatus, Organisation
 from app.models.schemas import AnalyticsResponse, ChartDataPoint
@@ -70,12 +70,18 @@ def _count(rows: list[dict]) -> int:
 
 
 @router.get("/dashboard", response_model=AnalyticsResponse)
-async def get_dashboard_analytics(org: Organisation = Depends(get_current_org)):
-    # Last seven days, including days with no applications so the chart has an
-    # unbroken axis. Days are UTC calendar days.
+async def get_dashboard_analytics(
+    org: Organisation = Depends(get_current_org),
+    days: int = 7,
+):
+    # Query values arrive as text, so a Literal type would refuse "7"; check here.
+    if days not in (7, 30):
+        raise HTTPException(status_code=422, detail="days must be 7 or 30")
+    # The last `days` days (?days=30 for a month), including days with no
+    # applications so the chart has an unbroken axis. Days are UTC calendar days.
     now = datetime.now(timezone.utc)
-    days = [(now - timedelta(days=offset)).date() for offset in range(6, -1, -1)]
-    trend_start = datetime.combine(days[0], time.min, tzinfo=timezone.utc)
+    dates = [(now - timedelta(days=offset)).date() for offset in range(days - 1, -1, -1)]
+    trend_start = datetime.combine(dates[0], time.min, tzinfo=timezone.utc)
 
     total_drives = await Drive.find(Drive.org_id == org.id).count()
     active_drives = await Drive.find(
@@ -121,7 +127,7 @@ async def get_dashboard_analytics(org: Organisation = Depends(get_current_org)):
     per_day = {row["_id"]: row["n"] for row in facets.get("trend", [])}
     trend = [
         ChartDataPoint(name=day.strftime("%b %d"), value=per_day.get(day.isoformat(), 0))
-        for day in days
+        for day in dates
     ]
 
     return AnalyticsResponse(
