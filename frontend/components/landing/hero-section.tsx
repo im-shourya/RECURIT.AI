@@ -3,7 +3,7 @@
 import { useRef } from 'react'
 import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
-import { ArrowUpRight, ChevronDown } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 
 import { appleOut } from './motion'
 import { DotField } from './dot-field'
@@ -32,22 +32,12 @@ export function HeroSection() {
       className="relative h-screen flex flex-col justify-center items-center overflow-hidden bg-background"
     >
       {/* Glyph terrain along the lower edges, fading out towards the copy */}
-      <DotField className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] w-full [mask-image:linear-gradient(to_top,black_35%,transparent)]" />
+      <DotField terrain={0.9} className="pointer-events-none absolute inset-0 size-full" />
 
       <motion.div
         style={stage}
         className="relative w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center"
       >
-        <motion.p
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: appleOut }}
-          className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur"
-        >
-          <span aria-hidden className="size-1.5 rounded-[1px] bg-link" />
-          AI-assisted hiring for companies and teams of any size
-        </motion.p>
-
         {/* Each word rises out of a soft blur, one after the other */}
         <h1 className="hero-title text-foreground mb-6">
           {HEADLINE.map(({ word, accent }, i) => (
@@ -97,25 +87,6 @@ export function HeroSection() {
         </motion.div>
       </motion.div>
 
-      {/* Scroll cue — a real control, not decoration: it takes you to the
-          pipeline story, and fades as you scroll past the hero. */}
-      <motion.div
-        style={prefersReducedMotion ? {} : { opacity }}
-        className="absolute bottom-8 left-1/2 -translate-x-1/2"
-      >
-        <button
-          type="button"
-          onClick={() =>
-            document.getElementById('pipeline')?.scrollIntoView({
-              behavior: prefersReducedMotion ? 'auto' : 'smooth',
-            })
-          }
-          aria-label="Scroll to how a drive works"
-          className="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <ChevronDown className="size-5 animate-scroll-cue" aria-hidden="true" />
-        </button>
-      </motion.div>
     </section>
   )
 }

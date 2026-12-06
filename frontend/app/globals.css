@@ -501,8 +501,26 @@
   }
 }
 
+/* FAQ answers grow open instead of snapping (Chromium 131+; others snap as before) */
+.faq { interpolate-size: allow-keywords; }
+.faq details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition: block-size 250ms var(--ease-apple-out), content-visibility 250ms allow-discrete;
+}
+.faq details[open]::details-content { block-size: auto; }
+
+/* Interview waveform idles like live audio */
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1); }
+}
+.animate-wave { animation: wave 1.4s var(--ease-apple) infinite; }
+
 /* Respect the system setting: kill decorative motion outright */
 @media (prefers-reduced-motion: reduce) {
+  .faq details::details-content { transition: none; }
+  .animate-wave { animation: none; }
   html { scroll-behavior: auto; }
   .animate-marquee,
   .animate-scroll-cue,
