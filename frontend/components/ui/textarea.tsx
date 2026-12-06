@@ -22,7 +22,7 @@ function Textarea({ className, style, ...props }: React.ComponentProps<'textarea
       <textarea
         data-slot="textarea"
         className={cn(
-          'relative z-10 w-full bg-transparent px-3 py-2 text-base outline-none field-sizing-content min-h-16',
+          'relative z-10 w-full resize-none bg-transparent px-3 py-2 text-base outline-none field-sizing-content min-h-16',
           'placeholder:text-muted-foreground',
           'disabled:cursor-not-allowed disabled:opacity-50 md:text-sm'
         )}

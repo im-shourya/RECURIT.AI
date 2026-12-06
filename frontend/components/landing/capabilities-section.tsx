@@ -1,10 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { motion, useScroll, useTransform } from 'framer-motion'
-import { CheckSquare, FileUp, Link as LinkIcon, Mail, UserCheck, Video } from 'lucide-react'
+import type { PointerEvent } from 'react'
+import { CheckSquare, FileUp, Link as LinkIcon, Mail, QrCode, UserCheck, Video } from 'lucide-react'
 
-import { useStickyStage } from '@/hooks/use-sticky-stage'
+import { cn } from '@/lib/utils'
 import { Reveal } from './motion'
 
 const capabilities = [
@@ -12,140 +11,139 @@ const capabilities = [
     id: '01',
     title: 'Recorded Interviews',
     description: 'Candidates answer a structured interview in the browser while their camera records. You watch the recording and read the transcript.',
-    icon: Video
+    icon: Video,
+    span: 'lg:col-span-2',
+    visual: 'interview',
   },
   {
     id: '02',
     title: 'Task Submissions',
     description: 'Candidates upload their work or share a repository from a private link, before the deadline you set.',
-    icon: FileUp
+    icon: FileUp,
   },
   {
     id: '03',
     title: 'You Choose Who Interviews',
     description: 'Nobody is selected or rejected automatically. Interview invites are automatic only when you turn them on; otherwise a recruiter reviews the work and invites the candidates worth talking to.',
-    icon: UserCheck
+    icon: UserCheck,
   },
   {
     id: '04',
     title: 'Decisions in Bulk',
     description: 'Select or reject one candidate or a hundred at once. Each one is emailed the outcome, and the decision is kept in the audit trail.',
-    icon: CheckSquare
+    icon: CheckSquare,
+    span: 'lg:col-span-2',
+    visual: 'decisions',
   },
   {
     id: '05',
     title: 'Instant Drive Links',
     description: 'Generate shareable links and QR codes for your recruitment drives. Candidates apply without making an account.',
-    icon: LinkIcon
+    icon: LinkIcon,
+    span: 'lg:col-span-2',
+    visual: 'link',
   },
   {
     id: '06',
     title: 'Email That Arrives',
     description: 'Confirmations, tasks, interview invitations and results go through an outbox that retries until each one is delivered.',
-    icon: Mail
+    icon: Mail,
+  },
+] as const
+
+// Fixed bar heights for the interview waveform; illustrative, not data.
+const WAVE = [30, 55, 80, 45, 95, 60, 35, 70, 100, 50, 75, 40, 85, 55, 30, 65, 90, 45, 25, 60]
+
+function Visual({ kind }: { kind?: string }) {
+  if (kind === 'interview') {
+    return (
+      <div aria-hidden className="flex h-16 items-center gap-1">
+        {WAVE.map((h, i) => (
+          <span
+            key={i}
+            className="w-1.5 rounded-full bg-link/70 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-110"
+            style={{ height: `${h}%`, transitionDelay: `${i * 12}ms` }}
+          />
+        ))}
+      </div>
+    )
   }
-]
+  if (kind === 'decisions') {
+    return (
+      <ul aria-hidden className="space-y-2 text-xs">
+        {[
+          ['Candidate A', 'Selected', 'bg-success text-success-foreground'],
+          ['Candidate B', 'Interviewed', 'bg-info/12 text-info'],
+          ['Candidate C', 'Submitted', 'bg-primary-subtle'],
+        ].map(([name, status, cls]) => (
+          <li key={name} className="flex items-center justify-between rounded-lg border border-border bg-background/60 px-3 py-2">
+            <span className="text-muted-foreground">{name}</span>
+            <span className={cn('rounded-md px-2 py-0.5 font-medium', cls)}>{status}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  if (kind === 'link') {
+    return (
+      <div aria-hidden className="flex items-center gap-3">
+        <span className="flex-1 truncate rounded-lg border border-border bg-background/60 px-3 py-2 font-mono text-xs text-muted-foreground">
+          recruit.ai/apply/<span className="text-link">8f3k2q</span>
+        </span>
+        <span className="flex size-10 items-center justify-center rounded-lg border border-border bg-background/60">
+          <QrCode className="size-5 text-foreground" />
+        </span>
+      </div>
+    )
+  }
+  return null
+}
+
+/** Feeds the cursor position to the hovered tile's .spotlight highlight. */
+function trackSpotlight(e: PointerEvent<HTMLElement>) {
+  if (e.pointerType !== 'mouse') return
+  const tile = (e.target as HTMLElement).closest('article')
+  if (!tile) return
+  const r = tile.getBoundingClientRect()
+  tile.style.setProperty('--mx', `${e.clientX - r.left}px`)
+  tile.style.setProperty('--my', `${e.clientY - r.top}px`)
+}
 
 export function CapabilitiesSection() {
-  const containerRef = useRef<HTMLElement>(null)
-  const trackRef = useRef<HTMLDivElement>(null)
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const pinned = useStickyStage()
-
-  // How far the track must travel so the last card lands flush with the right
-  // edge. Measured rather than guessed — a fixed percentage over-scrolls on
-  // wide monitors and leaves the last card cut off on small laptops.
-  const [distance, setDistance] = useState(0)
-
-  useEffect(() => {
-    const measure = () => {
-      const track = trackRef.current
-      const viewport = viewportRef.current
-      if (!track || !viewport) return
-      setDistance(Math.max(0, track.scrollWidth - viewport.clientWidth))
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    if (trackRef.current) observer.observe(trackRef.current)
-    if (viewportRef.current) observer.observe(viewportRef.current)
-    return () => observer.disconnect()
-  }, [])
-
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ['start start', 'end end'],
-  })
-
-  const x = useTransform(scrollYProgress, [0, 1], [0, -distance])
-
   return (
-    <section ref={containerRef} id="features" className="relative bg-background sm:h-[200vh]">
-      <div className="sm:sticky sm:top-0 sm:h-screen w-full flex flex-col justify-center overflow-hidden py-24 sm:py-0 border-t border-border/30">
-
-        {/* Section Header */}
-        <Reveal className="w-full px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto mb-12 shrink-0">
-          <h2 className="text-4xl md:text-5xl lg:text-6xl font-semibold tracking-tight text-foreground">
-            Everything a drive needs.
-          </h2>
-          <p className="text-lg md:text-xl text-muted-foreground mt-4 max-w-2xl">
+    <section id="features" className="relative border-t border-border/40 bg-background py-24 sm:py-32">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <Reveal className="mb-12 max-w-2xl">
+          <h2 className="section-title text-foreground">Everything a drive needs.</h2>
+          <p className="mt-4 text-lg text-muted-foreground">
             From the first application to the final decision, without a spreadsheet in sight.
           </p>
         </Reveal>
 
-        {/* Desktop Horizontal Scroll Track */}
-        <div ref={viewportRef} className="hidden sm:flex items-center w-full overflow-hidden">
-          <motion.div
-            ref={trackRef}
-            style={pinned ? { x } : undefined}
-            className="flex gap-8 px-4 sm:px-6 lg:px-8"
-          >
-            {capabilities.map((cap) => {
-              const Icon = cap.icon
-              return (
-                <article
-                  key={cap.id}
-                  className="panel lift w-[360px] h-[320px] shrink-0 flex flex-col p-8"
-                >
-                  <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
-                    <Icon className="w-7 h-7 text-primary" />
-                  </div>
-                  {/* Top-aligned so every card's title sits on the same baseline,
-                      regardless of how long its description runs. */}
-                  <div className="mt-8">
-                    <h3 className="text-xl font-semibold tracking-tight text-foreground mb-3">{cap.title}</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {cap.description}
-                    </p>
-                  </div>
-                </article>
-              )
-            })}
-          </motion.div>
-        </div>
-
-        {/* Mobile Static View */}
-        <div className="sm:hidden flex flex-col gap-6 w-full px-4">
-          {capabilities.map((cap) => {
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" onPointerMove={trackSpotlight}>
+          {capabilities.map((cap, i) => {
             const Icon = cap.icon
             return (
-              <Reveal key={`mobile-${cap.id}`}>
-                <article className="panel p-6 flex flex-col gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-                    <Icon className="w-6 h-6 text-primary" />
+              <Reveal key={cap.id} delay={(i % 3) * 0.06} className={cn('flex', 'span' in cap && cap.span)}>
+                <article className="panel spotlight group flex w-full flex-col justify-between gap-8 overflow-hidden p-7 transition-colors duration-150 hover:border-foreground/15">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
+                      <Icon className="size-5" aria-hidden />
+                    </div>
+                    <span className="font-mono text-2xs text-muted-foreground">{cap.id}</span>
                   </div>
+
+                  {'visual' in cap && <Visual kind={cap.visual} />}
+
                   <div>
-                    <h3 className="text-xl font-semibold tracking-tight text-foreground mb-3">{cap.title}</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {cap.description}
-                    </p>
+                    <h3 className="mb-2 text-lg font-semibold tracking-tight text-foreground">{cap.title}</h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{cap.description}</p>
                   </div>
                 </article>
               </Reveal>
             )
           })}
         </div>
-
       </div>
     </section>
   )

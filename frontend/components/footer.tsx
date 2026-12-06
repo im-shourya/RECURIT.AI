@@ -87,7 +87,7 @@ export function Footer() {
     'text-xs text-muted-foreground transition-colors duration-200 hover:text-foreground hover:underline underline-offset-4'
 
   return (
-    <footer className="border-t bg-muted/60" aria-labelledby="footer-heading">
+    <footer className="relative overflow-hidden border-t bg-background" aria-labelledby="footer-heading">
       <h2 id="footer-heading" className="sr-only">
         Footer
       </h2>
@@ -96,10 +96,8 @@ export function Footer() {
         {/* Brand and directory */}
         <div className="grid gap-10 py-12 lg:grid-cols-[1.2fr_3fr] lg:gap-16 lg:py-16">
           <div>
-            <Link href="/" className="inline-flex items-center gap-0.5" aria-label="RECRUIT.AI home">
-              <span className="text-base font-extrabold tracking-tight text-foreground">RECRUIT</span>
-              <span className="text-primary">.</span>
-              <span className="text-base font-extrabold tracking-tight text-foreground">AI</span>
+            <Link href="/" className="text-base font-semibold tracking-tight text-foreground" aria-label="RECRUIT.AI home">
+              RECRUIT<span className="text-link">.AI</span>
             </Link>
             <p className="mt-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
               AI-assisted hiring for companies and teams of any size: one apply link,
@@ -175,6 +173,14 @@ export function Footer() {
           </div>
         </div>
       </div>
+
+      {/* The wordmark sinks into the page edge. */}
+      <p
+        aria-hidden
+        className="pointer-events-none select-none -mb-[0.22em] text-center text-[clamp(4rem,18vw,16rem)] font-semibold leading-none tracking-[-0.06em] bg-gradient-to-b from-foreground/[0.09] to-transparent bg-clip-text text-transparent"
+      >
+        RECRUIT.AI
+      </p>
     </footer>
   )
 }

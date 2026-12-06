@@ -32,7 +32,7 @@ export function TrustValueSection() {
         <Reveal delay={0.18}>
           <Link
             href="/#how-it-works"
-            className="group inline-flex items-center font-medium text-primary transition-colors hover:text-primary-hover"
+            className="group inline-flex items-center font-medium text-link transition-colors hover:text-primary-hover"
           >
             See how it works
             <ArrowRight

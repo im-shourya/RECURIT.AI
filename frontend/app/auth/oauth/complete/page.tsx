@@ -52,7 +52,7 @@ export default function CompleteOAuthSignupPage() {
   if (loading) {
     return (
       <div className="flex justify-center py-20">
-        <Spinner className="h-8 w-8 text-primary" />
+        <Spinner className="h-8 w-8 text-link" />
       </div>
     )
   }
@@ -122,7 +122,7 @@ export default function CompleteOAuthSignupPage() {
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
         Not you?{' '}
-        <Link href="/auth/login" className="text-primary hover:underline font-medium">
+        <Link href="/auth/login" className="text-link hover:underline font-medium">
           Use a different account
         </Link>
       </p>

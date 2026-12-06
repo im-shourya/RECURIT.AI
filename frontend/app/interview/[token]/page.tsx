@@ -10,6 +10,15 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   AlertCircle,
   CheckCircle,
   Circle,
@@ -29,9 +38,9 @@ import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer
 import { useSnapshots } from './useSnapshots'
 
 const ROUNDS: Record<string, { name: string; badge: string }> = {
-  intro: { name: 'Introduction', badge: 'bg-primary/10 text-primary border-primary/20' },
-  project: { name: 'Project', badge: 'bg-indigo/10 text-indigo border-indigo/20' },
-  domain: { name: 'Domain knowledge', badge: 'bg-cyan/10 text-cyan border-cyan/20' },
+  intro: { name: 'Introduction', badge: 'bg-primary-subtle border-primary/20' },
+  project: { name: 'Project', badge: 'bg-info/12 text-info border-info/20' },
+  domain: { name: 'Domain knowledge', badge: 'bg-secondary text-foreground border-border' },
   closing: { name: 'Wrap-up', badge: 'bg-muted text-muted-foreground border-border' },
 }
 // After the last question: replies are noted for the hiring team, not answers.
@@ -57,7 +66,7 @@ function CheckRow({ ok, label, hint }: { ok: boolean | null; label: string; hint
   return (
     <li className="flex items-start gap-3 py-2">
       {ok === true ? (
-        <CheckCircle className="h-5 w-5 text-cyan shrink-0" aria-hidden />
+        <CheckCircle className="h-5 w-5 text-success shrink-0" aria-hidden />
       ) : ok === false ? (
         <XCircle className="h-5 w-5 text-rose shrink-0" aria-hidden />
       ) : (
@@ -107,6 +116,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const [starting, setStarting] = useState(false)
   const [blocked, setBlocked] = useState('') // why the interview is paused
   const [endError, setEndError] = useState('')
+  const [confirmingEnd, setConfirmingEnd] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const meterRef = useRef<HTMLDivElement>(null)
@@ -548,7 +558,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     </div>
   )
 
-  if (stage === 'checking') return shell(<Spinner className="h-8 w-8 text-primary" />)
+  if (stage === 'checking') return shell(<Spinner className="h-8 w-8 text-link" />)
 
   if (stage === 'unavailable')
     return shell(
@@ -581,7 +591,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     ]
     const row = ([icon, text]: [React.ReactNode, string], k: number) => (
       <li key={k} className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">{icon}</span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-link">{icon}</span>
         <span className="text-sm leading-snug">{text}</span>
       </li>
     )
@@ -608,7 +618,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           <Card className="border-border/50">
             <CardContent className="space-y-4">
               <h2 className="text-sm font-semibold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" aria-hidden /> Your data and consent
+                <ShieldCheck className="h-4 w-4 text-link" aria-hidden /> Your data and consent
               </h2>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 AI scores your answers as advice; a person makes every decision. We never detect emotions or lies or
@@ -668,7 +678,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 aria-valuenow={0}
                 className="h-2 rounded-full bg-muted overflow-hidden"
               >
-                <div ref={meterRef} className="h-full bg-cyan transition-[width] duration-75" style={{ width: 0 }} />
+                <div ref={meterRef} className="h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
               </div>
             </div>
           </div>
@@ -731,7 +741,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   if (stage === 'processing')
     return shell(
       <div className="text-center space-y-3" role="status">
-        <Spinner className="h-8 w-8 text-primary mx-auto" />
+        <Spinner className="h-8 w-8 text-link mx-auto" />
         <p className="text-sm text-muted-foreground">Saving your interview. Please keep this page open.</p>
       </div>,
     )
@@ -755,7 +765,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     return shell(
       <Card className="w-full max-w-lg border-border/50">
         <CardContent className="p-8 text-center space-y-3">
-          <CheckCircle className="h-12 w-12 text-cyan mx-auto" aria-hidden />
+          <CheckCircle className="h-12 w-12 text-success mx-auto" aria-hidden />
           <h1 className="text-2xl font-bold">Interview complete</h1>
           <p className="text-muted-foreground text-sm">
             You answered{' '}
@@ -777,66 +787,113 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         ? 'listening'
         : 'idle'
   const roundInfo = ROUNDS[round] ?? ROUNDS.intro
+  const lastQuestion = messages.findLast((m) => m.role === 'ai')
   return (
     <div id="main-content" className="min-h-screen lg:h-screen bg-background flex flex-col">
-      <header className="border-b border-border/60 px-4 py-3 flex items-center gap-3">
-        <Badge variant="secondary" className={roundInfo.badge}>{roundInfo.name}</Badge>
-        {!CLOSING_PHASES.has(phase) && (
-          <span className="text-sm text-muted-foreground whitespace-nowrap">
-            <span className="hidden sm:inline">Question </span>
-            {Math.min(questionNo, totalQuestions || questionNo)}
-            {totalQuestions ? ` of ${totalQuestions}` : ''}
-          </span>
-        )}
-        <span className="ml-auto flex items-center gap-2 text-sm font-mono" aria-label={`Time remaining ${formatTime(timeRemaining)}`}>
-          <Clock className="h-4 w-4" aria-hidden /> {formatTime(timeRemaining)}
+      <header className="liquid-glass-bar sticky top-0 z-10 flex items-center gap-3 border-b px-4 py-3">
+        <span className="hidden text-sm font-semibold tracking-tight lg:inline">
+          RECRUIT<span className="text-link">.AI</span>
         </span>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => confirm('End the interview now?') && endInterview()}>
-          End interview
+        {driveName && (
+          <span className="hidden max-w-[16rem] truncate border-l border-border pl-3 text-sm text-muted-foreground lg:inline">{driveName}</span>
+        )}
+        <Badge variant="secondary" className={cn('lg:ml-3', roundInfo.badge)}>{roundInfo.name}</Badge>
+
+        {/* Question progress: one segment per question */}
+        {!CLOSING_PHASES.has(phase) && (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="whitespace-nowrap text-sm text-muted-foreground">
+              <span className="hidden sm:inline">Question </span>
+              <span className="font-mono tabular-nums text-foreground">{Math.min(questionNo, totalQuestions || questionNo)}</span>
+              {totalQuestions ? <> of <span className="font-mono tabular-nums">{totalQuestions}</span></> : null}
+            </span>
+            {totalQuestions > 0 && (
+              <span className="hidden gap-1 md:flex" aria-hidden>
+                {Array.from({ length: totalQuestions }, (_, i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      'h-1 w-5 rounded-full transition-colors duration-300',
+                      i < questionNo - 1 ? 'bg-primary' : i === questionNo - 1 ? 'bg-foreground' : 'bg-muted',
+                    )}
+                  />
+                ))}
+              </span>
+            )}
+          </div>
+        )}
+
+        <span
+          className={cn(
+            'ml-auto flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-mono tabular-nums transition-colors duration-300',
+            timeRemaining <= 30
+              ? 'bg-destructive-subtle border-destructive/30'
+              : timeRemaining <= 60
+                ? 'bg-warning-subtle border-warning/30'
+                : 'border-border bg-card text-foreground',
+          )}
+          aria-label={`Time remaining ${formatTime(timeRemaining)}`}
+        >
+          <Clock className="h-3.5 w-3.5" aria-hidden /> {formatTime(timeRemaining)}
+        </span>
+        {/* An in-page dialog: a native confirm() blurs the window, which the
+            integrity checks would log against the candidate. */}
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setConfirmingEnd(true)}>
+          <span className="sm:hidden">End</span>
+          <span className="hidden sm:inline">End interview</span>
         </Button>
       </header>
-      <div className="h-1 bg-muted" aria-hidden>
-        <div className="h-full bg-primary transition-[width]" style={{ width: `${((totalTime - timeRemaining) / totalTime) * 100}%` }} />
-      </div>
       <p className="sr-only" aria-live="polite">
         {timeRemaining === 60 ? 'One minute remaining' : timeRemaining === 30 ? '30 seconds remaining' : ''}
       </p>
 
-      <main className="flex-1 grid gap-4 p-4 lg:grid-cols-2 min-h-0">
-        {/* Left: the conversation */}
-        <section className="order-2 lg:order-1 flex flex-col min-h-0 rounded-2xl border border-border/60 bg-card">
-          <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3">
-            <h2 className="text-sm font-semibold">Conversation</h2>
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={replay} aria-label="Replay question">
-              <Volume2 className={cn('h-4 w-4 mr-1.5', aiSpeaking && 'text-primary')} aria-hidden /> Replay
-            </Button>
-          </div>
-          <ol className="flex-1 overflow-y-auto space-y-4 px-5 py-4 text-sm" aria-label="Conversation transcript" aria-live="polite">
-            {messages.map((m, i) => (
-              <li key={i} className={cn('flex', m.role === 'user' && 'justify-end')}>
-                <div
+      <main className="flex-1 grid gap-4 p-4 min-h-0 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Stage: the interviewer, the question it is asking, and your answer */}
+        <section aria-label="Interviewer" className="flex min-h-[80vh] flex-col items-center overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--highlight)] lg:min-h-0">
+          <div className="flex w-full flex-1 min-h-0 flex-col items-center justify-center px-6 pt-6">
+            <AiOrb state={orbState} getLevel={orbLevel} className="aspect-square w-[min(24rem,78vw,44vh)]" />
+            <p className="flex items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-1 text-xs text-muted-foreground" aria-live="polite">
+              {orbState === 'thinking' ? (
+                <Dots />
+              ) : (
+                <span
+                  aria-hidden
                   className={cn(
-                    'max-w-[85%] rounded-2xl px-4 py-3 leading-relaxed',
-                    m.role === 'ai' ? 'bg-muted rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
+                    'size-1.5 rounded-full',
+                    orbState === 'listening' ? 'bg-success animate-pulse motion-reduce:animate-none' : orbState === 'speaking' ? 'bg-foreground' : 'bg-muted-foreground',
                   )}
+                />
+              )}
+              {orbState === 'speaking'
+                ? 'Interviewer is speaking'
+                : orbState === 'thinking'
+                  ? 'Thinking…'
+                  : phase === 'confirm_end'
+                    ? 'Waiting for your decision'
+                    : orbState === 'listening'
+                      ? 'Listening to you'
+                      : 'Type your answer'}
+            </p>
+            {lastQuestion && (
+              <div className="mt-6 max-w-2xl text-center">
+                {lastQuestion.phase === 'follow_up' && <p className="mb-2 text-xs text-muted-foreground">Follow-up</p>}
+                {/* Keyed on the text, so each new question eases in like a caption */}
+                <p
+                  key={lastQuestion.text}
+                  className="text-balance text-xl font-medium leading-snug text-foreground animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none sm:text-2xl"
                 >
-                  <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
-                    {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
-                  </span>
-                  {m.text}
-                </div>
-              </li>
-            ))}
-            {listening === 'transcribing' && (
-              <li className="flex justify-end">
-                <div className="rounded-2xl rounded-tr-md bg-primary/10 px-4 py-3 text-muted-foreground">Writing down your answer…</div>
-              </li>
+                  {lastQuestion.text}
+                </p>
+                <Button variant="ghost" size="sm" className="mt-3 text-muted-foreground" onClick={replay} aria-label="Replay question">
+                  <Volume2 className={cn('h-4 w-4', aiSpeaking && 'text-link')} aria-hidden /> Replay
+                </Button>
+              </div>
             )}
-            <li ref={chatEnd} aria-hidden />
-          </ol>
-          <div className="border-t border-border/60 p-4 space-y-2">
+          </div>
+
+          <div className="w-full max-w-2xl space-y-2 p-4 sm:p-6">
             {phase === 'confirm_end' && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="End the interview?">
+              <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="End the interview?">
                 <Button size="sm" onClick={endInterview} disabled={sending}>
                   Yes, end interview
                 </Button>
@@ -862,49 +919,34 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               disabled={sending || aiSpeaking || phase === 'confirm_end'}
             />
             <div className="flex items-center gap-2">
+              <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+                {!voiceSupported || voiceOff
+                  ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
+                  : orbState === 'speaking'
+                    ? 'You can answer when the question finishes.'
+                    : phase === 'confirm_end'
+                      ? 'Say yes or no, or use the buttons.'
+                      : 'Speak naturally. Your answer sends after a 4-second pause.'}
+              </p>
               {listening === 'hearing' && (
-                <Button variant="outline" size="sm" onClick={finishSegment}>
+                <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={finishSegment}>
                   I&apos;m done
                 </Button>
               )}
-              <Button className="ml-auto" size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
-                <Send className="h-4 w-4 mr-2" aria-hidden /> Send (Ctrl+Enter)
+              <Button className={cn('shrink-0', listening !== 'hearing' && 'ml-auto')} size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
+                <Send className="h-4 w-4" aria-hidden /> Send
+                <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 font-mono text-2xs opacity-80 md:inline">Ctrl ↵</kbd>
               </Button>
             </div>
           </div>
         </section>
 
-        {/* Right: the interviewer and you */}
-        <aside className="order-1 lg:order-2 flex flex-col gap-4 min-h-0">
-          <div className="relative flex flex-1 min-h-0 flex-col items-center justify-center rounded-2xl border border-border/60 bg-card px-6 py-6">
-            <AiOrb state={orbState} getLevel={orbLevel} />
-            <p className="mt-2 text-sm font-medium" aria-live="polite">
-              {orbState === 'speaking'
-                ? 'Interviewer is speaking'
-                : orbState === 'thinking'
-                  ? 'Thinking…'
-                  : phase === 'confirm_end'
-                    ? 'Waiting for your decision'
-                    : orbState === 'listening'
-                      ? 'Listening to you'
-                      : 'Type your answer'}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground text-center">
-              {!voiceSupported || voiceOff
-                ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
-                : orbState === 'speaking'
-                  ? 'Listen to the question. You can answer when it finishes.'
-                  : orbState === 'thinking'
-                    ? 'One moment.'
-                    : phase === 'confirm_end'
-                      ? 'Say yes or no, or use the buttons.'
-                      : 'Speak naturally. Your answer sends after a 4-second pause.'}
-            </p>
-          </div>
-          <div className="relative aspect-video w-full shrink-0 self-center overflow-hidden rounded-2xl border border-border/60 bg-muted lg:h-[32vh] lg:w-auto">
+        {/* Side: you on camera, and the full transcript */}
+        <aside className="flex flex-col gap-4 min-h-0">
+          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-border bg-muted">
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
             <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
-              <span className="h-2 w-2 rounded-full bg-rose" aria-hidden /> Live
+              <span className="h-2 w-2 rounded-full bg-destructive" aria-hidden /> Live
             </span>
             <div
               role="meter"
@@ -914,15 +956,69 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               aria-valuenow={0}
               className="absolute bottom-3 left-3 right-3 h-1.5 rounded-full bg-background/60 overflow-hidden"
             >
-              <div ref={meterRef} className="h-full bg-primary transition-[width] duration-75" style={{ width: 0 }} />
+              <div ref={meterRef} className="h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
             </div>
           </div>
           <p className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><Video className="h-3.5 w-3.5" aria-hidden /> Random camera photos</span>
             <span className="flex items-center gap-1.5"><MonitorUp className="h-3.5 w-3.5" aria-hidden /> Random screenshots</span>
           </p>
+
+          <section className="flex min-h-[18rem] flex-1 flex-col rounded-2xl border border-border bg-card shadow-[var(--highlight)] lg:min-h-0">
+            <h2 className="border-b border-border px-4 py-3 text-sm font-medium">Transcript</h2>
+            <ol className="flex-1 overflow-y-auto space-y-3 px-4 py-4 text-sm" aria-label="Conversation transcript" aria-live="polite">
+              {messages.map((m, i) => (
+                <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
+                  <div
+                    className={cn(
+                      'max-w-[90%] rounded-2xl px-3.5 py-2.5 leading-relaxed',
+                      m.role === 'ai' ? 'border border-border bg-secondary rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
+                    )}
+                  >
+                    <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
+                      {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
+                    </span>
+                    {m.text}
+                  </div>
+                </li>
+              ))}
+              {listening === 'transcribing' && (
+                <li className="flex justify-end">
+                  <div className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2.5 text-muted-foreground">
+                    <Dots /> Writing down your answer…
+                  </div>
+                </li>
+              )}
+              <li ref={chatEnd} aria-hidden />
+            </ol>
+          </section>
         </aside>
       </main>
+
+      <Dialog open={confirmingEnd} onOpenChange={setConfirmingEnd}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>End the interview now?</DialogTitle>
+            <DialogDescription>
+              Your answers so far are submitted to the hiring team. You can&apos;t come back to this interview afterwards.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Keep going</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setConfirmingEnd(false)
+                endInterview()
+              }}
+            >
+              End interview
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {blocked && (
         <div role="alertdialog" aria-modal="true" aria-labelledby="blocked-title" className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center p-4">
@@ -943,5 +1039,16 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         </div>
       )}
     </div>
+  )
+}
+
+/** Three dots that pulse in turn while the interviewer works. */
+function Dots() {
+  return (
+    <span className="flex gap-1" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="size-1.5 rounded-full bg-muted-foreground animate-dot-pulse" style={{ animationDelay: `${i * 160}ms` }} />
+      ))}
+    </span>
   )
 }

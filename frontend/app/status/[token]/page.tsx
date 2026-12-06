@@ -65,7 +65,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 p-4">
-        <Spinner className="h-8 w-8 text-primary" />
+        <Spinner className="h-8 w-8 text-link" />
         <p className="text-muted-foreground">Looking up your application…</p>
       </div>
     )
@@ -102,7 +102,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
       <header className="border-b border-border/50 bg-card/50 backdrop-blur-sm">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link href="/" className="text-lg font-extrabold tracking-tight">
-            RECRUIT<span className="text-primary">.</span>AI
+            RECRUIT<span className="text-link">.</span>AI
           </Link>
           {view.organisation_name && (
             <Badge variant="secondary" className="bg-primary/10 text-foreground border-primary/20">
@@ -178,7 +178,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
                         className={cn(
                           'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs',
                           done && 'border-emerald bg-emerald text-success-foreground',
-                          active && 'border-primary text-primary',
+                          active && 'border-primary text-link',
                           !done && !active && 'border-border text-muted-foreground',
                         )}
                       >

@@ -3,9 +3,12 @@
 import { useRef } from 'react'
 import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { ArrowUpRight, ChevronDown } from 'lucide-react'
 
 import { appleOut } from './motion'
+import { DotField } from './dot-field'
+
+const HEADLINE: { word: string; accent?: boolean }[] = [{ word: 'Hiring,' }, { word: 'rethought.', accent: true }]
 
 export function HeroSection() {
   const prefersReducedMotion = useReducedMotion()
@@ -28,32 +31,45 @@ export function HeroSection() {
       ref={sectionRef}
       className="relative h-screen flex flex-col justify-center items-center overflow-hidden bg-background"
     >
-      {/* Ambient wash behind the headline */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 ambient-glow opacity-70"
-      />
+      {/* Glyph terrain along the lower edges, fading out towards the copy */}
+      <DotField className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] w-full [mask-image:linear-gradient(to_top,black_35%,transparent)]" />
 
       <motion.div
         style={stage}
         className="relative w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center"
       >
-        {/* Main Title */}
-        <motion.h1
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 28, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 1, ease: appleOut }}
-          className="hero-title text-foreground mb-8"
+        <motion.p
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: appleOut }}
+          className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur"
         >
-          Hiring, <span className="text-gradient">rethought.</span>
-        </motion.h1>
+          <span aria-hidden className="size-1.5 rounded-[1px] bg-link" />
+          AI-assisted hiring for companies and teams of any size
+        </motion.p>
+
+        {/* Each word rises out of a soft blur, one after the other */}
+        <h1 className="hero-title text-foreground mb-6">
+          {HEADLINE.map(({ word, accent }, i) => (
+            <motion.span
+              key={word}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12, filter: 'blur(4px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              transition={{ duration: 0.6, delay: 0.1 + i * 0.06, ease: appleOut }}
+              className={accent ? 'inline-block text-muted-foreground' : 'inline-block'}
+            >
+              {word}
+              {i < HEADLINE.length - 1 && '\u00a0'}
+            </motion.span>
+          ))}
+        </h1>
 
         {/* Subtitle */}
         <motion.p
           initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.12, ease: appleOut }}
-          className="body-large text-muted-foreground text-balance mx-auto max-w-2xl mb-10"
+          className="body-large text-muted-foreground text-balance mx-auto max-w-xl mb-10"
         >
           Create drives. Interview candidates. Evaluate with evidence.
         </motion.p>
@@ -63,18 +79,18 @@ export function HeroSection() {
           initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.22, ease: appleOut }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"
+          className="flex flex-col sm:flex-row items-center justify-center gap-3"
         >
           <Link
             href="/auth/register"
-            className="press group inline-flex h-12 items-center justify-center rounded-lg bg-primary px-7 text-sm font-medium text-primary-foreground shadow-elevation-2 transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="press group inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-primary px-6 text-sm font-medium text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.22)] transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            Start Recruiting
-            <ArrowRight className="ml-1.5 h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            Start recruiting
+            <ArrowUpRight className="h-4 w-4 transition-transform duration-150 group-hover:-translate-y-px group-hover:translate-x-px" aria-hidden />
           </Link>
           <Link
             href="/#how-it-works"
-            className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="press inline-flex h-12 items-center rounded-xl border border-border bg-card/50 px-6 text-sm font-medium text-foreground backdrop-blur transition-colors duration-150 hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             See how it works
           </Link>

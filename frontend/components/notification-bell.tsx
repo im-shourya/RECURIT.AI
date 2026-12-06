@@ -120,7 +120,7 @@ export function NotificationBell({ className }: { className?: string }) {
 
         {loading && items.length === 0 ? (
           <div className="flex justify-center py-10">
-            <Spinner className="h-5 w-5 text-primary" />
+            <Spinner className="h-5 w-5 text-link" />
           </div>
         ) : items.length === 0 ? (
           <div className="px-4 py-10 text-center">
@@ -145,7 +145,7 @@ export function NotificationBell({ className }: { className?: string }) {
                       )}
                     >
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted">
-                        <Icon className="h-4 w-4 text-primary" />
+                        <Icon className="h-4 w-4 text-link" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">

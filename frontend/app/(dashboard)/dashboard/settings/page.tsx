@@ -205,7 +205,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <Spinner className="h-10 w-10 text-primary" />
+        <Spinner className="h-10 w-10 text-link" />
         <p className="text-muted-foreground animate-pulse">Loading settings...</p>
       </div>
     )
@@ -242,7 +242,7 @@ export default function SettingsPage() {
             <div className="flex items-center gap-6 pb-6 border-b border-border/50">
               <Avatar className="h-24 w-24">
                 <AvatarImage src={profile.logo_url} alt={profile.name} />
-                <AvatarFallback className="text-2xl font-bold bg-primary/10 text-primary">
+                <AvatarFallback className="text-2xl font-bold bg-primary/10 text-link">
                   {profile.name.charAt(0)}
                 </AvatarFallback>
               </Avatar>

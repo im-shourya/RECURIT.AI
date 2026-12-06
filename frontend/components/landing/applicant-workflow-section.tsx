@@ -62,7 +62,7 @@ export function ApplicantWorkflowSection() {
                 className="absolute flex items-center justify-center gap-6 p-8"
               >
                 <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-                  <ActiveIcon className="w-8 h-8 text-primary" />
+                  <ActiveIcon className="w-8 h-8 text-link" />
                 </div>
                 <div className="space-y-3 flex-1 min-w-[200px]">
                   <div className="h-3 w-3/4 bg-border/80 rounded-full" />
@@ -106,7 +106,7 @@ export function ApplicantWorkflowSection() {
         <div className="sm:hidden flex flex-col gap-8 w-full">
           {steps.map((step) => (
             <div key={`mobile-${step.id}`} className="panel flex items-start gap-4 p-5">
-              <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-primary/10 text-link flex items-center justify-center shrink-0">
                 <step.icon className="w-5 h-5" />
               </div>
               <div>

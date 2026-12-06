@@ -15,15 +15,15 @@ export default function GlobalError({
           /* This page replaces the root layout, so the app's stylesheet is
              not loaded; the theme tokens are repeated here. */
           :root {
-            --bg: #FBFBFD; --fg: #1D1D1F; --muted: #6E6E73; --ghost: rgb(29 29 31 / 0.06);
-            --primary: #0B7A75; --primary-hover: #096560; --on-primary: #FFFFFF;
-            --border: #D2D2D7; --hover: #EEEEF1;
+            --bg: #080A0F; --fg: #F4F4F5; --muted: #A1A1AA; --ghost: rgb(244 244 245 / 0.06);
+            --primary: #2868F6; --primary-hover: #1F5BE6; --on-primary: #FFFFFF;
+            --border: #222835; --hover: #171C26;
           }
-          @media (prefers-color-scheme: dark) {
+          @media (prefers-color-scheme: light) {
             :root {
-              --bg: #0B0B0C; --fg: #F5F5F7; --muted: #A1A1A6; --ghost: rgb(245 245 247 / 0.06);
-              --primary: #2BC4B4; --primary-hover: #4FD3C5; --on-primary: #04201E;
-              --border: #38383A; --hover: #2C2C2E;
+              --bg: #F7F8FA; --fg: #0B0D12; --muted: #5B5F6B; --ghost: rgb(11 13 18 / 0.06);
+              --primary: #2868F6; --primary-hover: #1F5BE6; --on-primary: #FFFFFF;
+              --border: #E3E6EC; --hover: #EEF0F4;
             }
           }
           * { box-sizing: border-box; margin: 0; padding: 0; }

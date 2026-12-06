@@ -70,7 +70,7 @@ export default function DrivesPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Spinner className="h-8 w-8 text-primary" />
+        <Spinner className="h-8 w-8 text-link" />
       </div>
     )
   }

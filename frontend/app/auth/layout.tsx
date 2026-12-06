@@ -39,7 +39,7 @@ export default function AuthLayout({
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <Link href="/" className="flex items-center gap-0.5">
             <span className="text-2xl font-extrabold tracking-tight">
-              RECRUIT<span className="text-primary">.</span>AI
+              RECRUIT<span className="text-link">.</span>AI
             </span>
           </Link>
 
@@ -63,7 +63,7 @@ export default function AuthLayout({
                   className="flex gap-4"
                 >
                   <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle">
-                    <fact.icon className="h-5 w-5 text-primary" aria-hidden="true" />
+                    <fact.icon className="h-5 w-5 text-link" aria-hidden="true" />
                   </span>
                   <span>
                     <span className="block font-semibold text-sm">{fact.title}</span>
@@ -89,7 +89,7 @@ export default function AuthLayout({
           <div className="lg:hidden mb-8 flex justify-center">
             <Link href="/" className="flex items-center gap-0.5">
               <span className="text-2xl font-extrabold tracking-tight">
-                RECRUIT<span className="text-primary">.</span>AI
+                RECRUIT<span className="text-link">.</span>AI
               </span>
             </Link>
           </div>

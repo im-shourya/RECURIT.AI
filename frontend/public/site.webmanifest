@@ -3,10 +3,18 @@
   "short_name": "RECRUIT.AI",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FBFBFD",
-  "theme_color": "#FBFBFD",
+  "background_color": "#080A0F",
+  "theme_color": "#080A0F",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

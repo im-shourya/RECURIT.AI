@@ -128,7 +128,7 @@ export default function ResetPasswordPage() {
           transition={{ type: 'spring', stiffness: 200, damping: 15 }}
           className="mx-auto bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mb-4"
         >
-          <KeyRound className="h-8 w-8 text-primary" />
+          <KeyRound className="h-8 w-8 text-link" />
         </motion.div>
         <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
         <p className="text-sm text-muted-foreground">
@@ -144,7 +144,7 @@ export default function ResetPasswordPage() {
       <div className="text-center">
         <Link
           href="/auth/login"
-          className="inline-flex items-center text-sm text-muted-foreground hover:text-primary transition-colors"
+          className="inline-flex items-center text-sm text-muted-foreground hover:text-link transition-colors"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to login

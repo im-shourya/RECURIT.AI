@@ -198,7 +198,7 @@ export default function TeamPage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Spinner className="h-8 w-8 text-primary" />
+          <Spinner className="h-8 w-8 text-link" />
         </div>
       ) : (
         <Card>
@@ -218,7 +218,7 @@ export default function TeamPage() {
                   <div className="flex items-center gap-2">
                     <p className="font-medium truncate">{m.name || m.email}</p>
                     {m.role === 'owner' && (
-                      <ShieldCheck className="h-4 w-4 text-primary" aria-label="Owner" />
+                      <ShieldCheck className="h-4 w-4 text-link" aria-label="Owner" />
                     )}
                   </div>
                   <p className="text-sm text-muted-foreground truncate">{m.email}</p>
