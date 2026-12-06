@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.2" baseProfile="tiny-ps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>RECRUIT.AI</title>
+  <defs>
+    <linearGradient id="r" x1="140" y1="100" x2="380" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F4F4F5"/>
+      <stop offset="1" stop-color="#A9C1FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0B0D12"/>
+  <g transform="translate(-16 -10)">
+    <path d="M168 128h108c48.6 0 88 39.4 88 88 0 38.8-25.2 71.7-60 83.2L372 404h-64l-62-96h-30v96h-48V128zm48 44v80h60c22 0 40-18 40-40s-18-40-40-40h-60z" fill="url(#r)"/>
+    <circle cx="354" cy="168" r="22" fill="#2868F6"/>
+  </g>
+</svg>

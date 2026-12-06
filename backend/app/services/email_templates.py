@@ -13,8 +13,8 @@ Email HTML is not web HTML. The constraints driving the markup here:
   - a plain-text alternative accompanies every message, because text/html-only
     mail is a strong spam signal
 
-Colours mirror the product's Apple-leaning palette from globals.css so mail and
-app look like one product.
+Colours are the product's brand tokens from globals.css (obsidian, Electric
+Cobalt, Signal Lime) so mail and app look like one product.
 """
 
 from __future__ import annotations
@@ -28,24 +28,27 @@ settings = get_settings()
 # ── Palette (kept in step with frontend/app/globals.css) ──
 # Light values are inlined; the dark ones only apply through the
 # prefers-color-scheme block, in the clients that honour it.
-BG = "#F5F5F7"
+BG = "#F7F8FA"
 CARD = "#FFFFFF"
-TEXT = "#1D1D1F"
-MUTED = "#6E6E73"
-PRIMARY = "#0B7A75"          # lagoon
+SURFACE = "#F1F3F7"          # the tinted panel behind detail rows
+TEXT = "#0B0D12"
+MUTED = "#5B5F6B"
+PRIMARY = "#2868F6"          # Electric Cobalt; 4.8:1 under white text
 PRIMARY_FOREGROUND = "#FFFFFF"
-BORDER = "#D2D2D7"
-SUCCESS = "#1A7F37"
+LINK = "#2459D8"             # cobalt lifted for text on white
+BORDER = "#E3E6EC"
+SUCCESS = "#4D7C0F"          # lime, dark enough to read on white
 
-DARK_BG = "#0B0B0C"
-DARK_CARD = "#1C1C1E"
-DARK_SURFACE = "#2C2C2E"
-DARK_TEXT = "#F5F5F7"
-DARK_MUTED = "#A1A1A6"
-DARK_PRIMARY = "#2BC4B4"
-DARK_PRIMARY_FOREGROUND = "#04201E"
-DARK_BORDER = "#38383A"
-DARK_SUCCESS = "#30D158"
+DARK_BG = "#080A0F"
+DARK_CARD = "#11151D"
+DARK_SURFACE = "#171C26"
+DARK_TEXT = "#F4F4F5"
+DARK_MUTED = "#A1A1AA"
+DARK_PRIMARY = "#2868F6"
+DARK_PRIMARY_FOREGROUND = "#FFFFFF"
+DARK_LINK = "#5B8DFF"
+DARK_BORDER = "#222835"
+DARK_SUCCESS = "#A3E635"     # Signal Lime
 
 FONT = (
     "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,"
@@ -73,11 +76,11 @@ def _button(label: str, href: str) -> str:
     return f"""
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0;">
       <tr>
-        <td class="btn" align="center" bgcolor="{PRIMARY}" style="background:{PRIMARY};border-radius:980px;">
+        <td class="btn" align="center" bgcolor="{PRIMARY}" style="background:{PRIMARY};border-radius:12px;">
           <a class="btn-a" href="{escape(href, quote=True)}"
-             style="display:inline-block;padding:14px 30px;font-family:{FONT};
+             style="display:inline-block;padding:14px 28px;font-family:{FONT};
                     font-size:15px;font-weight:600;color:{PRIMARY_FOREGROUND};text-decoration:none;
-                    border-radius:980px;">{escape(label)}</a>
+                    border-radius:12px;">{escape(label)} &rarr;</a>
         </td>
       </tr>
     </table>"""
@@ -90,18 +93,19 @@ def _detail_rows(details: list[tuple[str, str]]) -> str:
     rows = "".join(
         f"""
         <tr>
-          <td class="bd m" style="padding:10px 0;border-bottom:1px solid {BORDER};
+          <td class="bd m" style="padding:11px 16px;{'border-top:1px solid ' + BORDER + ';' if i else ''}
                      font-family:{FONT};font-size:13px;color:{MUTED};
                      width:40%;vertical-align:top;">{escape(label)}</td>
-          <td class="bd t" style="padding:10px 0;border-bottom:1px solid {BORDER};
+          <td class="bd t" style="padding:11px 16px;{'border-top:1px solid ' + BORDER + ';' if i else ''}
                      font-family:{FONT};font-size:14px;color:{TEXT};
                      font-weight:600;vertical-align:top;">{escape(value)}</td>
         </tr>"""
-        for label, value in details
+        for i, (label, value) in enumerate(details)
     )
     return f"""
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-           style="margin:8px 0 4px;border-collapse:collapse;">{rows}</table>"""
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sub"
+           style="margin:20px 0 14px;border-collapse:separate;background:{SURFACE};
+                  border:1px solid {BORDER};border-radius:12px;">{rows}</table>"""
 
 
 def _layout(
@@ -126,7 +130,7 @@ def _layout(
           {escape(fallback_note)}
         </p>
         <p style="margin:0 0 8px;font-family:{FONT};font-size:12px;line-height:1.6;word-break:break-all;">
-          <a class="lnk" href="{escape(cta_url, quote=True)}" style="color:{PRIMARY};text-decoration:underline;">{escape(cta_url)}</a>
+          <a class="lnk" href="{escape(cta_url, quote=True)}" style="color:{LINK};text-decoration:underline;">{escape(cta_url)}</a>
         </p>"""
 
     return f"""<!DOCTYPE html>
@@ -152,10 +156,10 @@ def _layout(
     .m {{ color:{DARK_MUTED} !important; }}
     .bd {{ border-color:{DARK_BORDER} !important; }}
     .sub {{ background:{DARK_SURFACE} !important; border-color:{DARK_BORDER} !important; color:{DARK_TEXT} !important; }}
-    .lnk {{ color:{DARK_PRIMARY} !important; }}
+    .lnk {{ color:{DARK_LINK} !important; }}
     .btn {{ background:{DARK_PRIMARY} !important; }}
     .btn-a {{ color:{DARK_PRIMARY_FOREGROUND} !important; }}
-    .ok {{ color:{DARK_SUCCESS} !important; border-color:rgba(48,209,88,0.35) !important; }}
+    .ok {{ color:{DARK_SUCCESS} !important; background:rgba(163,230,53,0.12) !important; border-color:rgba(163,230,53,0.35) !important; }}
   }}
 </style>
 </head>
@@ -177,17 +181,26 @@ def _layout(
           <tr>
             <td align="center" style="padding:0 0 22px;">
               <a href="{escape(b['app_url'], quote=True)}" style="text-decoration:none;">
-                <img src="{escape(b['logo_url'], quote=True)}" width="40" height="40" alt="RECRUIT.AI"
-                     style="display:block;border:0;border-radius:9px;margin:0 auto 10px;">
-                <span class="t" style="font-family:{FONT};font-size:15px;font-weight:700;
-                             letter-spacing:-0.2px;color:{TEXT};">RECRUIT<span class="lnk" style="color:{PRIMARY};">.</span>AI</span>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="padding-right:10px;vertical-align:middle;">
+                      <img src="{escape(b['logo_url'], quote=True)}" width="36" height="36" alt=""
+                           style="display:block;border:0;border-radius:9px;">
+                    </td>
+                    <td style="vertical-align:middle;">
+                      <span class="t" style="font-family:{FONT};font-size:18px;font-weight:700;
+                                   letter-spacing:-0.3px;color:{TEXT};">RECRUIT<span class="lnk" style="color:{LINK};">.AI</span></span>
+                    </td>
+                  </tr>
+                </table>
               </a>
             </td>
           </tr>
 
           <!-- Card -->
           <tr>
-            <td class="card" style="background:{CARD};border:1px solid {BORDER};border-radius:14px;">
+            <td class="card" style="background:{CARD};border:1px solid {BORDER};border-radius:16px;
+                                    box-shadow:0 1px 2px rgba(11,13,18,0.06),0 12px 32px -12px rgba(11,13,18,0.14);">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="pad" style="padding:38px 40px 34px;">
@@ -209,12 +222,22 @@ def _layout(
           <!-- Footer -->
           <tr>
             <td class="pad" style="padding:26px 24px 8px;" align="center">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 10px;">
+                <tr>
+                  <td style="padding-right:6px;vertical-align:middle;">
+                    <img src="{escape(b['logo_url'], quote=True)}" width="16" height="16" alt=""
+                         style="display:block;border:0;border-radius:4px;">
+                  </td>
+                  <td class="m" style="vertical-align:middle;font-family:{FONT};font-size:12px;color:{MUTED};">
+                    Sent by <a class="m" href="{escape(b['app_url'], quote=True)}" style="color:{MUTED};text-decoration:underline;">RECRUIT.AI</a>
+                  </td>
+                </tr>
+              </table>
               <p class="m" style="margin:0 0 10px;font-family:{FONT};font-size:12px;
                         line-height:1.7;color:{MUTED};">
-                Sent by <a class="m" href="{escape(b['app_url'], quote=True)}" style="color:{MUTED};text-decoration:underline;">RECRUIT.AI</a>,
-                an AI-powered recruitment platform.<br>
+                AI-assisted hiring for companies and teams of any size.<br>
                 Questions? Reach us at
-                <a class="lnk" href="mailto:{escape(b['support_email'], quote=True)}" style="color:{PRIMARY};text-decoration:none;">{escape(b['support_email'])}</a>.
+                <a class="lnk" href="mailto:{escape(b['support_email'], quote=True)}" style="color:{LINK};text-decoration:none;">{escape(b['support_email'])}</a>.
               </p>
               <p class="m" style="margin:0 0 10px;font-family:{FONT};font-size:12px;color:{MUTED};">
                 <a class="m" href="{escape(b['app_url'], quote=True)}/privacy" style="color:{MUTED};text-decoration:underline;">Privacy</a>
@@ -224,7 +247,7 @@ def _layout(
                 <a class="m" href="{escape(b['app_url'], quote=True)}/cookies" style="color:{MUTED};text-decoration:underline;">Cookies</a>
               </p>
               <p class="m" style="margin:0;font-family:{FONT};font-size:11px;line-height:1.7;color:{MUTED};">
-                This is a transactional message about an application you submitted,
+                This is a service message about your RECRUIT.AI application or account,
                 so there is no subscription to cancel.<br>
                 &copy; 2026 Shourya Parashar. RECRUIT.AI. All rights reserved.
               </p>
@@ -245,10 +268,10 @@ def _text(lines: list[str]) -> str:
     footer = [
         "",
         "—",
-        "Sent by RECRUIT.AI, an AI-powered recruitment platform.",
+        "Sent by RECRUIT.AI, AI-assisted hiring for companies and teams of any size.",
         f"Questions? {b['support_email']}",
         f"Privacy: {b['app_url']}/privacy | Terms: {b['app_url']}/terms",
-        "This is a transactional message about an application you submitted.",
+        "This is a service message about your RECRUIT.AI application or account.",
     ]
     return "\n".join([ln for ln in lines] + footer)
 
@@ -310,8 +333,8 @@ def task_assigned(
     body = _detail_rows([("Role", drive_name), ("Submit by", deadline)])
     if task_description:
         body += (
-            f'<div class="sub" style="margin:18px 0 4px;padding:16px 18px;background:{BG};'
-            f'border:1px solid {BORDER};border-radius:10px;font-family:{FONT};'
+            f'<div class="sub" style="margin:4px 0 14px;padding:16px 18px;background:{SURFACE};'
+            f'border:1px solid {BORDER};border-radius:12px;font-family:{FONT};'
             f'font-size:14px;line-height:1.65;color:{TEXT};white-space:pre-wrap;">'
             f"{escape(task_description)}</div>"
         )
@@ -381,7 +404,7 @@ def decision_result(
         closing = "The team will be in touch shortly with next steps."
         badge = (
             f'<div class="ok" style="display:inline-block;margin:0 0 6px;padding:6px 14px;'
-            f'background:rgba(26,127,55,0.10);border:1px solid rgba(26,127,55,0.3);'
+            f'background:rgba(77,124,15,0.10);border:1px solid rgba(77,124,15,0.3);'
             f'border-radius:980px;font-family:{FONT};font-size:12px;font-weight:600;'
             f'color:{SUCCESS};">Selected</div>'
         )
