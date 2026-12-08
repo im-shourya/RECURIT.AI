@@ -299,7 +299,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                 </div>
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Clock className="h-4 w-4" />
-                  <span>5 min AI interview</span>
+                  <span>Up to 30 min AI interview</span>
                 </div>
               </div>
             </CardContent>

@@ -10,8 +10,8 @@ import { Reveal, appleOut } from './motion'
 const capabilities = [
   {
     id: '01',
-    title: 'Recorded Interviews',
-    description: 'Candidates answer a structured interview in the browser while their camera records. You watch the recording and read the transcript.',
+    title: 'AI Interviews',
+    description: 'Candidates answer a structured interview in the browser with their camera on. You read the transcript, the scores and the reasons behind them.',
     icon: Video,
     span: 'lg:col-span-2',
     visual: 'interview',

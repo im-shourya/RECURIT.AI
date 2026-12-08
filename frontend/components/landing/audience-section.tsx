@@ -14,7 +14,7 @@ const SIDES = [
       'Create a drive with the role, task and deadline.',
       'Share one link or QR code.',
       'Review the work and invite the strongest to interview.',
-      'Watch recordings, read transcripts and make the call.',
+      'Read transcripts and scores, then make the call.',
     ],
   },
   {
@@ -25,7 +25,7 @@ const SIDES = [
     steps: [
       'Open the link. No account needed.',
       'Upload the task or share a repository before the deadline.',
-      'If invited, answer a recorded interview in the browser.',
+      'If invited, take an AI interview in the browser.',
       'Hear back by email and follow progress on a private status page.',
     ],
   },

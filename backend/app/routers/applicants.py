@@ -626,7 +626,7 @@ async def upload_submission_file(
 
 
 # The privacy notice an applicant accepted; bump when the policy changes.
-PRIVACY_NOTICE_VERSION = "2026-12-05"
+PRIVACY_NOTICE_VERSION = "2026-12-08"
 
 
 def _grievance_email() -> str:
