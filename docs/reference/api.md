@@ -10,7 +10,7 @@ OpenAPI docs at <http://localhost:8000/docs> (not served when
 
 **Base URL.** All endpoints are under `/api`. Browsers call `/api/*` on the
 frontend's own origin, and Next.js forwards the call to the API (see
-[ARCHITECTURE.md](ARCHITECTURE.md#sessions)). Other clients can call the API
+[Architecture](../explanation/architecture.md#sessions)). Other clients can call the API
 directly.
 
 **Format.** JSON in and out, unless noted as multipart (file uploads). Dates
@@ -118,7 +118,7 @@ endpoints. They are listed with each endpoint as *requests per window*.
 | Method | Path | Access | Body → Response | Limit |
 |:--|:--|:--|:--|:--|
 | GET | `/apply/{link_token}` | Token | → public drive details for the apply form | 120/hour |
-| POST | `/apply/{link_token}` | Token | multipart: `payload` (JSON `{name, email, confirm_age: true, reg_no?, skills?, primary_domain?, github_url?}`; `confirm_age` must be `true`, else `422`) and `resume` (PDF or .docx, up to 5MB) → `201` | 10/hour |
+| POST | `/apply/{link_token}` | Token | multipart: `payload` (JSON `{name, email, confirm_age: true, github_url, linkedin_url, website_url?, reg_no?, skills?, primary_domain?}`; `confirm_age` must be `true`, else `422`) and `resume` (PDF or .docx, up to 5MB) → `201` | 10/hour |
 | POST | `/submit/{submit_token}` | Token | `{file_url?, github_url?, description?}` → `201` submission | 10/hour |
 | POST | `/submit/{submit_token}/upload` | Token | multipart `file` (pdf, zip, doc, docx, png, jpg, txt, md; up to 10MB) → `{file_url, filename}` | 10/hour |
 | GET | `/status/{submit_token}` | Token | → the candidate's own status, deadlines and `grievance_email` | 120/hour |
@@ -206,11 +206,11 @@ falls back (fixed questions, completion score, typed answers).
 
 Errors: `401` wrong or missing key, `503` service has no key outside
 development, `413` file too large, `422` invalid input. Full field list:
-[ai-ml/interview-ai/README.md](../ai-ml/interview-ai/README.md#api-v1).
+[ai-ml/interview-ai/README.md](../../ai-ml/interview-ai/README.md#api-v1).
 
 ### Git analyzer (`ai-ml/git-analyzer`)
 
 The backend uses `POST /api/analyze-repo`, `GET /api/status/{repo_id}` and
 `GET /api/analysis/{repo_id}`. The service also offers `/api/ask`,
 `/api/compare`, `/api/code-quality/{repo_id}`, `/ws/analysis/{repo_id}` and
-`/api/health`; see [ai-ml/git-analyzer/README.md](../ai-ml/git-analyzer/README.md).
+`/api/health`; see [ai-ml/git-analyzer/README.md](../../ai-ml/git-analyzer/README.md).

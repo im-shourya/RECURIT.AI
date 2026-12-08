@@ -12,7 +12,7 @@ Security problems are reported privately; see [SECURITY.md](SECURITY.md).
 
 ## Setting up
 
-Follow [Getting started](README.md#getting-started) in the README. You need
+Follow the [quick start](README.md#quick-start). You need
 Node.js 20.9+, Python 3.13 and MongoDB (Docker works).
 
 ## Workflow
@@ -62,6 +62,9 @@ npm ci
 npm run lint
 npm test
 npm run build      # also type-checks
+
+# Links in the docs, from the repository root
+python3 .github/scripts/check_links.py
 ```
 
 Each AI service has its own tests and README:
@@ -73,6 +76,14 @@ AI and ML code belongs in `ai-ml/`, never in `backend/`: the backend only calls
 the services through `backend/app/integrations/` (see
 [ai-ml/README.md](ai-ml/README.md)).
 
+What the tests don't cover:
+
+- The backend tests use an in-memory MongoDB that does not enforce unique
+  indexes.
+- S3, Resend, Gemini, Groq and GitHub are faked. Try them with real accounts
+  before a release.
+- There are no browser end-to-end tests yet.
+
 ## Code standards
 
 - **Less code is better.** Reuse what exists before adding a helper,
@@ -82,11 +93,12 @@ the services through `backend/app/integrations/` (see
 - **Security:** validate input at the API boundary, scope every query to the
   caller's organisation, and check roles in the API, not only the interface.
   Never commit secrets or `.env` files; add new settings to the matching
-  `.env.example` and to [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
+  `.env.example` and to [the environment reference](docs/reference/environment.md).
 - **Comments** explain why, not what.
 - **Dependencies:** pin exact versions in `requirements*.txt`, and check the
   licence is compatible with [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
   before adding one.
-- **Docs:** update the README or `docs/` in the same pull request when
+- **Docs:** follow the [writing rules](docs/README.md#writing-rules). Update the
+  README or `docs/` in the same pull request when
   behaviour, configuration or endpoints change. Add user-facing changes to
   `CHANGELOG.md` under `[Unreleased]`.
