@@ -6,6 +6,24 @@ All notable changes to RECRUIT.AI are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-08
+
+### Changed
+
+- **Documentation reorganised.** A shorter README, guides for recruiters and
+  candidates, and `docs/` sorted into guides, how-to, reference and
+  explanation. CI now checks links between documents, and issues have
+  templates.
+
+### Fixed
+
+- **Public pages match what the product does.** Interview invitations can be
+  automatic when the recruiter chooses; nobody is selected or rejected
+  automatically. The interview needs a camera and takes up to 30 minutes, and
+  there is no video recording.
+- Deleting a drive now also deletes the emails queued for or sent to its
+  candidates.
+
 ## [1.5.0] - 2026-12-07
 
 ### Added
