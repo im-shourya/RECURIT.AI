@@ -115,13 +115,9 @@ the request's `X-Request-ID`.
 
 ## Data
 
-MongoDB has no migrations. Document shape is defined in
-`backend/app/models/documents.py`, and indexes are created when the app
-starts. Adding a field is a code change; renaming or removing one needs a
-backfill, because old documents keep the old key.
+[The database page](../reference/database.md) lists every collection and field.
+In short:
 
-- **Collections:** `organisations`, `users`, `drives`, `applicants`,
-  `password_reset_tokens`, `audit_log`, `email_outbox`, `notifications`.
 - An **applicant** embeds its submission, résumé summary, interview and email
   log.
 - A **user** document is one person's membership of one organisation, unique
@@ -130,7 +126,7 @@ backfill, because old documents keep the old key.
   organisation query filters on the caller's `org_id`.
 - **Retention:** audit entries expire after 730 days and notifications after 90
   days (TTL indexes). Résumé files are deleted 90 days after their drive
-  closes.
+  closes, and interview photos after 60 days.
 - **Deletes** cascade in `backend/app/services/cascade.py`, which also removes
   stored files. `cascade.count_orphans()` reports anything a delete missed.
 
@@ -161,8 +157,8 @@ skipped.
 - **Questions:** ten per candidate, written for the role and the candidate by
   Gemini, with Groq as the fallback, or a fixed set if neither is configured.
   A vague answer can get one short follow-up (at most three per interview).
-- **Scoring:** each answer gets an advisory score with reasons. A person makes
-  every decision.
+- **Scoring:** the AI scores each round and gives its reasons. A person makes
+  every decision. See [How AI scoring works](ai-scoring.md).
 - **Voice:** questions are spoken (Gemini TTS, or self-hosted Kokoro) and
   spoken answers are transcribed (Groq Whisper, or self-hosted
   faster-whisper). An answer is sent after a pause in speech. Typing always
@@ -186,7 +182,8 @@ every `OUTBOX_SWEEP_INTERVAL_SECONDS` (60 by default) and:
 - closes drives whose deadline has passed,
 - starts and polls git analyzer jobs,
 - runs fit screens that are still pending,
-- parses résumés that are still pending, and deletes expired résumé files.
+- parses résumés that are still pending, and deletes expired résumé files and
+  interview photos.
 
 FastAPI background tasks handle work that follows a single request, such as
 parsing a résumé or screening a fresh submission.
@@ -218,7 +215,7 @@ Recipient addresses are masked in logs.
 
 ## AI/ML services
 
-All AI and ML code lives in `ai-ml/`; see [ai-ml/README.md](../ai-ml/README.md).
+All AI and ML code lives in `ai-ml/`; see [ai-ml/README.md](../../ai-ml/README.md).
 
 **Boundaries.** The backend owns data, identity and decisions; it never holds
 a model key, prompt or ML package. The AI services own prompts, model calls,
@@ -230,7 +227,7 @@ résumé facts, never a name or email.
 **Communication.** `backend/app/integrations/interview_ai.py` and
 `git_analyzer.py` call the services over HTTPS with `X-Api-Key` and the
 current `X-Request-ID`. The contracts are versioned (`/v1/...` for interview AI)
-and listed in [API.md](API.md#internal-ai-services). The services fail closed:
+and listed in [the API reference](../reference/api.md#internal-ai-services). The services fail closed:
 without a key they refuse calls unless `ENVIRONMENT` is `development`.
 
 **When a service is down.** Every client call returns `None` on a refused
@@ -268,7 +265,7 @@ flowchart TB
 `render.yaml` defines the three Render services and Redis. Each has its own
 root directory and build filter, so a change in one folder rebuilds only that
 service. Vercel builds the frontend on every push unless its "skip deployments
-when the root directory is unchanged" project setting is turned on. Step-by-step setup is in [DEPLOYMENT.md](DEPLOYMENT.md).
+when the root directory is unchanged" project setting is turned on. Step-by-step setup is in [Deploy](../how-to/deploy.md).
 
 ## Security
 
@@ -296,9 +293,6 @@ when the root directory is unchanged" project setting is turned on. Step-by-step
 
 ## Design system
 
-The interface uses one accent colour (a deep teal) on neutral surfaces, with
-every text pair meeting WCAG AA in light and dark themes. Tokens live in
-`frontend/app/globals.css`. The system font comes first, so Apple devices use
-SF Pro; other platforms get Inter. Motion respects `prefers-reduced-motion`,
-and the landing page's scroll animation drops to a still frame on reduced
-motion, Save-Data or low-end devices.
+The interface uses a cobalt blue accent on light or near-black surfaces, set
+in Geist and Geist Mono. `frontend/app/globals.css` holds every colour and
+size. Motion respects the visitor's reduced-motion setting.

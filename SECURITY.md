@@ -39,7 +39,7 @@ Reports are especially welcome for:
 ## How the application protects data
 
 A summary for reviewers. Details are in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#security).
+[the architecture page](docs/explanation/architecture.md#security).
 
 - **Secrets** are read from environment variables only. `.env` files are
   ignored by git, and the API refuses to start in production with a weak or

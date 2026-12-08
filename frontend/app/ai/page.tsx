@@ -11,9 +11,13 @@ export default function AiPage() {
     <LegalPage title="How AI is used">
       <Section title="A person decides">
         <p>
-          AI helps the organisation read applications and run a first interview. It never accepts or
-          rejects anyone. Every invitation and every decision is made by a person, who sees the
-          transcript and the evidence behind any score.
+          AI helps the organisation read applications and run a first interview. Nobody is selected or
+          rejected automatically: a person at the organisation makes that decision, and can read the
+          transcript and the reasons behind any score.
+        </p>
+        <p>
+          Interview invitations can be automatic. If the recruiter chooses, AI invites candidates whose
+          work looks like a good fit. Anyone it does not invite waits for a person to review them.
         </p>
       </Section>
 
@@ -23,7 +27,7 @@ export default function AiPage() {
           <li>Writes interview questions for the role and your application, and sometimes one short follow-up.</li>
           <li>Speaks the questions and turns your spoken answers into text.</li>
           <li>Gives each interview section an advisory score with a short reason.</li>
-          <li>Suggests whether a submission fits the role. A suggestion never rejects anyone.</li>
+          <li>Suggests whether a submission fits the role. If the recruiter turns on automatic invitations, a good fit is invited to interview. Nobody is rejected.</li>
           <li>Summarises a GitHub repository you submit.</li>
           <li>Counts faces and phones in interview photos, on our own server, to flag possible integrity issues for a person to review.</li>
         </ul>
@@ -56,8 +60,8 @@ export default function AiPage() {
 
       <Section title="Your choice">
         <p>
-          You can take the interview without camera or microphone and type your answers. You can delete
-          your application at any time from your status link.
+          The interview needs a camera, a microphone and screen sharing. You can speak or type your
+          answers. You can delete your application at any time from your status link.
         </p>
       </Section>
     </LegalPage>

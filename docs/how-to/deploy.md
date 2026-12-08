@@ -1,4 +1,7 @@
-# Deployment
+# Deploy RECRUIT.AI
+
+Use this to set up production for the first time, or to
+[roll back](#rolling-back) a bad release.
 
 Production runs from `main` on these hosts:
 
@@ -11,7 +14,7 @@ Production runs from `main` on these hosts:
 | Database | MongoDB Atlas | connection string in Render |
 
 Plus external services: an S3 bucket, Resend for email, and Gemini and/or Groq
-for AI. Every variable is described in [ENVIRONMENT.md](ENVIRONMENT.md).
+for AI. Every variable is described in [Environment variables](../reference/environment.md).
 
 Order: database → Render Blueprint (all three services) → frontend → webhooks
 and OAuth callbacks.
@@ -181,9 +184,9 @@ when both are set.
 
 | Workflow | Runs on | Does |
 |:--|:--|:--|
-| [`ci.yml`](../.github/workflows/ci.yml) | Pull requests and pushes to `main` | Backend tests (backend packages only), interview AI tests, git analyzer tests (Python 3.11), a contract test of the backend client against a running interview AI, and the frontend lint, unit tests and build. |
-| [`pr-title.yml`](../.github/workflows/pr-title.yml) | Pull requests | Checks the title is a Conventional Commit, blocks assistant attribution, and labels the release the merge will make. |
-| [`release.yml`](../.github/workflows/release.yml) | Pushes to `main` | Works out the SemVer bump from the commits since the last tag, then creates the tag and a GitHub release. |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Pull requests and pushes to `main` | Backend tests (backend packages only), interview AI tests, git analyzer tests (Python 3.11), a contract test of the backend client against a running interview AI, and the frontend lint, unit tests and build. |
+| [`pr-title.yml`](../../.github/workflows/pr-title.yml) | Pull requests | Checks the title is a Conventional Commit, blocks assistant attribution, and labels the release the merge will make. |
+| [`release.yml`](../../.github/workflows/release.yml) | Pushes to `main` | Works out the SemVer bump from the commits since the last tag, then creates the tag and a GitHub release. |
 
 The flow:
 

@@ -7,11 +7,11 @@ import { Reveal } from './motion'
 const FAQ = [
   {
     q: 'Does the AI decide who gets hired?',
-    a: 'No. AI helps you read applications and run a first interview, but it never accepts or rejects anyone. Every invitation and every decision is made by a person, who sees the transcript and the evidence behind any score.',
+    a: 'No. AI helps you read applications and run a first interview, but nobody is selected or rejected automatically. You can choose to have good fits invited to interview automatically; otherwise you invite each person yourself.',
   },
   {
     q: 'What happens in an AI interview?',
-    a: 'The AI writes questions for the role and the candidate’s application, speaks them, and turns the spoken answers into text. Each section gets an advisory score with a short reason, and you can watch the recording and read the transcript.',
+    a: 'The AI writes questions for the role and the candidate’s application, speaks them, and turns the spoken answers into text. Each section gets an advisory score with a short reason, and you can read the full transcript.',
   },
   {
     q: 'Do candidates need an account?',

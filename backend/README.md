@@ -91,18 +91,18 @@ talks to the AI services:
 
 The service contract is documented in
 [`ai-ml/interview-ai/README.md`](../ai-ml/interview-ai/README.md#api-v1) and
-[`docs/API.md`](../docs/API.md#internal-ai-services).
+[the API reference](../docs/reference/api.md#internal-ai-services).
 
 ## Configuration
 
 Copy `.env.example`; every setting is listed with its default in
-[`docs/ENVIRONMENT.md`](../docs/ENVIRONMENT.md#backend-backendenv). In
+[Environment variables](../docs/reference/environment.md#backend-backendenv). In
 production the API refuses to start with a weak `SECRET_KEY`, without
 `REDIS_URL`, with a local `APP_URL`, or with `*` in `CORS_ALLOWED_ORIGINS`.
 
 ## API
 
-All endpoints are under `/api`; see [`docs/API.md`](../docs/API.md).
+All endpoints are under `/api`; see [the API reference](../docs/reference/api.md).
 `GET /health` checks MongoDB and is the Render health check.
 
 ## Tests
@@ -123,4 +123,4 @@ AI process when `CONTRACT_INTERVIEW_AI_URL` is set (CI does this).
 `pip install -r requirements.txt`, start
 `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/health`. It
 rebuilds only when files under `backend/` change. Full steps:
-[`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md).
+[Deploy](../docs/how-to/deploy.md).

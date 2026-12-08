@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 // Fixed, not generated: the date tells readers when the text last changed.
-export const LEGAL_UPDATED = '5 December 2026'
+export const LEGAL_UPDATED = '8 December 2026'
 
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
   return (

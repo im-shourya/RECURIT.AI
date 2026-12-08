@@ -63,15 +63,16 @@ export default function PrivacyPage() {
       <Section title="3. Consent">
         <p>
           When you apply you confirm you are 18 or older and that you have read this policy. Before an
-          interview you choose whether to turn on your camera and microphone; you can take the interview
-          without them. We record what you agreed to and when.
+          interview we ask you to agree to camera photos, screen sharing, and AI transcription and scoring.
+          The interview cannot start without them. We record what you agreed to and when.
         </p>
       </Section>
 
       <Section title="4. AI and automated processing">
         <p>
           AI writes interview questions, transcribes spoken answers, and gives advisory scores and a fit
-          suggestion. A person at the organisation makes every decision. There is no emotion detection and
+          suggestion. If the recruiter chooses, a good fit is invited to interview automatically. Nobody is
+          selected or rejected automatically: a person makes that decision. There is no emotion detection and
           no face recognition: photos are only checked for how many faces and phones they show. See{' '}
           <Link href="/ai" className="underline">How AI is used</Link>.
         </p>
