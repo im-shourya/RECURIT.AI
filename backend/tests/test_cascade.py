@@ -74,6 +74,21 @@ async def test_deleting_a_drive_leaves_other_drives_alone(org, drive, applicant)
     assert await Applicant.get(survivor.id) is not None
 
 
+async def test_deleting_a_drive_removes_its_candidates_mail_only(org, drive, applicant):
+    from app.models.documents import EmailLogEntry, EmailOutbox, EmailType
+
+    kept = await _applicant_for(await _drive_for(org, "kept-drive"), "kept@example.com")
+    for person in (applicant, kept):
+        entry = EmailLogEntry(type=EmailType.APPLIED)
+        person.email_logs = [entry]
+        await person.save()
+        await EmailOutbox(id=entry.outbox_id, org_id=org.id, to_email=person.email, subject="s", html="h").insert()
+
+    await cascade.delete_drive(drive)
+
+    assert [m.to_email for m in await EmailOutbox.find_all().to_list()] == ["kept@example.com"]
+
+
 async def test_deleting_an_empty_drive_reports_zero(org):
     empty = await _drive_for(org, "empty-drive")
     assert await cascade.delete_drive(empty) == 0

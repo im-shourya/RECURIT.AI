@@ -67,6 +67,13 @@ class _StoredFiles(BaseModel):
         }
 
 
+class _MailIds(BaseModel):
+    email_logs: list[dict[str, Any]] = []
+
+    class Settings:
+        projection = {"email_logs.outbox_id": 1}
+
+
 def stored_file_keys(applicant: Applicant | _StoredFiles) -> list[str]:
     """Every object key an applicant's document points at."""
     submission, interview = applicant.submission, applicant.interview
@@ -164,8 +171,16 @@ async def delete_drive(drive: Drive) -> int:
     the audit entry.
     """
     keys = await _keys_for(Applicant.find(Applicant.drive_id == drive.id))
+    # The outbox holds candidates' names and addresses, so it goes with them.
+    mail = [
+        entry["outbox_id"]
+        async for row in Applicant.find(Applicant.drive_id == drive.id).project(_MailIds)
+        for entry in row.email_logs
+        if entry.get("outbox_id")
+    ]
 
     async with _atomic() as session:
+        await EmailOutbox.find({"_id": {"$in": mail}}).delete(session=session)
         result = await Applicant.find(Applicant.drive_id == drive.id).delete(session=session)
         removed = getattr(result, "deleted_count", 0) or 0
         await Notification.find(Notification.drive_id == drive.id).delete(session=session)
