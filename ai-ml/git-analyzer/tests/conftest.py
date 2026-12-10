@@ -10,8 +10,8 @@ from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from httpx import ASGITransport, AsyncClient
 
-from main import app
-from db.database import Base
+from app.main import app
+from app.db.database import Base
 
 
 # Test database URL

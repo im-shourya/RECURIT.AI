@@ -5,9 +5,9 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from db import retention
-from db.database import Base
-from models.schemas import AnalysisSummary, Repository, TechStack
+from app.db import retention
+from app.db.database import Base
+from app.models.schemas import AnalysisSummary, Repository, TechStack
 
 
 @pytest.mark.asyncio

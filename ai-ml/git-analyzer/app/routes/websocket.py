@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from typing import Dict, Set
 import asyncio
 import json
-from utils.auth import require_api_key
-from utils.logger import get_logger
+from app.utils.auth import require_api_key
+from app.utils.logger import get_logger
 
 router = APIRouter()
 logger = get_logger(__name__)

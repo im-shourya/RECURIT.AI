@@ -98,6 +98,19 @@ Copy `.env.example`; it lists every setting with its default. In
 production the API refuses to start with a weak `SECRET_KEY`, without
 `REDIS_URL`, with a local `APP_URL`, or with `*` in `CORS_ALLOWED_ORIGINS`.
 
+## Run with Docker
+
+From the repository root:
+
+```bash
+docker build -t recruit-ai-api backend
+docker run --env-file backend/.env -p 8000:8000 recruit-ai-api
+```
+
+Inside a container, `localhost` is the container itself, so point `MONGODB_URL`
+and `REDIS_URL` at `host.docker.internal` to reach the databases from
+`docker compose up -d`.
+
 ## API
 
 All endpoints are under `/api`; the running API lists them at `/docs` in development.

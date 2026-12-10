@@ -2,7 +2,7 @@
 Tests for GitHub service.
 """
 import pytest
-from services.github_service import GitHubService
+from app.services.github_service import GitHubService
 
 
 class TestGitHubService:

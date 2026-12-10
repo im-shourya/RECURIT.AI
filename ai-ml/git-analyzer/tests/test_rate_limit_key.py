@@ -1,7 +1,7 @@
 """Rate-limit bucket: per X-Client-Id only when the API key is valid, else per IP."""
 from starlette.requests import Request
 
-from utils.rate_limiter import rate_limit_key
+from app.utils.rate_limiter import rate_limit_key
 
 
 def _req(headers):

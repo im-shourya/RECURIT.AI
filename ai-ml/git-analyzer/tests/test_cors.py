@@ -5,7 +5,7 @@ service must not answer cross-origin requests from any website.
 import pytest
 from fastapi.middleware.cors import CORSMiddleware
 
-from main import app, parse_allowed_origins
+from app.main import app, parse_allowed_origins
 
 
 def test_wildcard_is_refused():

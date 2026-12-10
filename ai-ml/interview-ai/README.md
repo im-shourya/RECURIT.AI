@@ -34,6 +34,7 @@ ai-ml/interview-ai/
 │   └── vision.py        Face and phone detection, JPEG re-encoding
 ├── artifacts/           The two ONNX models and MODELS.md (provenance, checksums, I/O)
 ├── tests/               pytest suite (no network, no keys)
+├── Dockerfile
 ├── requirements.txt  requirements-dev.txt  requirements-voice.txt
 └── .env.example
 ```
@@ -55,6 +56,17 @@ model keys every AI answer is `null`, and the backend uses its fallbacks. Add
 `GEMINI_API_KEY` and/or `GROQ_API_KEY` for real questions and voice.
 
 Interactive docs are at <http://localhost:8002/docs> in development only.
+
+## Run with Docker
+
+From the repository root:
+
+```bash
+docker build -t recruit-ai-interview ai-ml/interview-ai
+docker run --env-file ai-ml/interview-ai/.env -p 8001:8000 recruit-ai-interview
+```
+
+The image leaves out local speech (`requirements-voice.txt`).
 
 ## API (v1)
 

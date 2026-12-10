@@ -8,17 +8,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from pydantic import BaseModel
 
-from db.database import get_db, async_session_maker
-from models.pydantic_models import (
+from app.db.database import get_db, async_session_maker
+from app.models.pydantic_models import (
     AnalyzeRepoRequest, AnalyzeRepoResponse,
     AskQuestionRequest, AskQuestionResponse
 )
-from services.analysis_service import AnalysisServiceFinal
-from services.comparative_service import ComparativeAnalysisService
-from services.code_quality_service import CodeQualityAnalyzer
-from utils.auth import require_api_key
-from utils.logger import get_logger
-from utils.rate_limiter import get_limiter
+from app.services.analysis_service import AnalysisServiceFinal
+from app.services.comparative_service import ComparativeAnalysisService
+from app.services.code_quality_service import CodeQualityAnalyzer
+from app.utils.auth import require_api_key
+from app.utils.logger import get_logger
+from app.utils.rate_limiter import get_limiter
 
 router = APIRouter()
 analysis_service = AnalysisServiceFinal()
@@ -289,7 +289,7 @@ async def get_code_quality(
     try:
         # Get repository data
         from sqlalchemy import select
-        from models.schemas import Repository, TechStack
+        from app.models.schemas import Repository, TechStack
         
         repo_result = await db.execute(
             select(Repository).where(Repository.id == repo_id)

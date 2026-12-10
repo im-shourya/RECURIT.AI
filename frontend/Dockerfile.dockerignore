@@ -1,0 +1,11 @@
+# Built from the repository root (the notices page reads ../THIRD_PARTY_NOTICES.md),
+# so send only what the website needs.
+*
+!THIRD_PARTY_NOTICES.md
+!frontend/
+frontend/node_modules/
+frontend/.next/
+frontend/.env*
+!frontend/.env.example
+frontend/coverage/
+frontend/*.tsbuildinfo
