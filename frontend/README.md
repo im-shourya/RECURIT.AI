@@ -36,4 +36,4 @@ Open <http://localhost:3000>.
 | `app/globals.css` | Colours, sizes and fonts |
 
 Values starting with `NEXT_PUBLIC_` reach every visitor's browser, so never put
-a secret in one. See [every setting](../docs/reference/environment.md#frontend-frontendenvlocal).
+a secret in one. `.env.example` lists every setting.

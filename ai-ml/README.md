@@ -52,14 +52,3 @@ Nothing is trained here. The services use:
 Large models or datasets should not be committed. Store them in object
 storage and download them at start-up with a pinned checksum, the way
 `local_voice.py` does.
-
-## Adding a service
-
-1. Create `ai-ml/<name>/` with an app, `requirements.txt`, `.env.example`,
-   tests and a README.
-2. Protect it with `X-Api-Key` and add `GET /health`.
-3. Add a web service to `render.yaml` with `rootDir: ai-ml/<name>` and
-   `buildFilter.paths: ["ai-ml/<name>/**"]`.
-4. Add a client in `backend/app/integrations/` that never raises, and a
-   fallback in the backend.
-5. Add a CI job and update `docs/ARCHITECTURE.md`.

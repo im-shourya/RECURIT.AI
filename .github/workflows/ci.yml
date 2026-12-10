@@ -17,12 +17,6 @@ env:
   NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
-  docs-links:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 .github/scripts/check_links.py
-
   backend-test:
     runs-on: ubuntu-latest
     defaults:

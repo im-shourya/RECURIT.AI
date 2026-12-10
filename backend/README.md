@@ -90,19 +90,17 @@ talks to the AI services:
   sleeping free instance is awake by the time it is needed.
 
 The service contract is documented in
-[`ai-ml/interview-ai/README.md`](../ai-ml/interview-ai/README.md#api-v1) and
-[the API reference](../docs/reference/api.md#internal-ai-services).
+[`ai-ml/interview-ai/README.md`](../ai-ml/interview-ai/README.md#api-v1).
 
 ## Configuration
 
-Copy `.env.example`; every setting is listed with its default in
-[Environment variables](../docs/reference/environment.md#backend-backendenv). In
+Copy `.env.example`; it lists every setting with its default. In
 production the API refuses to start with a weak `SECRET_KEY`, without
 `REDIS_URL`, with a local `APP_URL`, or with `*` in `CORS_ALLOWED_ORIGINS`.
 
 ## API
 
-All endpoints are under `/api`; see [the API reference](../docs/reference/api.md).
+All endpoints are under `/api`; the running API lists them at `/docs` in development.
 `GET /health` checks MongoDB and is the Render health check.
 
 ## Tests
@@ -116,11 +114,3 @@ The suite runs against `mongomock-motor` and fakes the AI services, so it
 needs no database server, network or keys.
 `tests/test_contract_interview_ai.py` runs the client against a real interview
 AI process when `CONTRACT_INTERVIEW_AI_URL` is set (CI does this).
-
-## Deploy (Render)
-
-`recruit-ai-api` in the root `render.yaml`: root directory `backend`, build
-`pip install -r requirements.txt`, start
-`uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/health`. It
-rebuilds only when files under `backend/` change. Full steps:
-[Deploy](../docs/how-to/deploy.md).
