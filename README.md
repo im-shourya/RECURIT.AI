@@ -8,7 +8,7 @@
 
 [![RECRUIT.AI: create drives, interview candidates, evaluate with evidence](frontend/public/og-image.png)](https://recruitai.shouryaparashar.in)
 
-[Visit the site](https://recruitai.shouryaparashar.in) · [Read the docs](docs/README.md) · [See what's new](CHANGELOG.md)
+[Visit the site](https://recruitai.shouryaparashar.in) · [See releases](https://github.com/im-shourya/RECURIT.AI/releases)
 
 You create a hiring **drive** for a role and share one link. Candidates apply
 without an account, send in their work and take a spoken interview in the
@@ -65,25 +65,20 @@ Open <http://localhost:3000> and sign in with the email and password in
 `backend/.local-login`.
 
 You don't need any API keys for this. Without them, interviews use fixed
-questions, and emails and file uploads are off. To turn them on, see
-[Environment variables](docs/reference/environment.md).
+questions, and emails and file uploads are off. Each `.env.example` lists
+the keys that turn them on.
 
-## Documentation
+## Project layout
 
-| You are | Start here |
+| Folder | What it is |
 |:--|:--|
-| A recruiter | [Run your first drive](docs/guides/run-your-first-drive.md) |
-| A candidate | [Candidate help](docs/guides/candidate-help.md) |
-| A developer | [Architecture](docs/explanation/architecture.md), then [pages](docs/reference/pages.md), [backend](docs/reference/backend.md) or [database](docs/reference/database.md) |
-| Working on AI | [How our AI works](docs/explanation/machine-learning.md), then [the AI services](ai-ml/README.md) |
-| Contributing | [Contributing](CONTRIBUTING.md) |
-| Deploying it | [Deploy RECRUIT.AI](docs/how-to/deploy.md) |
-| Using the API | [API reference](docs/reference/api.md) |
+| [`frontend`](frontend) | The website (Next.js) |
+| [`backend`](backend/README.md) | The API (FastAPI and MongoDB) |
+| [`ai-ml`](ai-ml/README.md) | The AI services: interview questions and scoring, and GitHub project analysis |
 
 ## Limits to know about
 
-- **AI scores can be wrong.** They advise; they never reject anyone. Read
-  [how scoring works](docs/explanation/ai-scoring.md).
+- **AI scores can be wrong.** They advise; they never reject anyone.
 - **India only, 18 or older.** We don't offer it elsewhere yet.
 - **Slow first reply.** On the free hosting plan, the AI services take about a
   minute to wake. Until then, interviews fall back to fixed questions.
@@ -94,7 +89,8 @@ questions, and emails and file uploads are off. To turn them on, see
 ## Help
 
 - **Found a bug or have an idea?** [Open an issue](https://github.com/im-shourya/RECURIT.AI/issues).
-- **Found a security problem?** Report it privately: see [SECURITY.md](SECURITY.md).
+- **Found a security problem?** Email support@shouryaparashar.in instead of
+  opening a public issue.
 - **Anything else?** Email support@shouryaparashar.in.
 
 ## License
