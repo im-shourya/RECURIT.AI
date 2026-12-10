@@ -18,13 +18,13 @@ from dotenv import load_dotenv
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from db.database import init_db
-from db.retention import retention_days, run_daily
-from db.migration import add_diagram_column
-from routes.api import router
-from services.gemini_service import resolve_model_name
-from utils.rate_limiter import get_limiter
-from utils.logger import get_logger
+from app.db.database import init_db
+from app.db.retention import retention_days, run_daily
+from app.db.migration import add_diagram_column
+from app.routes.api import router
+from app.services.gemini_service import resolve_model_name
+from app.utils.rate_limiter import get_limiter
+from app.utils.logger import get_logger
 
 # Load environment variables
 load_dotenv()
@@ -137,7 +137,7 @@ app.add_middleware(
 app.include_router(router, prefix="/api", tags=["analysis"])
 
 # Include WebSocket routes
-from routes.websocket import router as ws_router
+from app.routes.websocket import router as ws_router
 app.include_router(ws_router, tags=["websocket"])
 
 # Serve index.html at root and for SPA routing (all non-API routes)
@@ -172,7 +172,7 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 8000))
     
     uvicorn.run(
-        "main:app",
+        "app.main:app",
         host="0.0.0.0",
         port=port,
         reload=True,

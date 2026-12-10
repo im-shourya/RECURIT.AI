@@ -3,7 +3,7 @@ Unit tests for DiagramGenerator service.
 Verifies pure Python Mermaid syntax generation — no API mocking needed.
 """
 import pytest
-from services.diagram_generator import DiagramGenerator
+from app.services.diagram_generator import DiagramGenerator
 
 
 # ---------------------------------------------------------------------------

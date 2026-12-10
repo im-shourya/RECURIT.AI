@@ -15,6 +15,19 @@ npm run dev
 
 Open <http://localhost:3000>.
 
+## Run with Docker
+
+From the repository root (the notices page reads `THIRD_PARTY_NOTICES.md`):
+
+```bash
+docker build -f frontend/Dockerfile -t recruit-ai-web \
+  --build-arg NEXT_PUBLIC_API_URL=http://localhost:8000 .
+docker run -p 3000:3000 recruit-ai-web
+```
+
+`NEXT_PUBLIC_*` values are fixed when the image is built, so pass them as
+`--build-arg`.
+
 ## Commands
 
 | Command | What it does |

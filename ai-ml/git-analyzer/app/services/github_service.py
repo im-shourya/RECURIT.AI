@@ -7,8 +7,8 @@ import os
 import re
 from typing import Optional, Dict, List, Tuple
 from datetime import datetime
-from services.cache_service import get_cache
-from utils.logger import get_logger
+from app.services.cache_service import get_cache
+from app.utils.logger import get_logger
 
 
 class GitHubService:

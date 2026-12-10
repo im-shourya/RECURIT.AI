@@ -57,6 +57,25 @@ All tables use TEXT for UUID and JSON fields (SQLite compatible):
 - **contributor_guide**: Generated guide for new contributors
 - **qa_logs**: Question-answer history
 
+## Layout
+
+```
+ai-ml/git-analyzer/
+├── app/
+│   ├── main.py          FastAPI app, /api/health, CORS, rate limits, the bundled page
+│   ├── index.html       Development-only page (sends no X-Api-Key)
+│   ├── routes/          HTTP API (api.py) and analysis progress (websocket.py)
+│   ├── services/        GitHub fetching, Gemini analysis, code quality, dependencies,
+│   │                    diagrams, comparison, caching
+│   ├── models/          Request/response models and database tables
+│   ├── db/              SQLite session, schema migration, retention clean-up
+│   └── utils/           X-Api-Key check, file filter, logging, rate limiter
+├── tests/               pytest suite (no network, no keys)
+├── Dockerfile
+├── requirements.txt  requirements-dev.txt
+└── .env.example
+```
+
 ## Installation & Setup
 
 ### Prerequisites
@@ -133,13 +152,13 @@ CORS_ALLOWED_ORIGINS=https://recruitai.example.com
 ### Step 5: Run the Application
 
 ```bash
-python main.py
+python -m app.main
 ```
 
 Or using uvicorn directly:
 
 ```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 The API will be available at: `http://localhost:8000`
@@ -147,6 +166,17 @@ The API will be available at: `http://localhost:8000`
 Running it next to the RECRUIT.AI backend (which uses port 8000)? Use
 `--port 8001`, the backend's default `GIT_ANALYZER_URL`, and set the
 backend's `GIT_ANALYZER_API_KEY` to this service's `GITANALYSER_API_KEY`.
+
+## Run with Docker
+
+From the repository root:
+
+```bash
+docker build -t recruit-ai-git-analyzer ai-ml/git-analyzer
+docker run --env-file ai-ml/git-analyzer/.env -p 8002:8000 recruit-ai-git-analyzer
+```
+
+The SQLite database lives inside the container and is lost when it is removed.
 
 ## API Documentation
 
@@ -356,7 +386,7 @@ so a plain `pytest` run reports a coverage failure after the tests pass.
 
 ```bash
 # Start the server
-python main.py
+python -m app.main
 
 # In another terminal, test analysis
 curl -X POST http://localhost:8000/api/analyze-repo \
@@ -451,7 +481,7 @@ pip install -r requirements.txt
 ```bash
 # Delete and recreate database
 rm app.db
-python main.py  # Will recreate on startup
+python -m app.main  # Will recreate on startup
 ```
 
 ### GitHub API rate limit

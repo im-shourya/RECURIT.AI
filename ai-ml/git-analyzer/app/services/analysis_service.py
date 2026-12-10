@@ -13,17 +13,17 @@ from typing import Dict, Optional, List
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.schemas import (
+from app.models.schemas import (
     Repository, AnalysisSession, AnalysisSummary,
     TechStack, ArchitectureComponent, KeyFile,
     SetupStep, ContributionArea, RiskyArea, KnownIssue,
     QALog, RawAnalysisResponse
 )
-from services.github_service import GitHubService
-from services.gemini_service import GeminiServiceV2, RepositoryAnalysis
-from services.dependency_analyzer import DependencyAnalyzer
-from services.diagram_generator import DiagramGenerator
-from utils.file_filter import FileFilter
+from app.services.github_service import GitHubService
+from app.services.gemini_service import GeminiServiceV2, RepositoryAnalysis
+from app.services.dependency_analyzer import DependencyAnalyzer
+from app.services.diagram_generator import DiagramGenerator
+from app.utils.file_filter import FileFilter
 
 
 class AnalysisServiceFinal:
@@ -592,7 +592,7 @@ class AnalysisServiceFinal:
         analysis_data = await self.get_analysis(repo_id, db)
         
         # Reconstruct Pydantic model for Gemini
-        from services.gemini_service import RepositoryAnalysis
+        from app.services.gemini_service import RepositoryAnalysis
         
         # Get raw analysis response
         result = await db.execute(
@@ -605,7 +605,7 @@ class AnalysisServiceFinal:
             analysis_obj = RepositoryAnalysis(**json.loads(raw_response.raw_json))
         else:
             # Fallback: construct from analysis_data
-            from services.gemini_service import TechStackItem, ComponentItem, FileInsight
+            from app.services.gemini_service import TechStackItem, ComponentItem, FileInsight
             
             analysis_obj = RepositoryAnalysis(
                 summary=analysis_data['summary'],

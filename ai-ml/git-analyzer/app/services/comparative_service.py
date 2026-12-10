@@ -5,7 +5,7 @@ Compare multiple repositories across various dimensions.
 from typing import List, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from models.schemas import Repository, AnalysisSummary, TechStack
+from app.models.schemas import Repository, AnalysisSummary, TechStack
 
 
 class ComparativeAnalysisService:

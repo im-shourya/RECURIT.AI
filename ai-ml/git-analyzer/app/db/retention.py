@@ -8,9 +8,9 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select
 
-import models.schemas  # noqa: F401  registers every table on Base.metadata
-from db.database import Base, engine
-from utils.logger import get_logger
+import app.models.schemas  # noqa: F401  registers every table on Base.metadata
+from app.db.database import Base, engine
+from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 DAY_SECONDS = 24 * 60 * 60

@@ -3,7 +3,7 @@ Database migration helper for V2 schema.
 Adds new analysis_results table while preserving old tables for backward compatibility.
 """
 from sqlalchemy import text
-from db.database import engine
+from app.db.database import engine
 
 
 async def migrate_to_v2():

@@ -42,7 +42,7 @@ class TestAPIEndpoints:
     async def test_analyze_repo_valid_url(self, client: AsyncClient, mocker):
         """Test analyze endpoint with valid URL (mocked)."""
         # Mock GitHub service
-        mock_github = mocker.patch("services.github_service.GitHubService")
+        mock_github = mocker.patch("app.services.github_service.GitHubService")
         mock_github.return_value.parse_repo_url.return_value = ("owner", "repo")
         mock_github.return_value.get_repo_metadata.return_value = {
             "name": "repo",
