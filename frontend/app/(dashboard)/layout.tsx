@@ -30,7 +30,7 @@ import {
   Check,
   PanelLeftClose,
   PanelLeftOpen,
-} from 'lucide-react'
+} from '@/components/icons'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'

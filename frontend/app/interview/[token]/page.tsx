@@ -30,7 +30,7 @@ import {
   Video,
   Volume2,
   XCircle,
-} from 'lucide-react'
+} from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { api, type InterviewAnswerResponse, type InterviewPhase } from '@/lib/api'
 import { AiOrb, type OrbState } from '@/components/interview/ai-orb'

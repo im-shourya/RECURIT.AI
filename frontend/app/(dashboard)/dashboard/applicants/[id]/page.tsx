@@ -15,7 +15,7 @@ import {
   Send,
   Trash2,
   XSquare,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'

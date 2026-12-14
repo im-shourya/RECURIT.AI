@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
-import { Activity, Mail, Search, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
+import { Activity, Mail, Search, ShieldCheck, Trash2, UserPlus, Users } from '@/components/icons'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/ui/page-header'

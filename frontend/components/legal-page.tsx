@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 
 // Fixed, not generated: the date tells readers when the text last changed.

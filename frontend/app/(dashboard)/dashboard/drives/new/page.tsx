@@ -30,7 +30,7 @@ import {
   Copy,
   Download,
   Share2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { QRCodeSVG } from 'qrcode.react'

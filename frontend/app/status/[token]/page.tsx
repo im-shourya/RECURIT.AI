@@ -9,7 +9,7 @@ import {
   Check,
   Clock,
   XCircle,
-} from 'lucide-react'
+} from '@/components/icons'
 
 import { statusLabel } from '@/components/ui/status-badge'
 import { Badge } from '@/components/ui/badge'

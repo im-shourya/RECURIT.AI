@@ -16,13 +16,13 @@ export default function GlobalError({
              not loaded; the theme tokens are repeated here. */
           :root {
             --bg: #080A0F; --fg: #F4F4F5; --muted: #A1A1AA; --ghost: rgb(244 244 245 / 0.06);
-            --primary: #2868F6; --primary-hover: #1F5BE6; --on-primary: #FFFFFF;
+            --primary: #2868F6; --primary-hover: #1349E2; --on-primary: #FFFFFF;
             --border: #222835; --hover: #171C26;
           }
           @media (prefers-color-scheme: light) {
             :root {
               --bg: #F7F8FA; --fg: #0B0D12; --muted: #5B5F6B; --ghost: rgb(11 13 18 / 0.06);
-              --primary: #2868F6; --primary-hover: #1F5BE6; --on-primary: #FFFFFF;
+              --primary: #2868F6; --primary-hover: #1349E2; --on-primary: #FFFFFF;
               --border: #E3E6EC; --hover: #EEF0F4;
             }
           }

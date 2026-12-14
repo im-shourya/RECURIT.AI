@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Link2, ScrollText, ShieldCheck } from 'lucide-react'
+import { Link2, ScrollText, ShieldCheck } from '@/components/icons'
 
 /**
  * What the product does, stated plainly. This panel used to carry a

@@ -2,7 +2,7 @@
 
 import type { PointerEvent } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { CheckSquare, FileUp, Link as LinkIcon, Mail, QrCode, UserCheck, Video } from 'lucide-react'
+import { CheckSquare, FileUp, Link as LinkIcon, Mail, QrCode, UserCheck, Video } from '@/components/icons'
 
 import { cn } from '@/lib/utils'
 import { Reveal, appleOut } from './motion'

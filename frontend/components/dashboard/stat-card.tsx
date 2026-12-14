@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowUpRight, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, type IconComponent } from '@/components/icons'
 
 import { CountUp } from '@/components/ui/count-up'
 import { cn } from '@/lib/utils'
@@ -24,7 +24,7 @@ export function StatCard({
   value: number | null
   suffix?: string
   note: string
-  icon: LucideIcon
+  icon: IconComponent
   /** Tints the icon chip; neutral when omitted. */
   tone?: keyof typeof TONES
   /** Where the arrow in the corner goes. */

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
-import { Activity, ArrowRight, ArrowUpRight, Brain, FolderOpen, Lightbulb, Plus, TrendingUp, Users } from 'lucide-react'
+import { Activity, ArrowRight, ArrowUpRight, Brain, FolderOpen, Lightbulb, Plus, TrendingUp, Users } from '@/components/icons'
 
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'

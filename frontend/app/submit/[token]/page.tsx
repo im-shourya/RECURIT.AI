@@ -21,7 +21,7 @@ import {
   Calendar,
   Clock,
   AlertCircle,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'

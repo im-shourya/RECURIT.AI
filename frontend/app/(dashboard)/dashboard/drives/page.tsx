@@ -35,7 +35,7 @@ import {
   Trash2,
   Eye,
   Copy,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { api, type DriveResponse } from '@/lib/api'

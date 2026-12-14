@@ -10,8 +10,8 @@ import {
   Palette,
   Save,
   ShieldCheck,
-  type LucideIcon,
-} from 'lucide-react'
+  type IconComponent,
+} from '@/components/icons'
 import { QRCodeSVG } from 'qrcode.react'
 import { toast } from 'sonner'
 
@@ -593,7 +593,7 @@ const TONES = {
 /** One settings group: a raised panel with an icon chip, title and rows. */
 function Section({ id, icon: Icon, tone, title, description, badge, className, children }: {
   id: string
-  icon: LucideIcon
+  icon: IconComponent
   tone: keyof typeof TONES
   title: string
   description: string
