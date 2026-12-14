@@ -21,7 +21,7 @@ import {
   Calendar,
   Clock,
   AlertCircle,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'
@@ -165,7 +165,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
             <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-5">
               <AlertCircle className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h1 className="text-xl font-bold mb-2">We couldn&apos;t find that task</h1>
+            <h1 className="text-xl font-semibold mb-2">We couldn&apos;t find that task</h1>
             <p className="text-muted-foreground text-sm mb-6">
               {pageError} Check that you copied the whole link from your email.
             </p>
@@ -198,7 +198,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
                 <CheckCircle className="h-10 w-10 text-emerald" />
               </motion.div>
 
-              <h1 className="text-2xl font-bold mb-2">Submission Received!</h1>
+              <h1 className="text-2xl font-semibold mb-2">Submission Received!</h1>
               <p className="text-muted-foreground mb-6">
                 Your task submission for <strong>{driveName || 'this drive'}</strong> has been received successfully.
               </p>
@@ -248,7 +248,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
         >
           {/* Welcome */}
           <div className="mb-8">
-            <h1 className="text-2xl font-bold">Submit Your Task</h1>
+            <h1 className="text-2xl font-semibold">Submit Your Task</h1>
             <p className="text-muted-foreground mt-1">
               {applicantName ? `Hello ${applicantName.split(' ')[0]}, s` : 'S'}ubmit your completed task for {driveName || 'this drive'}.
             </p>
@@ -384,7 +384,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
                   <Label htmlFor="description">Additional Notes (Optional)</Label>
                   <Textarea
                     id="description"
-                    placeholder="Any additional information about your submission..."
+                    placeholder="Any additional information about your submission…"
                     value={formData.description}
                     onChange={(e) =>
                       setFormData({ ...formData, description: e.target.value })
@@ -397,7 +397,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
                 {isSubmitting && file && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm">
-                      <span>Uploading...</span>
+                      <span>Uploading…</span>
                       <span>{uploadProgress}%</span>
                     </div>
                     <Progress value={uploadProgress} className="h-2" />

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { KeyRound, ArrowLeft, Send } from 'lucide-react'
+import { KeyRound, ArrowLeft, Send } from '@/components/icons'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -66,7 +66,7 @@ export default function ForgotPasswordPage() {
           </div>
 
           <Button type="submit" className="w-full border-0" disabled={loading}>
-            {loading ? 'Sending...' : (
+            {loading ? 'Sending…' : (
               <>
                 <Send className="mr-2 h-4 w-4" />
                 Send Recovery Link

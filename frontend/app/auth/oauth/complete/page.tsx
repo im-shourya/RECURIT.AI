@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { ArrowRight, Building2 } from 'lucide-react'
+import { ArrowRight, Building2 } from '@/components/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,7 +60,7 @@ export default function CompleteOAuthSignupPage() {
   if (!pending) {
     return (
       <div className="text-center">
-        <h1 className="text-2xl font-bold tracking-tight">Sign-up expired</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Sign-up expired</h1>
         <p className="mt-2 text-muted-foreground">
           It took too long to finish. Start again and it will only take a moment.
         </p>
@@ -78,7 +78,7 @@ export default function CompleteOAuthSignupPage() {
       transition={{ duration: 0.5 }}
     >
       <div className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight">Name your organisation</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Name your organisation</h1>
         <p className="mt-2 text-muted-foreground">
           Signed in with {PROVIDER_NAMES[pending.provider] ?? pending.provider} as{' '}
           <span className="font-medium text-foreground">{pending.email}</span>

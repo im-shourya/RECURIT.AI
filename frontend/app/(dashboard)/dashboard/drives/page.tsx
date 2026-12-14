@@ -35,7 +35,7 @@ import {
   Trash2,
   Eye,
   Copy,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { api, type DriveResponse } from '@/lib/api'
@@ -100,7 +100,7 @@ export default function DrivesPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search drives..."
+            placeholder="Search drives…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"

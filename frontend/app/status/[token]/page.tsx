@@ -9,7 +9,7 @@ import {
   Check,
   Clock,
   XCircle,
-} from 'lucide-react'
+} from '@/components/icons'
 
 import { statusLabel } from '@/components/ui/status-badge'
 import { Badge } from '@/components/ui/badge'
@@ -79,7 +79,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
             <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-5">
               <AlertCircle className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h1 className="text-xl font-bold mb-2">We couldn&apos;t find that application</h1>
+            <h1 className="text-xl font-semibold mb-2">We couldn&apos;t find that application</h1>
             <p className="text-muted-foreground text-sm mb-6">
               {error || 'This link is not valid.'} Check that you copied the whole
               link from your confirmation email.
@@ -119,7 +119,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
         className="mx-auto w-full max-w-lg space-y-6"
       >
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-2xl font-semibold tracking-tight">
             Hello, {view.name.split(' ')[0]}
           </h1>
           <p className="text-muted-foreground mt-1">

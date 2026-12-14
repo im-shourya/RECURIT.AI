@@ -18,7 +18,7 @@ import {
   UserMinus,
   UserPlus,
   XSquare,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/ui/page-header'

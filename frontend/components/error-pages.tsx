@@ -19,8 +19,8 @@ import {
   LogIn,
   RefreshCw,
   Mail,
-} from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+} from '@/components/icons'
+import type { IconComponent } from '@/components/icons'
 
 // ── Error variant configuration ──────────────────────────────────────
 
@@ -28,7 +28,7 @@ interface ErrorVariant {
   code: number
   title: string
   description: string
-  icon?: LucideIcon
+  icon?: IconComponent
   primary: {
     label: string
     action: 'dashboard' | 'back' | 'signin' | 'retry' | 'support'
@@ -131,7 +131,7 @@ const errorVariants: Record<number, ErrorVariant> = {
 
 // ── Action button helpers ────────────────────────────────────────────
 
-const ACTION_ICONS: Record<string, LucideIcon> = {
+const ACTION_ICONS: Record<string, IconComponent> = {
   dashboard: Home,
   back: ArrowLeft,
   signin: LogIn,

@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { CheckSquare, Download, Search, XSquare } from 'lucide-react'
+import { CheckSquare, Download, Search, XSquare } from '@/components/icons'
 import { toast } from 'sonner'
 
 import { StatusBadge } from '@/components/ui/status-badge'

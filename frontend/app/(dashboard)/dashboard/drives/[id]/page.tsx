@@ -15,7 +15,7 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2
-} from 'lucide-react'
+} from '@/components/icons'
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -85,7 +85,7 @@ export default function DriveDetailsPage() {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
         <Spinner className="h-10 w-10 text-link" />
-        <p className="text-muted-foreground animate-pulse">Loading drive details...</p>
+        <p className="text-muted-foreground animate-pulse">Loading drive details…</p>
       </div>
     )
   }
@@ -204,7 +204,7 @@ export default function DriveDetailsPage() {
             Back
           </Button>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-bold tracking-tight">{drive.name}</h1>
+            <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-semibold tracking-tight">{drive.name}</h1>
             <Badge 
               variant="secondary" 
               className={drive.status === 'active' ? 'bg-emerald/10 text-emerald' : 'bg-muted text-muted-foreground'}
