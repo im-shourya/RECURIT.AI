@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
 import { Activity, ArrowRight, ArrowUpRight, Brain, FolderOpen, Lightbulb, Plus, TrendingUp, Users } from '@/components/icons'
+import { GlassTabs } from '@/components/ui/liquid-glass'
 
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -204,19 +205,20 @@ export default function DashboardPage() {
           description={`New applications over the last ${range} days`}
           action={
             <div className="flex items-center gap-2">
-            <div role="group" aria-label="Range" className="well flex rounded-full p-0.5 text-xs">
+            <GlassTabs active={range === 7 ? 0 : 1} role="group" aria-label="Range" className="flex rounded-full p-0.5 text-xs">
               {([7, 30] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
                   aria-pressed={range === r}
+                  data-glass-item
                   onClick={() => setRange(r)}
-                  className={`rounded-full px-3 py-1 transition-colors duration-150 ${range === r ? 'raised-sm bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                  className={`rounded-full px-3 py-1 transition-colors duration-150 ${range === r ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                 >
                   {r}d
                 </button>
               ))}
-            </div>
+            </GlassTabs>
             <PanelLink href="/dashboard/analytics" label="Open analytics" />
             </div>
           }

@@ -182,7 +182,7 @@ export default function DashboardLayout({
                         // One pill that slides between items instead of blinking.
                         <motion.span
                           layoutId={mobile ? 'nav-active-mobile' : 'nav-active'}
-                          className="absolute inset-0 rounded-xl bg-success/12 shadow-[var(--raised-sm),var(--highlight)]"
+                          className="raised-sm absolute inset-0 rounded-xl bg-success/12"
                           transition={{ type: 'spring', stiffness: 500, damping: 40 }}
                         />
                       )}

@@ -86,7 +86,19 @@
   --glass-fill-strong: rgb(255 255 255 / 0.8);
   --glass-sheen: rgb(255 255 255 / 0.32);
   --glass-border: rgb(11 13 18 / 0.08);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 32px -12px rgb(11 13 18 / 0.18);
+  /* Rim, inner glow and lower shading: the thick-glass read (menus, bars) */
+  --glass-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 1px 1px rgb(255 255 255 / 0.85), inset 0 0 14px 2px rgb(255 255 255 / 0.35), inset 0 -5px 10px -6px rgb(11 13 18 / 0.06), 0 8px 32px -12px rgb(11 13 18 / 0.18);
+  /* Tab tracks and their sliding lens */
+  --glass-body: rgb(238 240 244 / 0.6);
+  --glass-body-refract: rgb(238 240 244 / 0.3);
+  --glass-body-solid: #EEF0F4;
+  --glass-rim: rgb(255 255 255 / 0.85);
+  --glass-glow: rgb(255 255 255 / 0.6);
+  --glass-depth: rgb(11 13 18 / 0.07);
+  --glass-drop: 0 4px 14px -4px rgb(11 13 18 / 0.12), 0 1px 2px rgb(11 13 18 / 0.06);
+  --glass-lens: rgb(255 255 255 / 0.9);
+  --glass-lens-edge: rgb(11 13 18 / 0.06);
+  --glass-liquid-fill: rgb(255 255 255 / 0.35);
 
   /* Elevation: tight contact shadow + soft ambient spread */
   --elevation-1: 0 1px 2px rgb(11 13 18 / 0.06), 0 1px 1px rgb(11 13 18 / 0.04);
@@ -161,7 +173,17 @@
   --glass-fill-strong: rgb(17 21 29 / 0.8);
   --glass-sheen: rgb(255 255 255 / 0.04);
   --glass-border: rgb(255 255 255 / 0.08);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 12px 40px -12px rgb(0 0 0 / 0.7);
+  --glass-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 1px rgb(255 255 255 / 0.12), inset 0 0 14px 2px rgb(255 255 255 / 0.04), inset 0 -5px 10px -6px rgb(0 0 0 / 0.3), 0 12px 40px -12px rgb(0 0 0 / 0.7);
+  --glass-body: rgb(23 28 38 / 0.5);
+  --glass-body-refract: rgb(23 28 38 / 0.24);
+  --glass-body-solid: #171C26;
+  --glass-rim: rgb(255 255 255 / 0.14);
+  --glass-glow: rgb(255 255 255 / 0.05);
+  --glass-depth: rgb(0 0 0 / 0.3);
+  --glass-drop: 0 6px 20px -6px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+  --glass-lens: rgb(255 255 255 / 0.12);
+  --glass-lens-edge: rgb(255 255 255 / 0.12);
+  --glass-liquid-fill: rgb(255 255 255 / 0.1);
 
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.5);
   --elevation-2: 0 1px 1px rgb(0 0 0 / 0.4), 0 6px 12px -4px rgb(0 0 0 / 0.5), 0 20px 40px -12px rgb(0 0 0 / 0.6);
@@ -263,6 +285,8 @@
   --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
   --ease-apple-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-apple-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* a small overshoot, for the glass lens settling under a tab */
+  --ease-glass-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
   /*
    * Older pages name status colours by hue. They now resolve to the semantic
@@ -430,16 +454,22 @@
     box-shadow: var(--elevation-2), var(--highlight);
   }
 
-  /* A small control standing up from its surface (selected tab, chip) */
+  /* A small glass control standing up from its surface (chip, icon tile, active item):
+     bright top rim, glow inside the edge, shading toward the lower lip */
   .raised-sm {
     background-image: var(--surface-lit);
-    box-shadow: var(--raised-sm), var(--highlight);
+    box-shadow:
+      inset 0 1px 1px var(--glass-rim),
+      inset 0 0 10px 1px var(--glass-glow),
+      inset 0 -4px 8px -5px var(--glass-depth),
+      var(--raised-sm);
   }
 
   /* A recessed well: tab tracks, search fields, table headers */
   .well {
     @apply bg-background/60 border border-border;
-    box-shadow: var(--inset);
+    /* light catches the lower lip of the recess */
+    box-shadow: var(--inset), inset 0 -1px 0 var(--glass-rim);
   }
 
   .subtle-panel {
@@ -592,4 +622,115 @@
   }
   .lift:hover { transform: none; }
   .spotlight::before { display: none; }
+}
+
+/*
+ * Liquid glass tabs (components/ui/liquid-glass.tsx): a mostly clear track
+ * with a bright rim, an inner glow and shading toward its lower edge, and
+ * (in Chromium) real refraction at the rim. A glass capsule slides under the
+ * selected option and turns to clear, swollen glass while it travels.
+ */
+@layer components {
+  .glass {
+    isolation: isolate;
+    background: var(--glass-body);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    box-shadow:
+      inset 0 0 0 1px var(--glass-rim),
+      inset 0 1px 1px var(--glass-rim),
+      inset 0 0 14px 2px var(--glass-glow),
+      inset 0 4px 8px -4px var(--glass-glow),
+      inset 0 -5px 10px -6px var(--glass-depth),
+      var(--glass-drop);
+  }
+  .glass--refract {
+    background: var(--glass-body-refract);
+  }
+  /* Specular sheen across the top */
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(120% 90% at 18% 0%, var(--glass-glow), transparent 55%);
+    pointer-events: none;
+  }
+  /* Light-catching rim; its brightest edge turns toward the pointer (--light-angle). */
+  .glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(
+      var(--light-angle, 315deg),
+      rgb(255 255 255 / 0.5) 0%,
+      rgb(255 255 255 / 0.06) 30%,
+      rgb(255 255 255 / 0.12) 65%,
+      rgb(255 255 255 / 0.95) 100%
+    );
+    opacity: 0.6;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .glass > [data-glass-item] {
+    position: relative;
+    z-index: 1;
+  }
+
+  .glass-lens {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transition:
+      transform 0.45s var(--ease-glass-spring),
+      width 0.45s var(--ease-glass-spring),
+      opacity 0.2s ease;
+    pointer-events: none;
+  }
+  /* Inner layer, so the droplet squash doesn't fight the slide */
+  .glass-lens-drop {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--glass-lens);
+    box-shadow:
+      inset 0 0 0 0.5px var(--glass-lens-edge),
+      inset 0 1px 1px var(--glass-rim),
+      inset 0 -3px 6px -4px var(--glass-depth),
+      var(--raised-sm);
+    transition:
+      transform 0.35s var(--ease-glass-spring),
+      background 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  .glass-lens.is-liquid .glass-lens-drop {
+    background: var(--glass-liquid-fill);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.75),
+      inset 0 1px 2px rgb(255 255 255 / 0.9),
+      inset 0 0 12px rgb(255 255 255 / 0.35),
+      0 6px 18px rgb(0 0 0 / 0.16);
+  }
+  /* Swells slightly while the selected option is pressed */
+  .glass:has(> [data-glass-item][aria-selected="true"]:active, > [data-glass-item][aria-checked="true"]:active, > [data-glass-item][aria-pressed="true"]:active) .glass-lens-drop {
+    transform: scale(1.06);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass { background: var(--glass-body-solid); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass, .glass--refract {
+      background: var(--glass-body-solid);
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+  }
 }

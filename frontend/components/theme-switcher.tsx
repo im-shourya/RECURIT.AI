@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes'
 import { Monitor, Moon, Sun } from '@/components/icons'
 
 import { cn } from '@/lib/utils'
+import { GlassTabs } from '@/components/ui/liquid-glass'
 
 const OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
@@ -27,10 +28,11 @@ export function ThemeSwitcher({ labelled = false }: { labelled?: boolean }) {
   useEffect(() => setMounted(true), [])
 
   return (
-    <div
+    <GlassTabs
+      active={mounted ? OPTIONS.findIndex((o) => o.value === theme) : null}
       role="radiogroup"
       aria-label="Appearance"
-      className="well inline-flex rounded-lg p-0.5"
+      className="inline-flex rounded-lg p-0.5"
     >
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const selected = mounted && theme === value
@@ -39,6 +41,7 @@ export function ThemeSwitcher({ labelled = false }: { labelled?: boolean }) {
             key={value}
             type="button"
             role="radio"
+            data-glass-item
             aria-checked={selected}
             aria-label={labelled ? undefined : label}
             title={labelled ? undefined : label}
@@ -47,7 +50,7 @@ export function ThemeSwitcher({ labelled = false }: { labelled?: boolean }) {
               'flex items-center justify-center gap-2 rounded-md text-muted-foreground transition-colors',
               labelled ? 'h-9 px-4 text-sm font-medium' : 'h-7 w-8',
               selected
-                ? 'raised-sm bg-secondary text-foreground'
+                ? 'text-foreground'
                 : 'hover:text-foreground',
             )}
           >
@@ -56,6 +59,6 @@ export function ThemeSwitcher({ labelled = false }: { labelled?: boolean }) {
           </button>
         )
       })}
-    </div>
+    </GlassTabs>
   )
 }

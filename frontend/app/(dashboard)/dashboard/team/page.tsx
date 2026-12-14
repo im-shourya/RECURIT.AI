@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
 import { Activity, Mail, Search, ShieldCheck, Trash2, UserPlus, Users } from '@/components/icons'
 import { toast } from 'sonner'
+import { GlassTabs } from '@/components/ui/liquid-glass'
 
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
@@ -285,23 +286,24 @@ function TeamBody({ members, tab, setTab, query, setQuery, canManage, onRole, on
             <p className="mt-0.5 text-xs text-muted-foreground">{shown.length} of {members.length} shown</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <div role="tablist" aria-label="Filter members" className="well flex rounded-xl p-1 text-sm">
+            <GlassTabs active={TABS.findIndex((t) => t.key === tab)} role="tablist" aria-label="Filter members" className="flex rounded-xl p-1 text-sm">
               {TABS.map((t) => (
                 <button
                   key={t.key}
                   role="tab"
+                  data-glass-item
                   type="button"
                   aria-selected={tab === t.key}
                   onClick={() => setTab(t.key)}
                   className={cn(
                     'rounded-lg px-3 py-1.5 transition-colors duration-150',
-                    tab === t.key ? 'raised-sm bg-secondary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+                    tab === t.key ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {t.label}
                 </button>
               ))}
-            </div>
+            </GlassTabs>
             <label className="relative">
               <span className="sr-only">Search members</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
