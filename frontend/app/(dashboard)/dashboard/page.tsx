@@ -6,6 +6,7 @@ import { motion } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
 import { Activity, ArrowRight, ArrowUpRight, Brain, FolderOpen, Lightbulb, Plus, TrendingUp, Users } from '@/components/icons'
 import { GlassTabs } from '@/components/ui/liquid-glass'
+import { HalftoneField } from '@/components/ui/halftone-field'
 
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -73,7 +74,8 @@ function PanelLink({ href, label }: { href: string; label: string }) {
 
 function EmptyNote({ text = 'No data yet.' }: { text?: string }) {
   return (
-    <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+    <div className="relative isolate flex h-full min-h-32 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl text-center text-sm text-muted-foreground">
+      <HalftoneField cell={12} className="absolute inset-0 -z-10 size-full opacity-70 [mask-image:radial-gradient(closest-side,black,transparent)]" />
       <Activity className="size-5 opacity-60" aria-hidden />
       {text}
     </div>

@@ -255,7 +255,7 @@ export default function ApplicantProfilePage() {
       {/* Identity */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-bold tracking-tight">{applicant.name}</h1>
+          <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-semibold tracking-tight">{applicant.name}</h1>
           <p className="text-muted-foreground mt-1 [overflow-wrap:anywhere]">{applicant.email}</p>
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <Badge variant={decided ? 'default' : 'secondary'}>

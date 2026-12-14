@@ -173,7 +173,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                 <CheckCircle className="h-10 w-10 text-emerald" />
               </motion.div>
 
-              <h1 className="text-2xl font-bold mb-2">Application Submitted!</h1>
+              <h1 className="text-2xl font-semibold mb-2">Application Submitted!</h1>
               <p className="text-muted-foreground mb-6">
                 Thank you for applying to <strong>{drive?.name}</strong> at{' '}
                 <strong>{drive?.organisation_name}</strong>.
@@ -235,7 +235,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
         <Card className="border-border/50 bg-card/50 max-w-md w-full">
           <CardContent className="p-8 text-center">
             <X className="h-12 w-12 text-destructive mx-auto mb-4" />
-            <h1 className="text-xl font-bold mb-2">Drive Not Found</h1>
+            <h1 className="text-xl font-semibold mb-2">Drive Not Found</h1>
             <p className="text-muted-foreground mb-4">{driveError || 'This drive does not exist or has been closed.'}</p>
             <Button asChild variant="outline">
               <Link href="/">Back to Home</Link>

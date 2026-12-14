@@ -142,7 +142,7 @@ export default function DashboardLayout({
           aria-current={newDriveActive ? 'page' : undefined}
           title={compact ? 'New drive' : undefined}
           className={cn(
-            "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors duration-150",
+            "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
             newDriveActive ? "bg-success/12 text-success" : "text-foreground hover:bg-sidebar-accent/60",
             compact && "justify-center px-2"
           )}
@@ -174,7 +174,7 @@ export default function DashboardLayout({
                       aria-current={isActive ? 'page' : undefined}
                       title={compact ? item.label : undefined}
                       className={cn(
-                        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] transition-colors duration-150",
+                        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors duration-150",
                         isActive ? "text-success font-medium" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60",
                         compact && "justify-center px-2"
                       )}

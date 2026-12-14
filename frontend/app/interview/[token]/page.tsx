@@ -565,7 +565,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       <Card className="w-full max-w-md border-border/50">
         <CardContent className="p-8 text-center">
           <AlertCircle className="h-10 w-10 text-rose mx-auto mb-4" aria-hidden />
-          <h1 className="text-xl font-bold mb-2">This interview link cannot be used</h1>
+          <h1 className="text-xl font-semibold mb-2">This interview link cannot be used</h1>
           <p className="text-muted-foreground text-sm">
             {(linkError || 'The link is invalid').replace(/\.?$/, '.')} If you think this is a mistake,
             reply to the email that sent you the link.
@@ -598,7 +598,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     return shell(
       <div className="w-full max-w-5xl">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight">Before you begin{driveName ? `: ${driveName}` : ''}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Before you begin{driveName ? `: ${driveName}` : ''}</h1>
           <p className="text-muted-foreground text-sm mt-1">A one-minute read. Then a quick device check.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-[1.1fr_1fr] md:items-start">
@@ -683,7 +683,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             </div>
           </div>
           <div className="space-y-4">
-            <h1 className="text-xl font-bold">Device check</h1>
+            <h1 className="text-xl font-semibold">Device check</h1>
             <ul aria-live="polite">
               <CheckRow
                 ok={camOk}
@@ -751,7 +751,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       <Card className="w-full max-w-md border-border/50">
         <CardContent className="p-8 text-center">
           <AlertCircle className="h-10 w-10 text-rose mx-auto mb-4" aria-hidden />
-          <h1 className="text-xl font-bold mb-2">Your interview has not been saved yet</h1>
+          <h1 className="text-xl font-semibold mb-2">Your interview has not been saved yet</h1>
           <p className="text-muted-foreground text-sm mb-6">
             {endError} Your answers are stored as you give them. Check your connection and try again; please do not
             close this page.
@@ -766,7 +766,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       <Card className="w-full max-w-lg border-border/50">
         <CardContent className="p-8 text-center space-y-3">
           <CheckCircle className="h-12 w-12 text-success mx-auto" aria-hidden />
-          <h1 className="text-2xl font-bold">Interview complete</h1>
+          <h1 className="text-2xl font-semibold">Interview complete</h1>
           <p className="text-muted-foreground text-sm">
             You answered{' '}
             {messages.filter((m) => m.role === 'user' && !(m.phase && CLOSING_PHASES.has(m.phase))).length} questions in{' '}
@@ -1025,7 +1025,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
           <Card className="w-full max-w-md">
             <CardContent className="p-8 text-center space-y-4">
               <AlertCircle className="h-10 w-10 text-rose mx-auto" aria-hidden />
-              <h2 id="blocked-title" className="text-xl font-bold">Interview paused</h2>
+              <h2 id="blocked-title" className="text-xl font-semibold">Interview paused</h2>
               <p className="text-sm text-muted-foreground">
                 {blocked} This has been logged for the hiring team. Fix it to continue; the timer keeps running.
               </p>

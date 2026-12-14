@@ -226,7 +226,7 @@ export default function SettingsPage() {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
         <Spinner className="h-10 w-10 text-link" />
-        <p className="text-muted-foreground animate-pulse">Loading settings...</p>
+        <p className="text-muted-foreground animate-pulse">Loading settings…</p>
       </div>
     )
   }
@@ -353,7 +353,7 @@ export default function SettingsPage() {
                   value={profile.description}
                   onChange={e => setProfile({ ...profile, description: e.target.value })}
                   rows={4}
-                  placeholder="Tell candidates about your organization..."
+                  placeholder="Tell candidates about your organization…"
                 />
               </Row>
 
@@ -363,7 +363,7 @@ export default function SettingsPage() {
                   disabled={!canEdit}
                   value={profile.domain_tags.join(', ')}
                   onChange={e => setProfile({ ...profile, domain_tags: e.target.value.split(',').map(t => t.trim()).filter(Boolean) })}
-                  placeholder="Engineering, Marketing, Data Science..."
+                  placeholder="Engineering, Marketing, Data Science…"
                 />
                 {profile.domain_tags.length > 0 && (
                   <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Tags">

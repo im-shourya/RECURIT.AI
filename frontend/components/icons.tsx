@@ -100,10 +100,10 @@ import {
 export type IconProps = Omit<HugeiconsIconProps, 'icon'>
 export type IconComponent = (props: IconProps) => React.JSX.Element
 
-// Decorative unless given an aria-label.
+// 1.75 matches Geist's stem weight at 14–16px. Decorative unless given an aria-label.
 const make = (icon: HugeiconsIconProps['icon']): IconComponent =>
   function HugeIcon(props) {
-    return <HugeiconsIcon icon={icon} aria-hidden={!props['aria-label']} {...props} />
+    return <HugeiconsIcon icon={icon} strokeWidth={1.75} aria-hidden={!props['aria-label']} {...props} />
   }
 
 export const Activity = make(H_Activity01Icon)

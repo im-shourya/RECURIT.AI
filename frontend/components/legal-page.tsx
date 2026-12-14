@@ -17,7 +17,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
           </Link>
         </Button>
         <div>
-          <h1 className="text-4xl font-bold tracking-tight mb-2">{title}</h1>
+          <h1 className="text-4xl font-semibold tracking-tight mb-2">{title}</h1>
           <p className="text-muted-foreground">Last updated: {LEGAL_UPDATED}</p>
         </div>
         <p role="note" className="rounded-lg border border-border/60 bg-muted/40 p-4 text-sm text-muted-foreground">

@@ -106,7 +106,7 @@ function ResetPasswordForm() {
 
       <Button type="submit" className="w-full" disabled={!canSubmit}>
         {loading ? (
-          'Updating...'
+          'Updating…'
         ) : (
           <>
             <Check className="mr-2 h-4 w-4" />

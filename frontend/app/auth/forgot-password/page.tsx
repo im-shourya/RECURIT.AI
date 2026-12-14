@@ -66,7 +66,7 @@ export default function ForgotPasswordPage() {
           </div>
 
           <Button type="submit" className="w-full border-0" disabled={loading}>
-            {loading ? 'Sending...' : (
+            {loading ? 'Sending…' : (
               <>
                 <Send className="mr-2 h-4 w-4" />
                 Send Recovery Link

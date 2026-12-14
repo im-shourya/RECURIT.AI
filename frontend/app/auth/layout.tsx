@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Link2, ScrollText, ShieldCheck } from '@/components/icons'
+import { HalftoneField } from '@/components/ui/halftone-field'
 
 /**
  * What the product does, stated plainly. This panel used to carry a
@@ -36,6 +37,7 @@ export default function AuthLayout({
     <div className="min-h-screen flex">
       {/* Left panel — what you are signing up for */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-muted">
+        <HalftoneField className="absolute right-0 bottom-0 h-3/5 w-4/5 [mask-image:radial-gradient(ellipse_at_bottom_right,black_25%,transparent_70%)]" />
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <Link href="/" className="flex items-center gap-0.5">
             <span className="text-2xl font-extrabold tracking-tight">

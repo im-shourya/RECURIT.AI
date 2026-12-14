@@ -48,7 +48,7 @@ function LoginForm() {
         return
       }
       toast.success('Welcome back!', {
-        description: 'Redirecting to your dashboard...',
+        description: 'Redirecting to your dashboard…',
       })
       router.push('/dashboard')
     } catch (err: unknown) {
@@ -66,7 +66,7 @@ function LoginForm() {
       transition={{ duration: 0.5 }}
     >
       <div className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
         <p className="mt-2 text-muted-foreground">
           Sign in to your organization account
         </p>

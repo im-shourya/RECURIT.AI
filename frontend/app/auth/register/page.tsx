@@ -63,7 +63,7 @@ export default function RegisterPage() {
     return (
       <div className="text-center p-6 bg-muted/30 rounded-lg border border-border/50" role="status">
         <Mail className="mx-auto h-8 w-8 text-link" />
-        <h1 className="mt-4 text-2xl font-bold tracking-tight">Check your inbox</h1>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">Check your inbox</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           We sent an email to {formData.email}. Use the link in it within 24 hours to
           finish setting up your account.
@@ -82,7 +82,7 @@ export default function RegisterPage() {
       transition={{ duration: 0.5 }}
     >
       <div className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight">Create an account</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Create an account</h1>
         <p className="mt-2 text-muted-foreground">
           Get started with your organization in minutes
         </p>

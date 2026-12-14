@@ -48,7 +48,7 @@ export function StatCard({
         )}
       </div>
       <div>
-        <div className="text-[2.75rem] font-semibold leading-none tracking-tight tabular-nums text-foreground">
+        <div className="font-mono text-[2.75rem] font-medium leading-none tracking-tighter tabular-nums text-foreground">
           {value == null ? '—' : <CountUp value={value} suffix={suffix} />}
         </div>
         <p className="mt-2.5 text-xs text-muted-foreground">{note}</p>
