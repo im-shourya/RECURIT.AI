@@ -56,6 +56,8 @@ import {
   Logout03Icon as H_Logout03Icon,
   Mail01Icon as H_Mail01Icon,
   Menu01Icon as H_Menu01Icon,
+  Mic01Icon as H_Mic01Icon,
+  MicOff01Icon as H_MicOff01Icon,
   Moon02Icon as H_Moon02Icon,
   MoreHorizontalIcon as H_MoreHorizontalIcon,
   Note01Icon as H_Note01Icon,
@@ -161,6 +163,8 @@ export const LogIn = make(H_Login03Icon)
 export const LogOut = make(H_Logout03Icon)
 export const Mail = make(H_Mail01Icon)
 export const Menu = make(H_Menu01Icon)
+export const Mic = make(H_Mic01Icon)
+export const MicOff = make(H_MicOff01Icon)
 export const Monitor = make(H_ComputerIcon)
 export const MonitorUp = make(H_ComputerScreenShareIcon)
 export const Moon = make(H_Moon02Icon)

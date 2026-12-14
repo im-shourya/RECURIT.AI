@@ -735,3 +735,41 @@
     }
   }
 }
+
+/*
+ * An interviewer message leaves the orb: the bubble unfolds out of a dot at
+ * its top-left corner (nearest the orb), then its words sharpen in one by
+ * one from a slight blur. Played once, when the message arrives.
+ */
+@keyframes bubble-unfold {
+  from {
+    clip-path: inset(0 calc(100% - 1.75rem) calc(100% - 1.75rem) 0 round 999px);
+    opacity: 0.6;
+  }
+  to {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(4px);
+  }
+}
+@layer utilities {
+  .ai-unfold {
+    animation: bubble-unfold 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ai-word {
+    display: inline-block;
+    animation: word-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-unfold,
+    .ai-word {
+      animation: none;
+    }
+  }
+}
