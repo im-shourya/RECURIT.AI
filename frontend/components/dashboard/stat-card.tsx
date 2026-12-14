@@ -33,7 +33,7 @@ export function StatCard({
   return (
     <div className="solid-panel flex flex-col justify-between gap-5 p-5">
       <div className="flex items-center gap-2.5">
-        <span className={cn('raised-sm flex size-8 items-center justify-center rounded-lg border', tone ? TONES[tone] : 'border-border bg-secondary text-muted-foreground')}>
+        <span className={cn('flex size-8 items-center justify-center rounded-lg border', tone ? TONES[tone] : 'border-border bg-secondary text-muted-foreground')}>
           <Icon className="size-4" aria-hidden />
         </span>
         <span className="text-sm text-muted-foreground">{label}</span>

@@ -89,7 +89,7 @@ type TrackProps = React.ComponentProps<'div'> & {
 /**
  * A row of tabs or segmented options on liquid glass, with a glass capsule
  * that slides under the selected item and stretches like a droplet on the
- * way. The children keep their own roles; mark each option data-glass-item.
+ * way. The children keep their own roles and markup; mark each option data-glass-item.
  */
 export function GlassTabs({ active, strength = 28, className, children, onPointerMove, ...rest }: TrackProps) {
   const filterId = `lg-${useId().replace(/:/g, '')}`
@@ -105,7 +105,7 @@ export function GlassTabs({ active, strength = 28, className, children, onPointe
     const row = rowRef.current
     const lens = lensRef.current
     if (!row || !lens) return
-    const target = active === null ? null : row.querySelectorAll<HTMLElement>(':scope > [data-glass-item]')[active]
+    const target = active === null ? null : row.querySelectorAll<HTMLElement>('[data-glass-item]')[active]
     if (!target?.offsetWidth) {
       lens.style.opacity = '0'
       prev.current = null
@@ -116,7 +116,10 @@ export function GlassTabs({ active, strength = 28, className, children, onPointe
     lens.style.width = `${target.offsetWidth}px`
     lens.style.height = `${target.offsetHeight}px`
     lens.style.borderRadius = getComputedStyle(target).borderTopLeftRadius
-    lens.style.transform = `translate(${target.offsetLeft}px, ${target.offsetTop}px)`
+    // Measured, not offsetLeft/Top, so items may sit inside a list.
+    const r = target.getBoundingClientRect()
+    const o = row.getBoundingClientRect()
+    lens.style.transform = `translate(${r.left - o.left}px, ${r.top - o.top}px)`
     if (snap) {
       void lens.offsetWidth // commit the jump before transitions return
       lens.style.transition = ''

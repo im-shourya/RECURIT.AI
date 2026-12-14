@@ -678,7 +678,7 @@
     mask-composite: exclude;
     pointer-events: none;
   }
-  .glass > [data-glass-item] {
+  .glass [data-glass-item] {
     position: relative;
     z-index: 1;
   }
@@ -691,6 +691,7 @@
     transition:
       transform 0.45s var(--ease-glass-spring),
       width 0.45s var(--ease-glass-spring),
+      height 0.45s var(--ease-glass-spring),
       opacity 0.2s ease;
     pointer-events: none;
   }
@@ -719,7 +720,7 @@
       0 6px 18px rgb(0 0 0 / 0.16);
   }
   /* Swells slightly while the selected option is pressed */
-  .glass:has(> [data-glass-item][aria-selected="true"]:active, > [data-glass-item][aria-checked="true"]:active, > [data-glass-item][aria-pressed="true"]:active) .glass-lens-drop {
+  .glass:has([data-glass-item]:is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current="true"]):active) .glass-lens-drop {
     transform: scale(1.06);
   }
 

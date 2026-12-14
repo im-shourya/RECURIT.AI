@@ -159,7 +159,7 @@ export function NotificationBell({ className }: { className?: string }) {
                         !item.read && 'bg-primary/[0.06]',
                       )}
                     >
-                      <span className={cn('raised-sm mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border', TONES[item.kind] ?? 'border-border bg-secondary text-muted-foreground')}>
+                      <span className={cn('mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border', TONES[item.kind] ?? 'border-border bg-secondary text-muted-foreground')}>
                         <Icon className="size-4" aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
