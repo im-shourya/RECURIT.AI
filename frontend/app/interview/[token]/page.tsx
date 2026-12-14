@@ -837,7 +837,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   return (
     <div id="main-content" className="relative isolate flex min-h-screen flex-col overflow-hidden bg-background lg:h-screen">
       {/* A dune of glyphs along the bottom that heaves with the voice. Decorative. */}
-      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} className="absolute inset-x-0 bottom-0 -z-10 h-[30vh] w-full opacity-80" />
+      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} className="absolute inset-x-0 bottom-0 -z-10 h-[18vh] w-full opacity-80" />
 
       {/* Entrance: the orb assembles first, then this bar drops in. */}
       <header className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-top-6 [animation-delay:450ms] flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5">
@@ -882,7 +882,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         {/* The interviewer: the orb on top, the conversation as a chat, your answer box */}
         <section aria-label="Interviewer" className="order-2 flex min-h-[60vh] flex-col gap-3 lg:order-1 lg:min-h-0">
           <div className="flex shrink-0 items-center gap-3">
-            <DotOrb state={orbState} getLevel={orbLevel} className="w-20" />
+            <DotOrb state={orbState} getLevel={orbLevel} pulse={lastAi} className="w-20" />
             <p className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none [animation-delay:700ms] flex items-center gap-2 text-sm text-muted-foreground" aria-hidden>
               {status}
               {(orbState === 'thinking' || orbState === 'speaking') && <Dots />}
@@ -897,13 +897,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   <div
                     className={cn(
                       'max-w-[85%] rounded-2xl px-3.5 py-2 leading-relaxed',
-                      m.role === 'ai' ? 'rounded-tl-md border border-border bg-card/90 backdrop-blur' : 'rounded-tr-md bg-primary text-primary-foreground',
+                      m.role === 'ai' ? 'ai-unfold rounded-tl-md border border-border bg-card/90 backdrop-blur' : 'rounded-tr-md bg-primary text-primary-foreground',
                     )}
                   >
                     {m.role === 'ai' && m.phase === 'follow_up' && (
                       <span className="mb-0.5 block text-2xs font-semibold text-muted-foreground">Follow-up</span>
                     )}
-                    {m.text}
+                    {m.role === 'ai' ? <Words text={m.text} /> : m.text}
                     {i === lastAi && (
                       <button
                         type="button"
@@ -1098,6 +1098,22 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         </div>
       )}
     </div>
+  )
+}
+
+/** An interviewer message, its words sharpening in one after another as it arrives. */
+function Words({ text }: { text: string }) {
+  const words = text.split(/\s+/).filter(Boolean)
+  // The whole line lands within about a second, however long it is.
+  const stagger = words.length > 1 ? Math.min(45, 900 / (words.length - 1)) : 0
+  return (
+    <>
+      {words.map((w, i) => (
+        <span key={i}>
+          <span className="ai-word" style={{ animationDelay: `${220 + i * stagger}ms` }}>{w}</span>{' '}
+        </span>
+      ))}
+    </>
   )
 }
 

@@ -5,11 +5,11 @@ import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 /*
- * The interview room's floor: a dune of text glyphs along the bottom edge,
- * the landing page's terminal terrain gathered into a mound. It shimmers
- * slowly, and heaves with a voice: strongly with the interviewer's while it
- * speaks, gently with the candidate's while they answer. Loose grains drift
- * just above the surface. No glow.
+ * The interview room's floor: a low band of text glyphs along the bottom
+ * edge, like the landing page's terminal terrain. It shimmers slowly; while
+ * the interviewer speaks, waves run along it from the middle out to both
+ * sides with its voice, and the candidate's voice stirs it gently. Loose
+ * grains drift just above the surface. No glow, no mound.
  *
  * Canvas 2D: glyphs are drawn once into an atlas and stamped, ~30 fps,
  * paused off screen and in background tabs, one still frame under reduced
@@ -113,21 +113,14 @@ export function GlyphFloor({
       buildAtlas()
     }
 
-    // Height of the dune at x, in px: a mound in the middle that heaves with
-    // the voice, low drifts across the rest, both moving with slow noise.
+    // Height of the band at x, in px: low drifts moving with slow noise, and
+    // waves travelling outward from the middle while there is a voice.
     const heightAt = (x: number, wave: number) => {
-      const Hm = H * (0.16 + 0.58 * clamp01(L))
-      const Wm = W * (0.2 + 0.05 * clamp01(L))
-      const u = (x - W / 2) / Wm
-      const au = Math.abs(u)
-      const tri = au < 1 ? Math.min(1, 1.09 * Math.pow(1 - au, 1.15)) : 0
-      const wob = 1 + 0.26 * (noise3(x * 0.022, T * 1.25, 3.7) - 0.5)
-      const lumpAt = 0.46 * Math.sin(T * 0.83 + 1.3)
-      const lump = 0.2 * Math.exp(-((u - lumpAt) ** 2) / 0.07) * (0.5 + 0.5 * Math.sin(T * 1.9)) * (au < 1 ? 1 : 0)
-      const drift = H * 0.1 * noise3(x * 0.006, T * 0.2, 8.1)
-      // While the interviewer speaks, ripples run out from the mound.
-      const ripple = wave * H * 0.06 * Math.max(0, Math.sin(au * 6 - T * 7)) * Math.exp(-au * 0.6)
-      return Hm * (tri * wob + lump) + drift + ripple
+      const base = H * (0.2 + 0.16 * noise3(x * 0.012, T * 0.35, 8.1))
+      const d = Math.abs(x - W / 2) / W // 0 in the middle, 0.5 at the edges
+      const ripple = wave * H * 0.42 * Math.max(0, Math.sin(d * 38 - T * 8)) * (1 - d)
+      const swell = H * 0.12 * clamp01(L) * (1 - d) // the whole band lifts a little with the voice
+      return base + ripple + swell
     }
 
     const draw = () => {

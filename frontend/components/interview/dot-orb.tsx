@@ -60,20 +60,25 @@ function rgb(css: string, fallback: string) {
 export function DotOrb({
   state,
   getLevel,
+  pulse = 0,
   className,
 }: {
   state: OrbState
   /** 0..1: the interviewer's voice while it speaks, otherwise the microphone. */
   getLevel: () => number
+  /** Change it (e.g. the message count) to make the sphere swell once, as a message leaves it. */
+  pulse?: number
   className?: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stateRef = useRef(state)
   const levelRef = useRef(getLevel)
+  const pulseRef = useRef(pulse)
   useEffect(() => {
     stateRef.current = state
     levelRef.current = getLevel
-  }, [state, getLevel])
+    pulseRef.current = pulse
+  }, [state, getLevel, pulse])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -90,6 +95,8 @@ export function DotOrb({
     let time = 1.2
     let age = reduced ? ASSEMBLE_S : 0 // seconds since mount, for the assembly
     let rot = 0
+    let seenPulse = pulseRef.current
+    let popAt = -9 // age of the last swell
     let last = performance.now()
     let raf = 0
     let visible = true
@@ -113,6 +120,11 @@ export function DotOrb({
       time += dt
       age += dt
       const k = Math.min(1, age / ASSEMBLE_S)
+      if (pulseRef.current !== seenPulse) {
+        seenPulse = pulseRef.current
+        popAt = age
+      }
+      const pop = Math.exp(-(age - popAt) * 7) // 1 right after a message, fading to 0
       rot += (s === 'thinking' ? 0.9 : 0.35) * dt
       const prog = PROGRAM[s]
       for (let q = 0; q < 4; q++) {
@@ -121,7 +133,7 @@ export function DotOrb({
         weight[q] += Math.abs(d) <= step ? d : d > 0 ? step : -step
       }
 
-      const R = size * 0.42 * (1 + (s === 'speaking' ? level * 0.07 : 0))
+      const R = size * 0.42 * (1 + (s === 'speaking' ? level * 0.07 : 0) + pop * 0.08)
       const c0 = size / 2
       const cy = Math.cos(rot), sy = Math.sin(rot)
       const tilt = 0.35, ct = Math.cos(tilt), st = Math.sin(tilt)
@@ -152,7 +164,7 @@ export function DotOrb({
           pulse = Math.max(pulse, Math.max(0, 1 - (e * e) / 0.02) ** 2 * weight[2])
         }
         if (weight[3] > 0.001) pulse = Math.max(pulse, chaseDist(chase, 22) ** 2 * weight[3])
-        lit[n] = Math.max(lit[n] * decay, pulse * gain)
+        lit[n] = Math.max(lit[n] * decay, pulse * gain, pop * 0.6)
 
         // Each dot grows in place, top of the sphere first.
         const grown = easeOut(Math.max(0, Math.min(1, k * 1.6 - 0.6 * ((1 - y) / 2))))
