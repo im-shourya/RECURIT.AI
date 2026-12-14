@@ -28,7 +28,6 @@ import {
   Mic,
   Monitor,
   MonitorUp,
-  Settings,
   Send,
   ShieldCheck,
   Video,
@@ -837,9 +836,11 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
   return (
     <div id="main-content" className="relative isolate flex min-h-screen flex-col overflow-hidden bg-background lg:h-screen">
-      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} className="absolute inset-x-0 bottom-0 -z-10 h-[36vh] w-full" />
+      {/* A dune of glyphs along the bottom that heaves with the voice. Decorative. */}
+      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} className="absolute inset-x-0 bottom-0 -z-10 h-[30vh] w-full opacity-80" />
 
-      <header className="flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5">
+      {/* Entrance: the orb assembles first, then this bar drops in. */}
+      <header className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-top-6 [animation-delay:450ms] flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5">
         <p className="min-w-0 truncate text-sm">
           <span className="font-semibold tracking-tight">RECRUIT<span className="text-link">.AI</span></span>
           {driveName && (
@@ -877,107 +878,71 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         {timeRemaining === 60 ? 'One minute remaining' : timeRemaining === 30 ? '30 seconds remaining' : ''}
       </p>
 
-      <main className="grid min-h-0 flex-1 gap-5 px-5 pb-5 lg:grid-cols-2 lg:gap-8 lg:px-10 lg:pb-8">
-        {/* You, on camera, with the call controls on the video */}
-        <section aria-label="Your camera" className="order-2 flex min-h-0 flex-col gap-3 lg:order-1 lg:justify-center">
-          <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-border bg-muted shadow-elevation-3">
-            <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
-            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
-              <span className="h-2 w-2 rounded-full bg-destructive" aria-hidden /> Live
-            </span>
-            <div className="liquid-glass absolute bottom-3 right-3 flex items-center gap-1 rounded-2xl border p-1">
-              <span className="flex items-center gap-2 px-2" title="Microphone level">
-                <Mic className="h-4 w-4 text-muted-foreground" aria-hidden />
-                <span
-                  role="meter"
-                  aria-label="Microphone level"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={0}
-                  className="h-1.5 w-12 overflow-hidden rounded-full bg-muted"
-                >
-                  <span ref={meterRef} className="block h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
-                </span>
-              </span>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" className="size-9 rounded-xl" aria-label="Camera and microphone">
-                    <Settings className="h-4 w-4" aria-hidden />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-72">
-                  <DevicePicker devices={devices} stream={camStream.current} onPick={switchDevice} />
-                </PopoverContent>
-              </Popover>
-            </div>
-          </div>
-          <p className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><Video className="h-3.5 w-3.5" aria-hidden /> Random camera photos</span>
-            <span className="flex items-center gap-1.5"><MonitorUp className="h-3.5 w-3.5" aria-hidden /> Random screenshots</span>
-          </p>
-        </section>
-
+      <main className="grid min-h-0 flex-1 gap-6 px-5 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10 lg:px-10 lg:pb-24">
         {/* The interviewer: the orb on top, the conversation as a chat, your answer box */}
-        <section aria-label="Interviewer" className="order-1 flex min-h-[70vh] flex-col overflow-hidden rounded-3xl border border-border bg-card/85 shadow-elevation-2 backdrop-blur lg:order-2 lg:min-h-0">
-          <div className="flex flex-col items-center gap-1 border-b border-border px-4 pb-3 pt-4">
-            <DotOrb state={orbState} getLevel={orbLevel} className="w-28 sm:w-32" />
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <section aria-label="Interviewer" className="order-2 flex min-h-[60vh] flex-col gap-3 lg:order-1 lg:min-h-0">
+          <div className="flex shrink-0 items-center gap-3">
+            <DotOrb state={orbState} getLevel={orbLevel} className="w-20" />
+            <p className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none [animation-delay:700ms] flex items-center gap-2 text-sm text-muted-foreground" aria-hidden>
               {status}
               {(orbState === 'thinking' || orbState === 'speaking') && <Dots />}
             </p>
           </div>
 
-          <ol className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-4 text-sm" aria-label="Conversation" aria-live="polite">
-            {messages.map((m, i) => (
-              <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
-                <div
-                  className={cn(
-                    'max-w-[85%] rounded-2xl px-3.5 py-2 leading-relaxed',
-                    m.role === 'ai' ? 'rounded-tl-md border border-border bg-secondary' : 'rounded-tr-md bg-primary text-primary-foreground',
-                  )}
-                >
-                  {m.role === 'ai' && m.phase === 'follow_up' && (
-                    <span className="mb-0.5 block text-2xs font-semibold text-muted-foreground">Follow-up</span>
-                  )}
-                  {m.text}
-                  {i === lastAi && (
-                    <button
-                      type="button"
-                      onClick={replay}
-                      className="mt-1 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      <Volume2 className={cn('h-3.5 w-3.5', aiSpeaking && 'text-link')} aria-hidden /> Replay
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-            {/* What is happening right now, as the next bubble */}
-            {listening === 'hearing' && (
-              <li className="flex justify-end">
-                <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
-                  <span className="size-1.5 rounded-full bg-success animate-pulse motion-reduce:animate-none" aria-hidden /> Listening…
-                </span>
-              </li>
-            )}
-            {listening === 'transcribing' && (
-              <li className="flex justify-end">
-                <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
-                  <Dots /> Writing down your answer…
-                </span>
-              </li>
-            )}
-            {sending && listening !== 'transcribing' && (
-              <li className="flex">
-                <span className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-border bg-secondary px-3.5 py-2.5">
-                  <Dots />
-                </span>
-              </li>
-            )}
-            <li ref={chatEnd} aria-hidden />
-          </ol>
+          <div className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-bottom-2 [animation-delay:800ms] min-h-0 flex-1 overflow-y-auto">
+            {/* Short conversations sit at the bottom, next to the answer box */}
+            <ol className="flex min-h-full flex-col justify-end gap-2.5 py-2 text-sm" aria-label="Conversation" aria-live="polite">
+              {messages.map((m, i) => (
+                <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
+                  <div
+                    className={cn(
+                      'max-w-[85%] rounded-2xl px-3.5 py-2 leading-relaxed',
+                      m.role === 'ai' ? 'rounded-tl-md border border-border bg-card/90 backdrop-blur' : 'rounded-tr-md bg-primary text-primary-foreground',
+                    )}
+                  >
+                    {m.role === 'ai' && m.phase === 'follow_up' && (
+                      <span className="mb-0.5 block text-2xs font-semibold text-muted-foreground">Follow-up</span>
+                    )}
+                    {m.text}
+                    {i === lastAi && (
+                      <button
+                        type="button"
+                        onClick={replay}
+                        className="mt-1 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <Volume2 className={cn('h-3.5 w-3.5', aiSpeaking && 'text-link')} aria-hidden /> Replay
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+              {/* What is happening right now, as the next bubble */}
+              {listening === 'hearing' && (
+                <li className="flex justify-end">
+                  <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
+                    <span className="size-1.5 rounded-full bg-success animate-pulse motion-reduce:animate-none" aria-hidden /> Listening…
+                  </span>
+                </li>
+              )}
+              {listening === 'transcribing' && (
+                <li className="flex justify-end">
+                  <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
+                    <Dots /> Writing down your answer…
+                  </span>
+                </li>
+              )}
+              {sending && listening !== 'transcribing' && (
+                <li className="flex">
+                  <span className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-border bg-card/90 px-3.5 py-2.5">
+                    <Dots />
+                  </span>
+                </li>
+              )}
+              <li ref={chatEnd} aria-hidden />
+            </ol>
+          </div>
 
-          <div className="space-y-2 border-t border-border p-3">
+          <div className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none [animation-delay:900ms] shrink-0 space-y-2">
             {phase === 'confirm_end' && (
               <div className="flex flex-wrap gap-2" role="group" aria-label="End the interview?">
                 <Button size="sm" onClick={endInterview} disabled={sending}>
@@ -990,20 +955,23 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 )}
               </div>
             )}
-            <Textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                  e.preventDefault()
-                  submit()
-                }
-              }}
-              placeholder={voiceSupported ? 'Speak your answer, or type it here…' : 'Type your answer…'}
-              aria-label="Your answer"
-              rows={2}
-              disabled={sending || aiSpeaking || phase === 'confirm_end'}
-            />
+            {/* Solid behind the field, so the glyph floor never runs under typed text */}
+            <div className="rounded-md bg-background">
+              <Textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault()
+                    submit()
+                  }
+                }}
+                placeholder={voiceSupported ? 'Speak your answer, or type it here…' : 'Type your answer…'}
+                aria-label="Your answer"
+                rows={2}
+                disabled={sending || aiSpeaking || phase === 'confirm_end'}
+              />
+            </div>
             <div className="flex items-center gap-2">
               <p className="min-w-0 text-xs leading-snug text-muted-foreground">
                 {!voiceSupported || voiceOff
@@ -1025,6 +993,64 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               </Button>
             </div>
           </div>
+        </section>
+
+        {/* You, on camera, with the call controls on the video */}
+        <section aria-label="Your camera" className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none zoom-in-95 [animation-delay:250ms] order-1 flex min-h-0 flex-col justify-center gap-3 lg:order-2">
+          <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-border bg-muted shadow-elevation-3">
+            <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
+            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
+              <span className="h-2 w-2 rounded-full bg-destructive" aria-hidden /> Live
+            </span>
+            <div className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
+              <p className="liquid-glass flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-medium" aria-live="polite">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-2 rounded-full',
+                    orbState === 'listening' ? 'bg-success animate-pulse motion-reduce:animate-none' : orbState === 'speaking' ? 'bg-foreground' : 'bg-muted-foreground',
+                  )}
+                />
+                {listening === 'transcribing' ? 'Writing down your answer…' : orbState === 'speaking' ? 'Interviewer is speaking' : status}
+              </p>
+              <div className="liquid-glass flex items-center gap-1 rounded-2xl border p-1">
+                <span
+                  role="meter"
+                  aria-label="Microphone level"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={0}
+                  className="ml-2 h-1.5 w-10 overflow-hidden rounded-full bg-muted"
+                >
+                  <span ref={meterRef} className="block h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
+                </span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" size="icon" className="size-9 rounded-xl" aria-label="Change microphone">
+                      <Mic className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-72">
+                    <DevicePicker only="audioinput" devices={devices} stream={camStream.current} onPick={switchDevice} />
+                  </PopoverContent>
+                </Popover>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" size="icon" className="size-9 rounded-xl" aria-label="Change camera">
+                      <Video className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-72">
+                    <DevicePicker only="videoinput" devices={devices} stream={camStream.current} onPick={switchDevice} />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
+          </div>
+          <p className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><Video className="h-3.5 w-3.5" aria-hidden /> Random camera photos</span>
+            <span className="flex items-center gap-1.5"><MonitorUp className="h-3.5 w-3.5" aria-hidden /> Random screenshots</span>
+          </p>
         </section>
       </main>
 
@@ -1091,15 +1117,18 @@ function DevicePicker({
   devices,
   stream,
   onPick,
+  only,
 }: {
   devices: MediaDeviceInfo[]
   stream: MediaStream | null
   onPick: (kind: 'videoinput' | 'audioinput', deviceId: string) => void
+  /** Just one of the two lists (the in-call camera and mic buttons). */
+  only?: 'videoinput' | 'audioinput'
 }) {
   const kinds = [
     { kind: 'videoinput' as const, track: 'video', label: 'Camera' },
     { kind: 'audioinput' as const, track: 'audio', label: 'Microphone' },
-  ]
+  ].filter((k) => !only || k.kind === only)
   return (
     <div className="space-y-3">
       {kinds.map(({ kind, track, label }) => {

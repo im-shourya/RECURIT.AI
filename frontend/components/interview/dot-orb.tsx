@@ -13,7 +13,8 @@ import type { OrbState } from './ai-orb'
  *   thinking  - two lights drifting over the surface
  *   idle      - a slow chase
  * Lit dots take the accent colour, the rest the ink colour, both read from
- * the theme. No glow. Canvas 2D; paused off screen; still under reduced motion.
+ * the theme. On mount the sphere assembles, top dots first. No glow.
+ * Canvas 2D; paused off screen; still under reduced motion.
  */
 
 const RINGS = 16
@@ -21,6 +22,8 @@ const TAU = Math.PI * 2
 const PROGRAM: Record<OrbState, number> = { idle: 0, thinking: 1, listening: 2, speaking: 3 }
 
 type Dot = { x: number; y: number; z: number; seed: number }
+const ASSEMBLE_S = 0.9
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 
 function mulberry32(a: number) {
   return () => {
@@ -85,6 +88,7 @@ export function DotOrb({
     let accent = '#2868F6'
     let size = 0
     let time = 1.2
+    let age = reduced ? ASSEMBLE_S : 0 // seconds since mount, for the assembly
     let rot = 0
     let last = performance.now()
     let raf = 0
@@ -107,6 +111,8 @@ export function DotOrb({
       const s = stateRef.current
       const level = Math.max(0, Math.min(1, levelRef.current()))
       time += dt
+      age += dt
+      const k = Math.min(1, age / ASSEMBLE_S)
       rot += (s === 'thinking' ? 0.9 : 0.35) * dt
       const prog = PROGRAM[s]
       for (let q = 0; q < 4; q++) {
@@ -148,14 +154,16 @@ export function DotOrb({
         if (weight[3] > 0.001) pulse = Math.max(pulse, chaseDist(chase, 22) ** 2 * weight[3])
         lit[n] = Math.max(lit[n] * decay, pulse * gain)
 
+        // Each dot grows in place, top of the sphere first.
+        const grown = easeOut(Math.max(0, Math.min(1, k * 1.6 - 0.6 * ((1 - y) / 2))))
         const x1 = x * cy + z * sy, z1 = -x * sy + z * cy
         const y2 = y * ct - z1 * st, z2 = y * st + z1 * ct
         const f = 2.8 / (2.8 - z2), depth = (z2 + 1) / 2
-        X[n] = c0 + x1 * R * f
-        Y[n] = c0 - y2 * R * f
+        X[n] = c0 + x1 * R * f * grown
+        Y[n] = c0 - y2 * R * f * grown
         D[n] = depth
-        Rr[n] = (size / 190) * (0.45 + 0.75 * depth) * f + 0.9 * lit[n]
-        A[n] = Math.min(1, 0.1 + 0.035 * Math.sin(seed + time * 1.6) + 0.32 * depth * depth + 0.75 * lit[n])
+        Rr[n] = ((size / 190) * (0.45 + 0.75 * depth) * f + 0.9 * lit[n]) * (0.4 + 0.6 * grown)
+        A[n] = Math.min(1, 0.1 + 0.035 * Math.sin(seed + time * 1.6) + 0.32 * depth * depth + 0.75 * lit[n]) * grown
       }
       order.sort((p, q) => D[p] - D[q]) // back to front
       for (const n of order) {

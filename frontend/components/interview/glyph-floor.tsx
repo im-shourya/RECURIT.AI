@@ -5,20 +5,48 @@ import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 /*
- * The landing page's terminal-glyph terrain as the interview room's floor:
- * dunes of characters rising from both lower edges, a valley in the middle so
- * nothing sits under the content. While the interviewer speaks, waves ripple
- * out from the middle with the loudness of its voice. Decorative only; about
- * 20 fps, paused off screen, one still frame under reduced motion.
+ * The interview room's floor: a dune of text glyphs along the bottom edge,
+ * the landing page's terminal terrain gathered into a mound. It shimmers
+ * slowly, and heaves with a voice: strongly with the interviewer's while it
+ * speaks, gently with the candidate's while they answer. Loose grains drift
+ * just above the surface. No glow.
+ *
+ * Canvas 2D: glyphs are drawn once into an atlas and stamped, ~30 fps,
+ * paused off screen and in background tabs, one still frame under reduced
+ * motion. Decorative only.
  */
 
-const GLYPHS = '.·:;+?$#%@' // lightest to densest
-const CELL = 15
-const FRAME_MS = 50
+const RAMP = "/|()1?jtfrxnuvczYUJCLQ0OZmwqpdbkhao*#MW&8%B@$" // lightest to heaviest
+const DUST = ";:+~=-'"
+const CW = 7 // cell width and height, px
+const CH = 11
+const FRAME_MS = 33
 
-function hash(x: number, y: number) {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
-  return s - Math.floor(s)
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
+
+// Seeded value noise: cheap enough to sample for every cell, every frame.
+const TABLE = (() => {
+  const t = new Float32Array(512)
+  let s = 1234567
+  for (let i = 0; i < 512; i++) {
+    s = (s * 1664525 + 1013904223) >>> 0
+    t[i] = s / 4294967296
+  }
+  return t
+})()
+const nh = (i: number, j: number, k: number) => TABLE[(i * 73 + j * 151 + k * 211) & 511]
+function noise3(x: number, y: number, z: number) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z)
+  let fx = x - xi, fy = y - yi, fz = z - zi
+  fx = fx * fx * (3 - 2 * fx)
+  fy = fy * fy * (3 - 2 * fy)
+  fz = fz * fz * (3 - 2 * fz)
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+  const x0 = lerp(nh(xi, yi, zi), nh(xi + 1, yi, zi), fx)
+  const x1 = lerp(nh(xi, yi + 1, zi), nh(xi + 1, yi + 1, zi), fx)
+  const x2 = lerp(nh(xi, yi, zi + 1), nh(xi + 1, yi, zi + 1), fx)
+  const x3 = lerp(nh(xi, yi + 1, zi + 1), nh(xi + 1, yi + 1, zi + 1), fx)
+  return lerp(lerp(x0, x1, fy), lerp(x2, x3, fy), fz)
 }
 
 export function GlyphFloor({
@@ -26,8 +54,9 @@ export function GlyphFloor({
   getLevel,
   className,
 }: {
+  /** The interviewer is talking: the dune heaves fully with its voice. */
   speaking: boolean
-  /** 0..1, the interviewer's voice; only read while speaking. */
+  /** 0..1: the interviewer's voice while it speaks, otherwise the microphone. */
   getLevel: () => number
   className?: string
 }) {
@@ -44,60 +73,95 @@ export function GlyphFloor({
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let w = 0, h = 0, cols = 0, rows = 0
-    let ridge: number[] = []
+    const chars = RAMP + DUST
+    const atlas = document.createElement('canvas')
+    let dpr = 1, W = 0, H = 0, cols = 0, rows = 0, aw = 0, ah = 0
     let ink = '#F4F4F5', accent = '#2868F6'
-    let energy = 0 // eases in and out so waves never start or stop abruptly
-    let raf = 0, last = 0, visible = true
-    const start = performance.now()
+    let L = 0, Lv = 0 // the voice level, on a spring, so the dune heaves rather than jumps
+    let T = 0, last = 0, raf = 0, visible = true
 
+    const buildAtlas = () => {
+      aw = Math.ceil(CW * dpr) + 2
+      ah = Math.ceil(CH * dpr) + 2
+      atlas.width = aw * chars.length
+      atlas.height = ah * 2 // row 0 ink, row 1 accent
+      const a = atlas.getContext('2d')
+      if (!a) return
+      a.clearRect(0, 0, atlas.width, atlas.height)
+      a.textAlign = 'center'
+      a.textBaseline = 'middle'
+      a.font = `600 ${(CH * dpr * 0.95).toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`
+      ;[ink, accent].forEach((colour, row) => {
+        a.fillStyle = colour
+        for (let i = 0; i < chars.length; i++) a.fillText(chars[i], i * aw + aw / 2, row * ah + ah / 2)
+      })
+    }
     const readColors = () => {
       const css = getComputedStyle(document.documentElement)
       ink = css.getPropertyValue('--foreground').trim() || ink
       accent = css.getPropertyValue('--primary').trim() || accent
+      buildAtlas()
     }
     const layout = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      w = canvas.clientWidth
-      h = canvas.clientHeight
-      canvas.width = Math.round(w * dpr)
-      canvas.height = Math.round(h * dpr)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.font = `${CELL - 3}px ui-monospace, monospace`
-      ctx.textAlign = 'center'
-      cols = Math.ceil(w / CELL)
-      rows = Math.ceil(h / CELL)
-      // Rows of terrain per column: high at both edges, low in the middle, a little rough.
-      ridge = Array.from({ length: cols }, (_, c) => {
-        const x = cols > 1 ? c / (cols - 1) : 0.5
-        const edge = Math.pow(Math.abs(x - 0.5) * 2, 2.2)
-        const rough = 0.5 + 0.5 * Math.sin(c * 0.37) * Math.cos(c * 0.13)
-        return rows * (0.18 + 0.62 * edge + 0.12 * rough)
-      })
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      W = canvas.clientWidth
+      H = canvas.clientHeight
+      canvas.width = Math.round(W * dpr)
+      canvas.height = Math.round(H * dpr)
+      cols = Math.ceil(W / CW) + 1
+      rows = Math.ceil(H / CH)
+      buildAtlas()
     }
 
-    const draw = (now: number) => {
-      ctx.clearRect(0, 0, w, h)
-      const t = (now - start) / 1000
-      const target = speakingRef.current ? Math.max(0.25, Math.min(1, levelRef.current())) : 0
-      energy += (target - energy) * 0.18
-      const cx = w / 2
-      for (let c = 0; c < cols; c++) {
-        const top = rows - ridge[c]
-        for (let r = Math.max(0, Math.floor(top) - 6); r < rows; r++) {
-          const x = c * CELL + CELL / 2
-          const y = r * CELL + CELL
-          const depth = Math.max(0, Math.min(1, (r - top) / Math.max(1, ridge[c])))
-          // A ring of waves travelling outward from the bottom centre.
-          const dist = Math.hypot(x - cx, (h - y) * 2.2)
-          const wave = energy * Math.max(0, Math.sin(dist / 26 - t * 7)) * Math.exp(-dist / (w * 0.45))
-          const v = depth * 0.75 + wave * 0.9
-          if (v < 0.04) continue
-          const jitter = hash(c, r + Math.floor(t * 3)) * 0.25 // a slow flicker, like the landing terrain
-          const i = Math.min(GLYPHS.length - 1, Math.floor((v * 0.85 + jitter) * GLYPHS.length))
-          ctx.globalAlpha = Math.min(0.85, 0.08 + v * 0.55)
-          ctx.fillStyle = wave > 0.35 || hash(c, r) < 0.1 ? accent : ink
-          ctx.fillText(GLYPHS[i], x, y)
+    // Height of the dune at x, in px: a mound in the middle that heaves with
+    // the voice, low drifts across the rest, both moving with slow noise.
+    const heightAt = (x: number, wave: number) => {
+      const Hm = H * (0.16 + 0.58 * clamp01(L))
+      const Wm = W * (0.2 + 0.05 * clamp01(L))
+      const u = (x - W / 2) / Wm
+      const au = Math.abs(u)
+      const tri = au < 1 ? Math.min(1, 1.09 * Math.pow(1 - au, 1.15)) : 0
+      const wob = 1 + 0.26 * (noise3(x * 0.022, T * 1.25, 3.7) - 0.5)
+      const lumpAt = 0.46 * Math.sin(T * 0.83 + 1.3)
+      const lump = 0.2 * Math.exp(-((u - lumpAt) ** 2) / 0.07) * (0.5 + 0.5 * Math.sin(T * 1.9)) * (au < 1 ? 1 : 0)
+      const drift = H * 0.1 * noise3(x * 0.006, T * 0.2, 8.1)
+      // While the interviewer speaks, ripples run out from the mound.
+      const ripple = wave * H * 0.06 * Math.max(0, Math.sin(au * 6 - T * 7)) * Math.exp(-au * 0.6)
+      return Hm * (tri * wob + lump) + drift + ripple
+    }
+
+    const draw = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      const N = RAMP.length
+      const wave = speakingRef.current ? clamp01(L * 1.6) : 0
+      const tz = T * 1.5
+      const yb = H - CH / 2
+      const glyphW = aw, glyphH = ah
+      for (let i = 0; i < cols; i++) {
+        const x = i * CW
+        const hr = (heightAt(x, wave) + (noise3(i * 0.9, tz * 1.4, 9.1) - 0.5) * CH * 0.7) / CH
+        const top = Math.min(rows - 1, Math.ceil(hr) + 3)
+        for (let j = 0; j <= top; j++) {
+          const y = yb - j * CH
+          const n = clamp01((noise3(i * 1.73, j * 1.37 + 20, tz) - 0.5) * 1.7 + 0.5)
+          let idx: number, alpha: number, row = 0
+          if (hr > j - 0.12) {
+            const v = clamp01((hr - j + 0.45) / 1.6)
+            idx = Math.min(N - 1, Math.floor((v * 0.79 + n * 0.21) * N))
+            alpha = (0.18 + 0.62 * Math.pow(v, 1.35)) * 0.85
+            // A few cells on the surface catch the accent while the voice is loud.
+            if (wave > 0.2 && v < 0.55 && nh(i, j, Math.floor(T * 4)) > 0.86) row = 1
+          } else {
+            // Loose grains just above the surface.
+            const over = j - hr
+            if (over > 2.6 || hr < 0.55 || nh(i, j, Math.floor(tz * 2.2)) < 0.972) continue
+            idx = N + ((i * 7 + j * 3) % DUST.length)
+            alpha = 0.3
+          }
+          ctx.globalAlpha = alpha
+          ctx.drawImage(atlas, idx * glyphW, row * glyphH, glyphW, glyphH,
+            Math.round((x - CW / 2) * dpr), Math.round((y - CH / 2) * dpr), glyphW, glyphH)
         }
       }
       ctx.globalAlpha = 1
@@ -107,22 +171,34 @@ export function GlyphFloor({
       raf = 0
       if (!visible || document.hidden) return
       if (now - last >= FRAME_MS) {
+        const dt = last ? Math.min(0.05, (now - last) / 1000) : FRAME_MS / 1000
         last = now
-        draw(now)
+        T += dt
+        const raw = clamp01(levelRef.current())
+        const target = speakingRef.current ? Math.max(0.18, raw) : raw * 0.45
+        Lv += (240 * (target - L) - 20 * Lv) * dt
+        L += Lv * dt
+        draw()
       }
       raf = requestAnimationFrame(frame)
     }
     const run = () => {
-      if (reduced) return draw(start)
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame)
+      if (reduced) {
+        T = 1.2
+        return draw()
+      }
+      if (!raf && visible && !document.hidden) {
+        last = 0
+        raf = requestAnimationFrame(frame)
+      }
     }
 
-    readColors()
     layout()
+    readColors()
     run()
     const ro = new ResizeObserver(() => {
       layout()
-      if (reduced) draw(start)
+      if (reduced) draw()
     })
     ro.observe(canvas)
     const io = new IntersectionObserver(([e]) => {
@@ -132,7 +208,7 @@ export function GlyphFloor({
     io.observe(canvas)
     const mo = new MutationObserver(() => {
       readColors()
-      if (reduced) draw(start)
+      if (reduced) draw()
     })
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     document.addEventListener('visibilitychange', run)
