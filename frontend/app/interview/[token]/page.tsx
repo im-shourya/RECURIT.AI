@@ -143,6 +143,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const [introDone, setIntroDone] = useState(false)
   const meterCtx = useRef<AudioContext | null>(null)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
+  const [inUse, setInUse] = useState<{ video?: string; audio?: string }>({})
   const aiAudio = useRef<{ ctx: AudioContext; analyser: AnalyserNode; data: Uint8Array; wired: WeakSet<HTMLAudioElement> } | null>(null)
   const camStream = useRef<MediaStream | null>(null)
   const screenStream = useRef<MediaStream | null>(null)
@@ -233,6 +234,10 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
       stream.getAudioTracks().forEach((t) => (t.enabled = !mutedRef.current)) // a switch keeps the mute
       camStream.current = stream
+      setInUse({
+        video: stream.getVideoTracks()[0]?.getSettings().deviceId,
+        audio: stream.getAudioTracks()[0]?.getSettings().deviceId,
+      })
       if (videoRef.current) videoRef.current.srcObject = stream
       stream.getTracks().forEach((track) => {
         const kind = track.kind === 'video' ? 'camera_off' : 'mic_off'
@@ -771,7 +776,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 <div ref={meterRef} className="h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
               </div>
             </div>
-            <DevicePicker devices={devices} stream={camStream.current} onPick={switchDevice} />
+            <DevicePicker devices={devices} inUse={inUse} onPick={switchDevice} />
           </div>
           <div className="space-y-4">
             <h1 className="text-xl font-bold">Device check</h1>
@@ -1140,7 +1145,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-72">
-                    <DevicePicker devices={devices} stream={camStream.current} onPick={switchDevice} />
+                    <DevicePicker devices={devices} inUse={inUse} onPick={switchDevice} />
                   </PopoverContent>
                 </Popover>
               </div>
@@ -1221,13 +1226,12 @@ function Words({
   grains: React.RefObject<GrainLayerHandle | null>
 }) {
   const words = useMemo(() => text.split(/\s+/).filter(Boolean), [text])
-  const [shown, setShown] = useState(live ? 0 : words.length)
+  const [shown, setShown] = useState(0)
+  const [reduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  // Older messages, and every message under reduced motion, show whole.
+  const count = live && !reduced ? shown : words.length
   useEffect(() => {
-    if (hold) return
-    if (!live || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setShown(words.length)
-      return
-    }
+    if (hold || !live || reduced) return
     const start = performance.now()
     let raf = 0
     const tick = () => {
@@ -1238,13 +1242,13 @@ function Words({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [live, hold, words.length, getProgress])
+  }, [live, hold, reduced, words.length, getProgress])
 
   return (
     <>
       <span className="sr-only">{text}</span>
       <span aria-hidden>
-        {words.slice(0, shown).map((w, i) => (
+        {words.slice(0, count).map((w, i) => (
           <span key={i}>
             <span
               className="ai-word"
@@ -1279,12 +1283,13 @@ function Dots() {
 /** Camera and microphone choice; switching keeps the other device as it is. */
 function DevicePicker({
   devices,
-  stream,
+  inUse,
   onPick,
   only,
 }: {
   devices: MediaDeviceInfo[]
-  stream: MediaStream | null
+  /** The device ids the current stream uses. */
+  inUse: { video?: string; audio?: string }
   onPick: (kind: 'videoinput' | 'audioinput', deviceId: string) => void
   /** Just one of the two lists (the in-call camera and mic buttons). */
   only?: 'videoinput' | 'audioinput'
@@ -1298,11 +1303,11 @@ function DevicePicker({
       {kinds.map(({ kind, track, label }) => {
         const list = devices.filter((d) => d.kind === kind && d.deviceId)
         if (!list.length) return null
-        const inUse = stream?.getTracks().find((t) => t.kind === track)?.getSettings().deviceId
+        const current = inUse[track as 'video' | 'audio']
         return (
           <div key={kind} className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">{label}</Label>
-            <Select value={list.some((d) => d.deviceId === inUse) ? inUse : list[0].deviceId} onValueChange={(id) => onPick(kind, id)}>
+            <Select value={list.some((d) => d.deviceId === current) ? current : list[0].deviceId} onValueChange={(id) => onPick(kind, id)}>
               <SelectTrigger className="w-full" aria-label={label}>
                 <SelectValue />
               </SelectTrigger>

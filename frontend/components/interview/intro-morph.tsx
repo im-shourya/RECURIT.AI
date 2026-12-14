@@ -19,7 +19,9 @@ export function IntroMorph({ target, onDone }: { target: React.RefObject<HTMLEle
   const ref = useRef<HTMLDivElement>(null)
   const label = useRef<HTMLSpanElement>(null)
   const done = useRef(onDone)
-  done.current = onDone
+  useEffect(() => {
+    done.current = onDone
+  }, [onDone])
 
   useEffect(() => {
     const el = ref.current
