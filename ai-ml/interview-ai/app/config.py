@@ -34,6 +34,18 @@ class Settings(BaseSettings):
     LOCAL_TTS_VOICE: str = "af_heart"
     VOICE_MODEL_DIR: str = "~/.cache/recruit-voice"
 
+    # Coding workspace: one E2B sandbox per build phase. Unset = no workspace.
+    E2B_API_KEY: str = ""
+    E2B_TEMPLATE: str = "base"
+    # Hard ceiling on a sandbox's life; the backend asks for less and destroys it sooner.
+    WORKSPACE_MINUTES: int = 40
+    # Sandboxes lose internet access once the challenge is set up, so a
+    # candidate cannot use them to attack others or leak the hidden tests.
+    WORKSPACE_INTERNET: bool = False
+    # Starters' hidden grading tests are not in git (the repo is public). Point
+    # this at a private copy laid out as <starter id>/...; unset = challenges/<id>/grade.
+    GRADE_DIR: str = ""
+
     @property
     def open_access(self) -> bool:
         return self.ENVIRONMENT.strip().lower() in ("development", "test")

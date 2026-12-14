@@ -31,8 +31,10 @@ ai-ml/interview-ai/
 │   ├── resume_text.py   PDF/Word text extraction and contact-detail scrubbing
 │   ├── voice.py         Speech in and out (APIs, then local)
 │   ├── local_voice.py   Optional self-hosted voice
-│   └── vision.py        Face and phone detection, JPEG re-encoding
+│   ├── vision.py        Face and phone detection, JPEG re-encoding
+│   └── workspace.py     Coding workspace: one E2B sandbox per interview build phase
 ├── artifacts/           The two ONNX models and MODELS.md (provenance, checksums, I/O)
+├── challenges/          Starter coding challenges: repo/, hidden grade/ tests, challenge.json
 ├── tests/               pytest suite (no network, no keys)
 ├── Dockerfile
 ├── requirements.txt  requirements-dev.txt  requirements-voice.txt
@@ -88,6 +90,14 @@ use your fallback".
 | `POST /v1/voice/speak` | `{text}` | `audio/wav`, or `204` with no voice provider |
 | `POST /v1/voice/transcribe` | multipart `file`, `domain` | text or `null` |
 | `POST /v1/vision/snapshot` | multipart `file` (JPEG ≤1MB) | `image/jpeg` with `X-Faces`, `X-Phones` headers; `422` if undecodable |
+| `POST /v1/workspace/starters` | `{}` | `[{id, title, summary, stack, minutes}]` |
+| `POST /v1/workspace/create` | `{starter_id}` or `{repo_url, ref?}`, `minutes?` | `{sandbox_id, base_sha, statement, port, setup_ok}` or `null` |
+| `POST /v1/workspace/files` | `{sandbox_id}` | repo-relative paths |
+| `POST /v1/workspace/file/read`, `/file/write` | `{sandbox_id, path, content?}` | text / `true`; `400` for a path outside the repo |
+| `POST /v1/workspace/run` | `{sandbox_id, command, timeout?}` | `{stdout, stderr, exit_code}` (≤120 s) |
+| `POST /v1/workspace/diff` | `{sandbox_id, base_sha}` | the diff since the baseline commit |
+| `POST /v1/workspace/grade` | `{starter_id}` or `{repo_url, ref?, test_cmd}`, plus `diff` | `{ran, applied, passed, total, failed, output}`, from a fresh sandbox |
+| `POST /v1/workspace/preview`, `/destroy` | `{sandbox_id, port?}` | public preview URL / `true` |
 
 `drive` is `{name, domain, question_level, task_description}`. `candidate` is
 `{skills, primary_domain, github_url, submission: {github_url, description,
@@ -104,6 +114,19 @@ Field sizes are capped (`app/schemas.py`); larger input is `422`, larger files
 - Model replies are clamped and whitelisted before they leave the service.
 - The fairness rules in the prompts tell the model not to judge on name, gender,
   age, nationality, college or writing style.
+- Candidate code runs only in an E2B sandbox VM, never in this service. No key
+  or secret is placed in the sandbox, and it loses internet access once the
+  challenge is set up. It lives only a few minutes past the build deadline and
+  the backend destroys it sooner. File paths are confined to the repo, command
+  output is cut inside the sandbox, and only public `https://github.com/` repos
+  are cloned.
+- Grading never trusts the candidate's sandbox: their diff (taken against the
+  baseline commit, so rewritten history cannot hide changes) is applied to a
+  clean copy in a fresh offline sandbox, the challenge's runner files are
+  restored, and only then are the hidden tests copied in.
+- Starters' hidden tests are **not in git** (this repo is public): keep a
+  private copy and point `GRADE_DIR` at it (`<GRADE_DIR>/<starter id>/...`).
+  Without them a starter cannot be graded; the recruiter still sees the diff.
 
 ## Tests
 

@@ -27,3 +27,6 @@ skill/
 
 # Build artefacts
 *.tsbuildinfo
+
+# Starter challenges' hidden grading tests: never in this public repo.
+ai-ml/interview-ai/challenges/*/grade/

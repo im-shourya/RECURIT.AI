@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.models.documents import (
     Applicant,
+    Challenge,
     AuditAction,
     Drive,
     DriveStatus,
@@ -32,6 +33,7 @@ from app.models.schemas import (
     DriveStatusUpdate,
     DriveUpdateRequest,
 )
+from app.integrations import interview_ai
 from app.services import audit
 from app.services import cascade
 from app.services.auth_service import get_current_org, require_role
@@ -70,6 +72,8 @@ def _to_response(drive: Drive, applicant_count: int = 0) -> DriveResponse:
         status=drive.status.value,
         created_at=drive.created_at,
         applicant_count=applicant_count,
+        # test_cmd stays server-side: it is how the candidate's work is graded.
+        challenge=drive.challenge.model_dump(exclude={"test_cmd"}) if drive.challenge else None,
     )
 
 
@@ -132,7 +136,14 @@ async def create_drive(
         task_deadline=body.task_deadline,
         auto_invite=body.auto_invite,
         link_token=link_token,
+        challenge=Challenge(**body.challenge.model_dump()) if body.challenge else None,
     )
+    if drive.challenge and drive.challenge.starter_id:
+        starters = {c["id"]: c for c in await interview_ai.workspace_starters() or []}
+        # With the AI service down the id cannot be checked; the build phase then reports it.
+        if starters and drive.challenge.starter_id not in starters:
+            raise HTTPException(status_code=400, detail="Unknown starter challenge")
+        drive.challenge.title = starters.get(drive.challenge.starter_id, {}).get("title", "")
     await drive.insert()
 
     await audit.record(
@@ -148,6 +159,12 @@ async def create_drive(
 # ──────────────────────────────────────────────
 # LIST
 # ──────────────────────────────────────────────
+@router.get("/challenges")
+async def list_challenge_starters(org: Organisation = Depends(get_current_org)):
+    """The bundled coding challenges a drive can use; empty when the AI service is unset."""
+    return await interview_ai.workspace_starters() or []
+
+
 @router.get("", response_model=list[DriveResponse])
 async def list_drives(org: Organisation = Depends(get_current_org)):
     drives = await Drive.find(Drive.org_id == org.id).sort(-Drive.created_at).to_list()

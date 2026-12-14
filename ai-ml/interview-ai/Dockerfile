@@ -10,6 +10,7 @@ RUN pip install -r requirements.txt
 
 COPY app ./app
 COPY artifacts ./artifacts
+COPY challenges ./challenges
 
 RUN useradd --system --uid 10001 --no-create-home appuser && chown appuser /srv
 USER appuser

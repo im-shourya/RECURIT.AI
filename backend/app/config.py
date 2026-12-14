@@ -156,6 +156,10 @@ class Settings(BaseSettings):
     # non-AI fallback (fixed questions, completion score, typed answers).
     INTERVIEW_AI_URL: str = ""
     INTERVIEW_AI_API_KEY: str = ""
+    # Coding workspaces are cloud VMs paid per minute: at most this many live
+    # at once per organisation and in total. Above it, /workspace/start is 429.
+    WORKSPACE_MAX_PER_ORG: int = 5
+    WORKSPACE_MAX_TOTAL: int = 20
     # The old names (AI_SERVICE_URL, GITANALYSER_API_KEY) still work.
     GIT_ANALYZER_URL: str = Field(
         "http://localhost:8001", validation_alias=AliasChoices("GIT_ANALYZER_URL", "AI_SERVICE_URL")

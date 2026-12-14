@@ -11,3 +11,4 @@ opencv-python-headless==5.1.0.95
 numpy==2.5.5
 pypdf==7.2.0  # BSD-3-Clause; résumé PDFs
 python-docx==1.2.0  # MIT; résumé Word documents
+e2b==2.67.1  # MIT; coding workspace sandboxes
