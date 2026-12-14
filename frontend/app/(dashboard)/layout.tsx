@@ -30,9 +30,10 @@ import {
   Check,
   PanelLeftClose,
   PanelLeftOpen,
-} from 'lucide-react'
+} from '@/components/icons'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
+import { LiquidGlass } from '@/components/ui/liquid-glass'
 import { useAuth } from '@/lib/auth-context'
 import type { OrgProfile } from '@/lib/api'
 import { Spinner } from '@/components/ui/spinner'
@@ -141,7 +142,7 @@ export default function DashboardLayout({
           aria-current={newDriveActive ? 'page' : undefined}
           title={compact ? 'New drive' : undefined}
           className={cn(
-            "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors duration-150",
+            "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
             newDriveActive ? "bg-success/12 text-success" : "text-foreground hover:bg-sidebar-accent/60",
             compact && "justify-center px-2"
           )}
@@ -173,7 +174,7 @@ export default function DashboardLayout({
                       aria-current={isActive ? 'page' : undefined}
                       title={compact ? item.label : undefined}
                       className={cn(
-                        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] transition-colors duration-150",
+                        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors duration-150",
                         isActive ? "text-success font-medium" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60",
                         compact && "justify-center px-2"
                       )}
@@ -182,7 +183,7 @@ export default function DashboardLayout({
                         // One pill that slides between items instead of blinking.
                         <motion.span
                           layoutId={mobile ? 'nav-active-mobile' : 'nav-active'}
-                          className="absolute inset-0 rounded-xl bg-success/12 shadow-[var(--raised-sm),var(--highlight)]"
+                          className="raised-sm absolute inset-0 rounded-xl bg-success/12"
                           transition={{ type: 'spring', stiffness: 500, damping: 40 }}
                         />
                       )}
@@ -214,7 +215,7 @@ export default function DashboardLayout({
       </aside>
 
       {/* Mobile Header */}
-      <header className="lg:hidden sticky top-0 z-50 flex items-center justify-between h-16 px-4 border-b liquid-glass-bar">
+      <LiquidGlass as="header" material={false} blur={10} strength={24} className="lg:hidden sticky top-0 z-50 flex items-center justify-between h-16 px-4 border-b liquid-glass-bar">
         <div className="flex items-center gap-3">
           <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
             <SheetTrigger asChild>
@@ -236,7 +237,7 @@ export default function DashboardLayout({
           <NotificationBell />
           <UserMenu user={user} onLogout={logout} onSwitch={switchOrganisation} />
         </div>
-      </header>
+      </LiquidGlass>
 
       {/* Main Content */}
       <main
@@ -247,23 +248,31 @@ export default function DashboardLayout({
         )}
       >
         {/* Desktop Top Bar */}
-        <header className="hidden lg:flex items-center justify-between h-16 px-10 border-b liquid-glass-bar sticky top-0 z-30">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {(() => {
-                const hour = new Date().getHours()
-                const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-                // Greet the person, not the organization; first name only.
-                const who = user?.user_name?.trim().split(/\s+/)[0] || user?.name
-                return `${greeting}${who ? `, ${who}` : ''}`
-              })()}
-            </p>
-          </div>
+        <LiquidGlass as="header" material={false} blur={10} strength={24} className="hidden lg:flex items-center justify-between h-16 px-10 border-b liquid-glass-bar sticky top-0 z-30">
+          {(() => {
+            const now = new Date()
+            const hour = now.getHours()
+            const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+            // Greet the person by first name; the organization goes on the line below.
+            const who = user?.user_name?.trim().split(/\s+/)[0]
+            const today = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+            // The server renders in its own time zone; the browser's clock wins.
+            return (
+              <div className="min-w-0 leading-tight">
+                <p suppressHydrationWarning className="truncate text-sm font-medium text-foreground">
+                  {greeting}{who && `, ${who}`}
+                </p>
+                <p suppressHydrationWarning className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {today}{user?.name && ` · ${user.name}`}
+                </p>
+              </div>
+            )
+          })()}
           <div className="flex items-center gap-4">
             <NotificationBell className="hover:bg-secondary/50" />
             <UserMenu user={user} onLogout={logout} onSwitch={switchOrganisation} />
           </div>
-        </header>
+        </LiquidGlass>
 
         {/* Page Content */}
         <div className="p-6 lg:p-10 max-w-7xl mx-auto">

@@ -30,7 +30,7 @@ import {
   Copy,
   Download,
   Share2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { QRCodeSVG } from 'qrcode.react'
@@ -174,7 +174,7 @@ export default function CreateDrivePage() {
               <Check className="h-10 w-10 text-emerald" />
             </motion.div>
 
-            <h1 className="text-2xl font-bold mb-2">Drive Created Successfully!</h1>
+            <h1 className="text-2xl font-semibold mb-2">Drive Created Successfully!</h1>
             <p className="text-muted-foreground mb-8">
               Share this link with applicants to start receiving applications.
             </p>
@@ -249,7 +249,7 @@ export default function CreateDrivePage() {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back
         </Button>
-        <h1 className="text-3xl font-bold tracking-tight">Create New Drive</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Create New Drive</h1>
         <p className="text-muted-foreground mt-1">
           Set up a new recruitment drive in a few simple steps.
         </p>
@@ -378,7 +378,7 @@ function StepOne({ formData, updateFormData }: {
           <Label htmlFor="description">Description (Optional)</Label>
           <Textarea
             id="description"
-            placeholder="Brief description of the role and requirements..."
+            placeholder="Brief description of the role and requirements…"
             value={formData.description}
             onChange={(e) => updateFormData('description', e.target.value)}
             rows={4}
@@ -482,7 +482,7 @@ function StepTwo({ formData, updateFormData }: {
               <Label htmlFor="taskDescription">Task Description *</Label>
               <Textarea
                 id="taskDescription"
-                placeholder="Describe the task candidates need to complete..."
+                placeholder="Describe the task candidates need to complete…"
                 value={formData.taskDescription}
                 onChange={(e) => updateFormData('taskDescription', e.target.value)}
                 rows={4}

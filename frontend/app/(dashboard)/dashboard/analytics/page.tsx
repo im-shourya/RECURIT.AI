@@ -3,7 +3,7 @@
 import { PageHeader } from '@/components/ui/page-header'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Users, FolderOpen, Brain, TrendingUp, Activity } from 'lucide-react'
+import { Users, FolderOpen, Brain, TrendingUp, Activity } from '@/components/icons'
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'

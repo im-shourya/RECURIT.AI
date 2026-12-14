@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { SVGProps } from 'react'
-import { Globe } from 'lucide-react'
+import { Globe } from '@/components/icons'
 
 import { ThemeSwitcher } from '@/components/theme-switcher'
 import { version } from '../package.json'
@@ -56,7 +56,7 @@ const LEGAL: FooterLink[] = [
   { label: 'Third-party notices', href: '/third-party-notices' },
 ]
 
-// Filled brand marks (Simple Icons paths, CC0); lucide only has outlines.
+// Filled brand marks (Simple Icons paths, CC0); the icon set only has outlines.
 function brandIcon(path: string) {
   return function BrandIcon(props: SVGProps<SVGSVGElement>) {
     return (

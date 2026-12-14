@@ -18,6 +18,19 @@
    ══════════════════════════════════════════════ */
 
 :root {
+  /* Cobalt primitives. Components never use these; the roles below point at them. */
+  --cobalt-50: #EEF5FF;
+  --cobalt-100: #D9E9FF;
+  --cobalt-200: #BCDAFF;
+  --cobalt-300: #8DC2FF;
+  --cobalt-400: #58A2FF;
+  --cobalt-500: #317FFF;
+  --cobalt-600: #2868F6;
+  --cobalt-700: #1349E2;
+  --cobalt-800: #163BB7;
+  --cobalt-900: #183790;
+  --cobalt-950: #142357;
+
   /* Surfaces */
   --background: #F7F8FA;
   --foreground: #0B0D12;            /* 18.6:1 */
@@ -41,12 +54,14 @@
   --input: #D9DDE5;
 
   /* Brand — Electric Cobalt */
-  --primary: #2868F6;               /* 4.8:1 under white text */
-  --primary-hover: #1F5BE6;
+  --primary: var(--cobalt-600);     /* 4.8:1 under white text */
+  --primary-hover: var(--cobalt-700); /* 6.8:1 under white text */
   --primary-foreground: #FFFFFF;
-  --primary-subtle: #E8EFFE;
-  --link: #2459D8;                  /* 5.8:1 as text on background */
-  --ring: #2868F6;
+  --primary-subtle: var(--cobalt-50);
+  --link: var(--cobalt-700);        /* 6.4:1 on background, 6.2:1 on primary-subtle */
+  --ring: var(--cobalt-600);
+  --selection: var(--cobalt-200);
+  --selection-foreground: var(--cobalt-950); /* 10.4:1 */
 
   /* Status — each usable as text on the background */
   --destructive: #DC2626;
@@ -60,9 +75,9 @@
 
   /* Charts — cobalt, its tints and zinc; status colours stay out of charts */
   /* Brand shades only: cobalt and lime, light to deep, then grey. */
-  --chart-1: #2868F6;
+  --chart-1: var(--cobalt-600);
   --chart-2: #4D7C0F;
-  --chart-3: #93B4FB;
+  --chart-3: var(--cobalt-300);
   --chart-4: #84CC16;
   --chart-5: #71717A;
 
@@ -71,7 +86,19 @@
   --glass-fill-strong: rgb(255 255 255 / 0.8);
   --glass-sheen: rgb(255 255 255 / 0.32);
   --glass-border: rgb(11 13 18 / 0.08);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 32px -12px rgb(11 13 18 / 0.18);
+  /* Rim, inner glow and lower shading: the thick-glass read (menus, bars) */
+  --glass-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 1px 1px rgb(255 255 255 / 0.85), inset 0 0 14px 2px rgb(255 255 255 / 0.35), inset 0 -5px 10px -6px rgb(11 13 18 / 0.06), 0 8px 32px -12px rgb(11 13 18 / 0.18);
+  /* Tab tracks and their sliding lens */
+  --glass-body: rgb(238 240 244 / 0.6);
+  --glass-body-refract: rgb(238 240 244 / 0.3);
+  --glass-body-solid: #EEF0F4;
+  --glass-rim: rgb(255 255 255 / 0.85);
+  --glass-glow: rgb(255 255 255 / 0.6);
+  --glass-depth: rgb(11 13 18 / 0.07);
+  --glass-drop: 0 4px 14px -4px rgb(11 13 18 / 0.12), 0 1px 2px rgb(11 13 18 / 0.06);
+  --glass-lens: rgb(255 255 255 / 0.9);
+  --glass-lens-edge: rgb(11 13 18 / 0.06);
+  --glass-liquid-fill: rgb(255 255 255 / 0.35);
 
   /* Elevation: tight contact shadow + soft ambient spread */
   --elevation-1: 0 1px 2px rgb(11 13 18 / 0.06), 0 1px 1px rgb(11 13 18 / 0.04);
@@ -90,12 +117,12 @@
 
   --sidebar: #FFFFFF;
   --sidebar-foreground: #0B0D12;
-  --sidebar-primary: #2868F6;
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #EEF0F4;
   --sidebar-accent-foreground: #0B0D12;
   --sidebar-border: #E3E6EC;
-  --sidebar-ring: #2868F6;
+  --sidebar-ring: var(--ring);
 }
 
 .dark {
@@ -118,12 +145,14 @@
   --border: #222835;
   --input: #2A3140;
 
-  --primary: #2868F6;               /* 4.8:1 under white text */
-  --primary-hover: #1F5BE6;
+  --primary: var(--cobalt-600);     /* 4.8:1 under white text */
+  --primary-hover: var(--cobalt-700);
   --primary-foreground: #FFFFFF;
-  --primary-subtle: rgb(40 104 246 / 0.14);
-  --link: #5B8DFF;                  /* 6.2:1 on obsidian */
-  --ring: #5B8DFF;
+  --primary-subtle: var(--cobalt-950);
+  --link: var(--cobalt-400);        /* 7.6:1 on obsidian, 7.0:1 on graphite, 5.7:1 on primary-subtle */
+  --ring: var(--cobalt-400);
+  --selection: var(--cobalt-800);
+  --selection-foreground: #FFFFFF;          /* 9.0:1 */
 
   --destructive: #F87171;
   --destructive-foreground: #1A0505;
@@ -134,9 +163,9 @@
   --info: #60A5FA;
   --info-foreground: #04131C;
 
-  --chart-1: #2868F6;
+  --chart-1: var(--cobalt-600);
   --chart-2: #A3E635;
-  --chart-3: #93B4FB;
+  --chart-3: var(--cobalt-300);
   --chart-4: #65A30D;
   --chart-5: #71717A;
 
@@ -144,7 +173,17 @@
   --glass-fill-strong: rgb(17 21 29 / 0.8);
   --glass-sheen: rgb(255 255 255 / 0.04);
   --glass-border: rgb(255 255 255 / 0.08);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 12px 40px -12px rgb(0 0 0 / 0.7);
+  --glass-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 1px rgb(255 255 255 / 0.12), inset 0 0 14px 2px rgb(255 255 255 / 0.04), inset 0 -5px 10px -6px rgb(0 0 0 / 0.3), 0 12px 40px -12px rgb(0 0 0 / 0.7);
+  --glass-body: rgb(23 28 38 / 0.5);
+  --glass-body-refract: rgb(23 28 38 / 0.24);
+  --glass-body-solid: #171C26;
+  --glass-rim: rgb(255 255 255 / 0.14);
+  --glass-glow: rgb(255 255 255 / 0.05);
+  --glass-depth: rgb(0 0 0 / 0.3);
+  --glass-drop: 0 6px 20px -6px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+  --glass-lens: rgb(255 255 255 / 0.12);
+  --glass-lens-edge: rgb(255 255 255 / 0.12);
+  --glass-liquid-fill: rgb(255 255 255 / 0.1);
 
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.5);
   --elevation-2: 0 1px 1px rgb(0 0 0 / 0.4), 0 6px 12px -4px rgb(0 0 0 / 0.5), 0 20px 40px -12px rgb(0 0 0 / 0.6);
@@ -157,12 +196,12 @@
 
   --sidebar: #080A0F;
   --sidebar-foreground: #F4F4F5;
-  --sidebar-primary: #2868F6;
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #11151D;
   --sidebar-accent-foreground: #F4F4F5;
   --sidebar-border: #1A1F2A;
-  --sidebar-ring: #5B8DFF;
+  --sidebar-ring: var(--ring);
 }
 
 @theme inline {
@@ -170,33 +209,34 @@
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
 
   /* Type scale — 16px body, 14px dense UI, 12px labels, 11px metadata */
-  --text-2xs: 11px;
+  --text-2xs: 0.6875rem;  /* 11px */
   --text-2xs--line-height: 1.45;
-  --text-xs: 12px;
+  --text-xs: 0.75rem;
   --text-xs--line-height: 1.5;
-  --text-sm: 14px;
+  --text-sm: 0.875rem;
   --text-sm--line-height: 1.5;
-  --text-base: 16px;
+  --text-base: 1rem;
   --text-base--line-height: 1.6;
-  --text-lg: 18px;
+  --text-lg: 1.125rem;
   --text-lg--line-height: 1.5;
-  --text-xl: 20px;
+  --text-xl: 1.25rem;
   --text-xl--line-height: 1.4;
-  --text-2xl: 24px;
+  --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.25;
-  --text-3xl: 28px;               /* dashboard title */
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: 1.75rem;              /* dashboard title */
   --text-3xl--line-height: 1.15;
   --text-3xl--letter-spacing: -0.03em;
-  --text-4xl: 36px;
+  --text-4xl: 2.25rem;
   --text-4xl--line-height: 1.1;
   --text-4xl--letter-spacing: -0.03em;
-  --text-5xl: 44px;               /* section heading */
+  --text-5xl: 2.75rem;              /* section heading */
   --text-5xl--line-height: 1.05;
   --text-5xl--letter-spacing: -0.035em;
-  --text-6xl: 64px;
+  --text-6xl: 4rem;
   --text-6xl--line-height: 1.05;
   --text-6xl--letter-spacing: -0.04em;
-  --text-7xl: 76px;               /* landing hero */
+  --text-7xl: 4.75rem;              /* landing hero */
   --text-7xl--line-height: 1.02;
   --text-7xl--letter-spacing: -0.045em;
 
@@ -245,6 +285,8 @@
   --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
   --ease-apple-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-apple-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* a small overshoot, for the glass lens settling under a tab */
+  --ease-glass-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
   /*
    * Older pages name status colours by hue. They now resolve to the semantic
@@ -337,17 +379,26 @@
   * {
     @apply border-border outline-ring/50;
   }
-  /* Lucide at a 1.75 stroke matches Geist's regular weight at 14–16px. */
-  svg.lucide {
-    stroke-width: 1.75;
-  }
 
   body {
     @apply bg-background text-foreground antialiased;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
   }
   
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+  p, li, dd {
+    text-wrap: pretty;
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: from-font;
+  }
+  ::selection {
+    background-color: var(--selection);
+    color: var(--selection-foreground);
+  }
+
   /* Scrollbar */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -403,16 +454,22 @@
     box-shadow: var(--elevation-2), var(--highlight);
   }
 
-  /* A small control standing up from its surface (selected tab, chip) */
+  /* A small glass control standing up from its surface (chip, icon tile, active item):
+     bright top rim, glow inside the edge, shading toward the lower lip */
   .raised-sm {
     background-image: var(--surface-lit);
-    box-shadow: var(--raised-sm), var(--highlight);
+    box-shadow:
+      inset 0 1px 1px var(--glass-rim),
+      inset 0 0 10px 1px var(--glass-glow),
+      inset 0 -4px 8px -5px var(--glass-depth),
+      var(--raised-sm);
   }
 
   /* A recessed well: tab tracks, search fields, table headers */
   .well {
     @apply bg-background/60 border border-border;
-    box-shadow: var(--inset);
+    /* light catches the lower lip of the recess */
+    box-shadow: var(--inset), inset 0 -1px 0 var(--glass-rim);
   }
 
   .subtle-panel {
@@ -457,9 +514,11 @@
   .lift {
     transition: transform 200ms var(--ease-apple-out), box-shadow 200ms var(--ease-apple-out), border-color 150ms var(--ease-apple-out);
   }
-  .lift:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--elevation-3), var(--highlight);
+  @media (hover: hover) and (pointer: fine) {
+    .lift:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--elevation-3), var(--highlight);
+    }
   }
 
   /* Cursor-following highlight. --mx/--my are set by a pointermove handler. */
@@ -563,6 +622,118 @@
   }
   .lift:hover { transform: none; }
   .spotlight::before { display: none; }
+}
+
+/*
+ * Liquid glass tabs (components/ui/liquid-glass.tsx): a mostly clear track
+ * with a bright rim, an inner glow and shading toward its lower edge, and
+ * (in Chromium) real refraction at the rim. A glass capsule slides under the
+ * selected option and turns to clear, swollen glass while it travels.
+ */
+@layer components {
+  .glass {
+    isolation: isolate;
+    background: var(--glass-body);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    box-shadow:
+      inset 0 0 0 1px var(--glass-rim),
+      inset 0 1px 1px var(--glass-rim),
+      inset 0 0 14px 2px var(--glass-glow),
+      inset 0 4px 8px -4px var(--glass-glow),
+      inset 0 -5px 10px -6px var(--glass-depth),
+      var(--glass-drop);
+  }
+  .glass--refract {
+    background: var(--glass-body-refract);
+  }
+  /* Specular sheen across the top */
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(120% 90% at 18% 0%, var(--glass-glow), transparent 55%);
+    pointer-events: none;
+  }
+  /* Light-catching rim; its brightest edge turns toward the pointer (--light-angle). */
+  .glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(
+      var(--light-angle, 315deg),
+      rgb(255 255 255 / 0.5) 0%,
+      rgb(255 255 255 / 0.06) 30%,
+      rgb(255 255 255 / 0.12) 65%,
+      rgb(255 255 255 / 0.95) 100%
+    );
+    opacity: 0.6;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .glass [data-glass-item] {
+    position: relative;
+    z-index: 1;
+  }
+
+  .glass-lens {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transition:
+      transform 0.45s var(--ease-glass-spring),
+      width 0.45s var(--ease-glass-spring),
+      height 0.45s var(--ease-glass-spring),
+      opacity 0.2s ease;
+    pointer-events: none;
+  }
+  /* Inner layer, so the droplet squash doesn't fight the slide */
+  .glass-lens-drop {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--glass-lens);
+    box-shadow:
+      inset 0 0 0 0.5px var(--glass-lens-edge),
+      inset 0 1px 1px var(--glass-rim),
+      inset 0 -3px 6px -4px var(--glass-depth),
+      var(--raised-sm);
+    transition:
+      transform 0.35s var(--ease-glass-spring),
+      background 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  .glass-lens.is-liquid .glass-lens-drop {
+    background: var(--glass-liquid-fill);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.75),
+      inset 0 1px 2px rgb(255 255 255 / 0.9),
+      inset 0 0 12px rgb(255 255 255 / 0.35),
+      0 6px 18px rgb(0 0 0 / 0.16);
+  }
+  /* Swells slightly while the selected option is pressed */
+  .glass:has([data-glass-item]:is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current="true"]):active) .glass-lens-drop {
+    transform: scale(1.06);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass { background: var(--glass-body-solid); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass, .glass--refract {
+      background: var(--glass-body-solid);
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+  }
 }
 
 /*

@@ -10,9 +10,10 @@ import {
   Palette,
   Save,
   ShieldCheck,
-  type LucideIcon,
-} from 'lucide-react'
+  type IconComponent,
+} from '@/components/icons'
 import { QRCodeSVG } from 'qrcode.react'
+import { GlassTabs } from '@/components/ui/liquid-glass'
 import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
@@ -205,11 +206,27 @@ export default function SettingsPage() {
     }
   }
 
+  // The section in view, for the glass capsule in the section menu.
+  const [inView, setInView] = useState('organization')
+  const loaded = !!profile
+  useEffect(() => {
+    if (!loaded) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.find((e) => e.isIntersecting)
+        if (hit) setInView(hit.target.id)
+      },
+      { rootMargin: '-25% 0px -65% 0px' },
+    )
+    document.querySelectorAll('main section[id]').forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [loaded])
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
         <Spinner className="h-10 w-10 text-link" />
-        <p className="text-muted-foreground animate-pulse">Loading settings...</p>
+        <p className="text-muted-foreground animate-pulse">Loading settings…</p>
       </div>
     )
   }
@@ -249,14 +266,18 @@ export default function SettingsPage() {
       <div className="grid gap-8 lg:grid-cols-[200px_1fr]">
         {/* Section menu: jumps within the page, stays in view */}
         <nav aria-label="Settings sections" className="hidden lg:block">
-          <ul className="well sticky top-24 space-y-0.5 rounded-2xl p-1.5">
+          <GlassTabs active={Math.max(sections.findIndex((s) => s.id === inView), 0)} className="sticky top-24 rounded-2xl p-1.5">
+          <ul className="space-y-0.5">
             {sections.map((sec) => (
               <li key={sec.id}>
                 <a
                   href={`#${sec.id}`}
+                  data-glass-item
+                  aria-current={sec.id === inView ? 'true' : undefined}
+                  onClick={() => setInView(sec.id)}
                   className={cn(
-                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150 hover:bg-secondary hover:text-foreground',
-                    sec.id === 'danger' ? 'text-destructive' : 'text-muted-foreground',
+                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150',
+                    sec.id === 'danger' ? 'text-destructive' : sec.id === inView ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   <sec.icon className="size-4 shrink-0" aria-hidden />
@@ -265,6 +286,7 @@ export default function SettingsPage() {
               </li>
             ))}
           </ul>
+          </GlassTabs>
         </nav>
 
         <div className="min-w-0 space-y-6">
@@ -331,7 +353,7 @@ export default function SettingsPage() {
                   value={profile.description}
                   onChange={e => setProfile({ ...profile, description: e.target.value })}
                   rows={4}
-                  placeholder="Tell candidates about your organization..."
+                  placeholder="Tell candidates about your organization…"
                 />
               </Row>
 
@@ -341,7 +363,7 @@ export default function SettingsPage() {
                   disabled={!canEdit}
                   value={profile.domain_tags.join(', ')}
                   onChange={e => setProfile({ ...profile, domain_tags: e.target.value.split(',').map(t => t.trim()).filter(Boolean) })}
-                  placeholder="Engineering, Marketing, Data Science..."
+                  placeholder="Engineering, Marketing, Data Science…"
                 />
                 {profile.domain_tags.length > 0 && (
                   <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Tags">
@@ -593,7 +615,7 @@ const TONES = {
 /** One settings group: a raised panel with an icon chip, title and rows. */
 function Section({ id, icon: Icon, tone, title, description, badge, className, children }: {
   id: string
-  icon: LucideIcon
+  icon: IconComponent
   tone: keyof typeof TONES
   title: string
   description: string
@@ -604,7 +626,7 @@ function Section({ id, icon: Icon, tone, title, description, badge, className, c
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={cn('solid-panel scroll-mt-24 overflow-hidden', className)}>
       <header className="flex items-start gap-3 border-b border-border px-6 py-5">
-        <span className={cn('raised-sm flex size-9 shrink-0 items-center justify-center rounded-xl border', TONES[tone])}>
+        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl border', TONES[tone])}>
           <Icon className="size-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
