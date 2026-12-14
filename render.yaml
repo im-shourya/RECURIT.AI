@@ -165,6 +165,9 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # Coding workspace sandboxes; unset = conversation-only interviews.
+      - key: E2B_API_KEY
+        sync: false
       # LOCAL_VOICE stays off: it needs ~800MB RAM (free plan: 512MB).
 
   # ── Git analyzer (ai-ml/git-analyzer) ──

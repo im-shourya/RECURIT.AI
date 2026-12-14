@@ -26,6 +26,12 @@ VOICE_TIMEOUT = 35
 VISION_TIMEOUT = 10
 EXTRACT_TIMEOUT = 15
 WAKE_TIMEOUT = 5
+# Creating a workspace runs the challenge's setup (interview-ai caps it at 270 s);
+# a command may run 120 s; grading builds a fresh sandbox, then runs the tests.
+WORKSPACE_SETUP_TIMEOUT = 300
+WORKSPACE_RUN_TIMEOUT = 135
+WORKSPACE_GRADE_TIMEOUT = 420
+WORKSPACE_TIMEOUT = 30
 
 
 class Unreadable(ValueError):
@@ -215,6 +221,32 @@ async def analyse_snapshot(image: bytes) -> tuple[bytes, int | None, int | None]
         log.warning("snapshot check error", extra={"status": response.status_code})
         return None
     return response.content, _count(response.headers.get("X-Faces")), _count(response.headers.get("X-Phones"))
+
+
+async def workspace_starters() -> list | None:
+    return await _result("/v1/workspace/starters", {}, WORKSPACE_TIMEOUT)
+
+
+def _source(challenge) -> dict:
+    return {"starter_id": challenge.starter_id, "repo_url": challenge.repo_url, "ref": challenge.ref}
+
+
+async def workspace_create(challenge, minutes: int) -> dict | None:
+    """A sandbox for the build phase: {sandbox_id, base_sha, statement, port, setup_ok}."""
+    body = _source(challenge) | {"minutes": minutes}
+    return await _result("/v1/workspace/create", body, WORKSPACE_SETUP_TIMEOUT)
+
+
+async def workspace_grade(challenge, diff: str) -> dict | None:
+    """Apply the diff to a clean copy in a fresh sandbox and run the hidden or recruiter tests."""
+    body = _source(challenge) | {"test_cmd": challenge.test_cmd, "diff": diff}
+    return await _result("/v1/workspace/grade", body, WORKSPACE_GRADE_TIMEOUT)
+
+
+async def workspace(op: str, sandbox_id: str, **body) -> Any:
+    """One call on a live sandbox: files, file/read, file/write, run, diff, preview, destroy."""
+    timeout = WORKSPACE_RUN_TIMEOUT if op == "run" else WORKSPACE_TIMEOUT
+    return await _result(f"/v1/workspace/{op}", {"sandbox_id": sandbox_id, **body}, timeout)
 
 
 async def wake() -> None:

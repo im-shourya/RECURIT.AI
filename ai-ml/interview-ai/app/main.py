@@ -15,12 +15,13 @@ import uuid
 from anyio import to_thread
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 
-from app import interview, resume_text, vision, voice
+from app import interview, resume_text, vision, voice, workspace
 from app.auth import require_api_key
 from app.config import get_settings
 from app.schemas import (
     FitRequest, FollowUpRequest, QuestionsRequest, ResumeParseRequest, Result, ScoreRequest,
-    SpeakRequest,
+    SpeakRequest, WorkspaceCreate, WorkspaceDiff, WorkspaceFile, WorkspaceGrade, WorkspacePreview, WorkspaceRef,
+    WorkspaceRun,
 )
 
 VERSION = "1.0.0"
@@ -154,3 +155,72 @@ async def snapshot(file: UploadFile = File(...)):
     headers = {"X-Faces": "" if faces is None else str(faces),
                "X-Phones": "" if phones is None else str(phones)}
     return Response(content=jpeg, media_type="image/jpeg", headers=headers)
+
+
+# ── Coding workspace (E2B sandboxes) ──
+async def _workspace(call):
+    """{"result": ...}; null when no sandbox provider is set or the sandbox failed."""
+    if not workspace.enabled():
+        return {"result": None}
+    try:
+        return {"result": await call()}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # a sandbox or network fault: the backend shows a retry
+        log.warning("workspace call failed", extra={"error": type(exc).__name__})
+        return {"result": None}
+
+
+@app.post("/v1/workspace/starters", dependencies=[v1], response_model=Result)
+async def workspace_starters():
+    """The bundled challenges, without their hidden grading details."""
+    keep = ("id", "title", "summary", "stack", "minutes")
+    return {"result": [{k: s.get(k) for k in keep} for s in workspace.starters().values()]}
+
+
+@app.post("/v1/workspace/create", dependencies=[v1], response_model=Result)
+async def workspace_create(body: WorkspaceCreate):
+    return await _workspace(lambda: workspace.create(body.starter_id, body.repo_url, body.ref, body.minutes))
+
+
+@app.post("/v1/workspace/files", dependencies=[v1], response_model=Result)
+async def workspace_files(body: WorkspaceRef):
+    return await _workspace(lambda: workspace.list_files(body.sandbox_id))
+
+
+@app.post("/v1/workspace/file/read", dependencies=[v1], response_model=Result)
+async def workspace_read(body: WorkspaceFile):
+    return await _workspace(lambda: workspace.read_file(body.sandbox_id, body.path))
+
+
+@app.post("/v1/workspace/file/write", dependencies=[v1], response_model=Result)
+async def workspace_write(body: WorkspaceFile):
+    async def write():
+        await workspace.write_file(body.sandbox_id, body.path, body.content)
+        return True
+    return await _workspace(write)
+
+
+@app.post("/v1/workspace/run", dependencies=[v1], response_model=Result)
+async def workspace_run(body: WorkspaceRun):
+    return await _workspace(lambda: workspace.run(body.sandbox_id, body.command, body.timeout))
+
+
+@app.post("/v1/workspace/diff", dependencies=[v1], response_model=Result)
+async def workspace_diff(body: WorkspaceDiff):
+    return await _workspace(lambda: workspace.diff(body.sandbox_id, body.base_sha))
+
+
+@app.post("/v1/workspace/grade", dependencies=[v1], response_model=Result)
+async def workspace_grade(body: WorkspaceGrade):
+    return await _workspace(lambda: workspace.grade(body.diff, body.starter_id, body.repo_url, body.ref, body.test_cmd))
+
+
+@app.post("/v1/workspace/preview", dependencies=[v1], response_model=Result)
+async def workspace_preview(body: WorkspacePreview):
+    return await _workspace(lambda: workspace.preview_url(body.sandbox_id, body.port))
+
+
+@app.post("/v1/workspace/destroy", dependencies=[v1], response_model=Result)
+async def workspace_destroy(body: WorkspaceRef):
+    return await _workspace(lambda: workspace.destroy(body.sandbox_id))

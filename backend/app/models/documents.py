@@ -148,6 +148,20 @@ class Submission(BaseModel):
     submitted_at: datetime = Field(default_factory=_now)
 
 
+class Challenge(BaseModel):
+    """
+    The coding task of a drive's interview build phase. Embedded in Drive.
+
+    Either a bundled starter (`starter_id`) or the recruiter's own public
+    GitHub repo (`repo_url`, optional `ref` and `test_cmd` to grade it).
+    """
+    starter_id: str = ""
+    repo_url: str = ""
+    ref: str = ""
+    test_cmd: str = ""
+    title: str = ""
+
+
 class Interview(BaseModel):
     """
     A candidate's interview. Embedded in Applicant.
@@ -175,6 +189,13 @@ class Interview(BaseModel):
     proctor_events: list = Field(default_factory=list)
     # Random camera and screen snapshots: {key, kind, at, faces}. Replace full video.
     snapshots: list = Field(default_factory=list)
+    # Only drives with a coding challenge move past "discuss":
+    # discuss -> build (the workspace) -> walkthrough -> done.
+    phase: str = "discuss"
+    phase_started_at: Optional[datetime] = None
+    # The build phase: {sandbox_id, started_at, ended_at, statement, port,
+    # commands[], diff, tests}. The sandbox is destroyed when the phase ends.
+    workspace: dict = Field(default_factory=dict)
 
 
 class EmailLogEntry(BaseModel):
@@ -307,6 +328,8 @@ class Drive(Document):
     created_at: datetime = Field(default_factory=_now)
     # Set when the drive closes; starts the résumé retention clock.
     closed_at: Optional[datetime] = None
+    # A coding challenge turns the interview into discuss -> build -> walkthrough.
+    challenge: Optional[Challenge] = None
 
     class Settings:
         name = "drives"

@@ -66,3 +66,42 @@ class SpeakRequest(BaseModel):
 
 class Result(BaseModel):
     result: Any = None
+
+
+# ── Coding workspace ──
+class WorkspaceCreate(BaseModel):
+    starter_id: str = Field("", max_length=64)
+    repo_url: str = Field("", max_length=300)
+    ref: str = Field("", max_length=100)
+    minutes: int = Field(0, ge=0, le=60)
+
+
+class WorkspaceRef(BaseModel):
+    sandbox_id: str = Field(..., min_length=1, max_length=100)
+
+
+class WorkspaceFile(WorkspaceRef):
+    path: str = Field(..., min_length=1, max_length=500)
+    content: str = Field("", max_length=200_000)
+
+
+class WorkspaceRun(WorkspaceRef):
+    command: str = Field(..., min_length=1, max_length=2_000)
+    timeout: float = Field(60, ge=1, le=120)
+
+
+class WorkspaceDiff(WorkspaceRef):
+    base_sha: str = Field(..., min_length=7, max_length=40)
+
+
+class WorkspaceGrade(BaseModel):
+    """Graded in a fresh sandbox, so no sandbox id: the challenge plus the candidate's diff."""
+    starter_id: str = Field("", max_length=64)
+    repo_url: str = Field("", max_length=300)
+    ref: str = Field("", max_length=100)
+    test_cmd: str = Field("", max_length=500)
+    diff: str = Field("", max_length=200_000)
+
+
+class WorkspacePreview(WorkspaceRef):
+    port: int = Field(..., ge=1, le=65_535)

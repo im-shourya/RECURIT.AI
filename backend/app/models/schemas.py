@@ -207,6 +207,23 @@ class OrgProfileUpdate(BaseModel):
 # ══════════════════════════════════════════════
 # DRIVES
 # ══════════════════════════════════════════════
+class ChallengeRequest(BaseModel):
+    """A drive's coding challenge: a bundled starter, or a public GitHub repo."""
+    starter_id: str = Field("", pattern=r"^[a-z0-9-]{0,64}$")
+    repo_url: str = Field("", max_length=300, pattern=r"^(https://github\.com/[\w.-]+/[\w.-]+?(\.git)?/?)?$")
+    ref: str = Field("", max_length=100, pattern=r"^[\w./-]*$")
+    # Graded at the end of the build phase; only for the recruiter's own repo.
+    test_cmd: str = Field("", max_length=500)
+
+    @model_validator(mode="after")
+    def _one_source(self):
+        if bool(self.starter_id) == bool(self.repo_url):
+            raise ValueError("choose either a starter challenge or a repo URL")
+        if self.starter_id and (self.ref or self.test_cmd):
+            raise ValueError("ref and test_cmd only apply to a repo URL")
+        return self
+
+
 class DriveCreateRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=255)
     domain: str = Field(..., min_length=2, max_length=255)
@@ -216,6 +233,7 @@ class DriveCreateRequest(BaseModel):
     apply_deadline: date
     task_deadline: Optional[date] = None
     auto_invite: bool = False
+    challenge: Optional[ChallengeRequest] = None
 
 
 class DriveResponse(BaseModel):
@@ -233,6 +251,7 @@ class DriveResponse(BaseModel):
     status: str
     created_at: datetime
     applicant_count: int = 0
+    challenge: Optional[dict] = None
 
     class Config:
         from_attributes = True
@@ -660,3 +679,18 @@ class AnalyticsResponse(BaseModel):
 # Forward references for nested models
 DriveDetailResponse.model_rebuild()
 ApplicantResponse.model_rebuild()
+
+
+# ══════════════════════════════════════════════
+# CODING WORKSPACE (interview build phase)
+# ══════════════════════════════════════════════
+class WorkspacePathRequest(BaseModel):
+    path: str = Field(..., min_length=1, max_length=500)
+
+
+class WorkspaceWriteRequest(WorkspacePathRequest):
+    content: str = Field(..., max_length=200_000)
+
+
+class WorkspaceRunRequest(BaseModel):
+    command: str = Field(..., min_length=1, max_length=2_000)

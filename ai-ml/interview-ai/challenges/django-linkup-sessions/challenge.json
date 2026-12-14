@@ -1,0 +1,15 @@
+{
+  "title": "LinkUp sessions (Django)",
+  "summary": "A Django JSON API for a professional network. Four support tickets about login and sessions: deactivated users, password changes, session limits and logout errors.",
+  "stack": "Python · Django",
+  "minutes": 30,
+  "port": 8000,
+  "grade_cmd": "python manage.py test accounts.tests_grade -v 2",
+  "protect": [
+    "manage.py",
+    "linkup",
+    "accounts/tests.py",
+    "requirements.txt",
+    "setup.sh"
+  ]
+}

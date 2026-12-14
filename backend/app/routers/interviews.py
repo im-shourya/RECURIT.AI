@@ -13,7 +13,7 @@ a query on the parent collection by the indexed nested field.
 import asyncio
 import logging
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from anyio import to_thread
@@ -38,6 +38,9 @@ from app.models.schemas import (
     InterviewEndResponse,
     InterviewEventRequest,
     InterviewStartResponse,
+    WorkspacePathRequest,
+    WorkspaceRunRequest,
+    WorkspaceWriteRequest,
 )
 from app.integrations import interview_ai
 from app.services import notifications, storage_service
@@ -68,6 +71,13 @@ MAX_PROCTOR_EVENTS = 500
 MAX_SNAPSHOTS = 150
 MAX_ANSWER_AUDIO_BYTES = 1024 * 1024  # ~2 minutes of opus, the client's segment cap
 MAX_DURATION_SECONDS = 30 * 60
+# The coding workspace (drives with a challenge): 30 minutes to build, then a
+# minute's grace for a slow Submit; after that only Submit is accepted.
+BUILD_SECONDS = 30 * 60
+BUILD_GRACE_SECONDS = 60
+SANDBOX_SPARE_MINUTES = 3     # the sandbox dies by itself this long after the deadline
+STARTING_STALE_SECONDS = 360  # a start stuck this long (a crash) may be retried
+MAX_WORKSPACE_LOG = 300  # commands and saves kept for the report
 # After the last question the candidate may ask or add something. Noted for
 # the hiring team, never answered (the interviewer cannot invent company facts),
 # never scored, and bounded so the transcript stays small.
@@ -382,6 +392,11 @@ async def end_interview(
 
     interview.ended_at = now
 
+    # Ending mid-build still keeps the work and must not leave a sandbox running.
+    # The same claim as Submit, so the two never both close the sandbox.
+    if interview.phase == "build" and await _claim_build(applicant):
+        await _finish_build(applicant, await Drive.get(applicant.drive_id), "done", background_tasks)
+
     transcript = interview.transcript or []
     ai = await interview_ai.score_transcript(transcript)
     if ai:
@@ -668,3 +683,246 @@ def interview_detail_response(applicant: Applicant, drive_name: str) -> Intervie
         applicant_name=applicant.name,
         drive_name=drive_name,
     )
+
+
+# ──────────────────────────────────────────────
+# CODING WORKSPACE (build phase)
+# ──────────────────────────────────────────────
+# The candidate's code runs in a sandbox VM through interview-ai, never here.
+# Every call is tied to the interview token and only allowed in the build phase.
+def _build_left(iv) -> float:
+    started = iv.workspace.get("started_at")
+    if not started:
+        return BUILD_SECONDS
+    return BUILD_SECONDS - (datetime.now(timezone.utc) - datetime.fromisoformat(started)).total_seconds()
+
+
+def _workspace_view(iv) -> dict:
+    ws = iv.workspace
+    return {
+        "phase": iv.phase,
+        "statement": ws.get("statement", ""),
+        "port": ws.get("port", 8000),
+        "setup_ok": ws.get("setup_ok", True),
+        "seconds_left": max(0, round(_build_left(iv))),
+    }
+
+
+async def _with_challenge(token: str) -> tuple[Applicant, Drive]:
+    applicant = await _active(token)
+    if not applicant.interview.started_at:
+        raise HTTPException(status_code=400, detail="Interview has not started yet")
+    drive = await Drive.get(applicant.drive_id)
+    if not drive or not drive.challenge:
+        raise HTTPException(status_code=404, detail="This interview has no coding task")
+    return applicant, drive
+
+
+async def _live_sandbox(token: str) -> tuple[Applicant, str]:
+    applicant, _ = await _with_challenge(token)
+    iv = applicant.interview
+    sandbox_id = iv.workspace.get("sandbox_id")
+    if iv.phase != "build" or not sandbox_id:
+        raise HTTPException(status_code=409, detail="The coding session is not open")
+    if _build_left(iv) < -BUILD_GRACE_SECONDS:
+        raise HTTPException(status_code=409, detail="Coding time is over. Submit your work.")
+    return applicant, sandbox_id
+
+
+async def _log(applicant: Applicant, entry: dict) -> None:
+    await Applicant.find_one(Applicant.id == applicant.id).update({"$push": {
+        "interview.workspace.log": {"$each": [entry | {"at": datetime.now(timezone.utc).isoformat()}],
+                                    "$slice": -MAX_WORKSPACE_LOG},
+    }})
+
+
+def _unavailable() -> HTTPException:
+    return HTTPException(status_code=503, detail="The coding workspace did not respond. Try again.")
+
+
+async def _claim_build(applicant: Applicant) -> bool:
+    """Atomically move build -> grading, so Submit and End never both close the sandbox."""
+    claimed = await Applicant.find_one(
+        Applicant.id == applicant.id, {"interview.phase": "build"}
+    ).update({"$set": {"interview.phase": "grading"}})
+    return bool(claimed and claimed.modified_count == 1)
+
+
+async def _close_workspace(applicant: Applicant) -> tuple[dict, str]:
+    """
+    Keep the final diff and destroy the sandbox. Returns the fields to set and
+    the diff to grade. Never raises: a failure leaves an empty diff.
+    """
+    iv = applicant.interview
+    ws = iv.workspace
+    sandbox_id = ws.get("sandbox_id")
+    if not sandbox_id:
+        return {}, ""
+    diff = await interview_ai.workspace("diff", sandbox_id, base_sha=ws.get("base_sha", "")) or ""
+    destroyed = (await interview_ai.workspace("destroy", sandbox_id)
+                 or await interview_ai.workspace("destroy", sandbox_id))
+    late = max(0, round(-_build_left(iv) - BUILD_GRACE_SECONDS))
+    fields = {
+        "interview.workspace.sandbox_id": "",
+        "interview.workspace.ended_at": datetime.now(timezone.utc).isoformat(),
+        "interview.workspace.diff": diff[:200_000],
+        "interview.workspace.tests": {"ran": False, "pending": True},
+        "interview.workspace.late_seconds": late,
+    }
+    if not destroyed:  # it still expires by itself within minutes; kept for the record
+        fields["interview.workspace.undestroyed_id"] = sandbox_id
+    return fields, diff
+
+
+async def _grade(applicant_id, challenge, diff: str) -> None:
+    """In the background: grading builds a fresh sandbox, which takes minutes."""
+    tests = await interview_ai.workspace_grade(challenge, diff) if challenge else None
+    await Applicant.find_one(Applicant.id == applicant_id).update(
+        {"$set": {"interview.workspace.tests": tests or {"ran": False}}})
+
+
+async def _finish_build(applicant: Applicant, drive: Drive | None, next_phase: str,
+                        background_tasks: BackgroundTasks) -> None:
+    fields, diff = await _close_workspace(applicant)
+    now = datetime.now(timezone.utc)
+    await Applicant.find_one(Applicant.id == applicant.id).update({"$set": fields | {
+        "interview.phase": next_phase, "interview.phase_started_at": now}})
+    background_tasks.add_task(_grade, applicant.id, drive.challenge if drive else None, diff)
+
+
+@router.post(
+    "/{token}/workspace/start",
+    dependencies=[Depends(RateLimit("workspace_start", limit=5, window_seconds=3600, key_param="token"))],
+)
+async def start_workspace(token: str):
+    """Opens the build phase. Calling it again (a reload) returns the same workspace."""
+    applicant, drive = await _with_challenge(token)
+    iv = applicant.interview
+    if iv.phase == "build" and iv.workspace.get("sandbox_id"):
+        return _workspace_view(iv)
+
+    s = get_settings()
+    live = {"interview.phase": {"$in": ["starting", "build"]}}
+    if (await Applicant.find({**live, "org_id": applicant.org_id}).count() >= s.WORKSPACE_MAX_PER_ORG
+            or await Applicant.find(live).count() >= s.WORKSPACE_MAX_TOTAL):
+        raise HTTPException(status_code=429, detail="Too many coding sessions are running. Try again in a few minutes.")
+
+    # Claimed before the slow sandbox start, so two tabs cannot each start one.
+    # A start that crashed half-way ("starting" for long) may be retried.
+    now = datetime.now(timezone.utc)
+    stale = now - timedelta(seconds=STARTING_STALE_SECONDS)
+    claimed = await Applicant.find_one(
+        Applicant.id == applicant.id,
+        {"$or": [{"interview.phase": "discuss"},
+                 {"interview.phase": "starting", "interview.phase_started_at": {"$lt": stale}}]},
+    ).update({"$set": {"interview.phase": "starting", "interview.phase_started_at": now}})
+    if not claimed or claimed.modified_count != 1:
+        raise HTTPException(status_code=409, detail="The coding session is already starting or over")
+
+    made = await interview_ai.workspace_create(drive.challenge, BUILD_SECONDS // 60 + SANDBOX_SPARE_MINUTES)
+    if not made or not made.get("sandbox_id"):
+        await Applicant.find_one(Applicant.id == applicant.id).update(
+            {"$set": {"interview.phase": "discuss"}})
+        raise _unavailable()
+    now = datetime.now(timezone.utc)
+    iv.phase, iv.phase_started_at = "build", now
+    iv.workspace = {
+        "sandbox_id": made["sandbox_id"], "base_sha": made.get("base_sha", ""),
+        "statement": made.get("statement", ""), "port": made.get("port", 8000),
+        "setup_ok": bool(made.get("setup_ok", True)), "started_at": now.isoformat(), "log": [],
+    }
+    await Applicant.find_one(Applicant.id == applicant.id).update({"$set": {
+        "interview.phase": "build", "interview.phase_started_at": now, "interview.workspace": iv.workspace}})
+    return _workspace_view(iv)
+
+
+@router.get(
+    "/{token}/workspace/files",
+    dependencies=[Depends(RateLimit("workspace_read", limit=600, window_seconds=3600, key_param="token"))],
+)
+async def workspace_files(token: str):
+    _, sandbox_id = await _live_sandbox(token)
+    files = await interview_ai.workspace("files", sandbox_id)
+    if files is None:
+        raise _unavailable()
+    return {"files": files}
+
+
+@router.post(
+    "/{token}/workspace/file/read",
+    dependencies=[Depends(RateLimit("workspace_read", limit=600, window_seconds=3600, key_param="token"))],
+)
+async def workspace_read(token: str, body: WorkspacePathRequest):
+    _, sandbox_id = await _live_sandbox(token)
+    content = await interview_ai.workspace("file/read", sandbox_id, path=body.path)
+    if content is None:
+        raise HTTPException(status_code=404, detail="That file could not be opened")
+    return {"path": body.path, "content": content}
+
+
+@router.post(
+    "/{token}/workspace/file/write",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(RateLimit("workspace_write", limit=600, window_seconds=3600, key_param="token"))],
+)
+async def workspace_write(token: str, body: WorkspaceWriteRequest):
+    applicant, sandbox_id = await _live_sandbox(token)
+    if not await interview_ai.workspace("file/write", sandbox_id, path=body.path, content=body.content):
+        raise _unavailable()
+    await _log(applicant, {"kind": "save", "path": body.path})
+    return None
+
+
+@router.post(
+    "/{token}/workspace/run",
+    dependencies=[Depends(RateLimit("workspace_run", limit=200, window_seconds=3600, key_param="token"))],
+)
+async def workspace_run(token: str, body: WorkspaceRunRequest):
+    applicant, sandbox_id = await _live_sandbox(token)
+    result = await interview_ai.workspace("run", sandbox_id, command=body.command)
+    if result is None:
+        raise _unavailable()
+    await _log(applicant, {"kind": "run", "command": body.command[:500], "exit_code": result.get("exit_code")})
+    return result
+
+
+@router.get(
+    "/{token}/workspace/diff",
+    dependencies=[Depends(RateLimit("workspace_read", limit=600, window_seconds=3600, key_param="token"))],
+)
+async def workspace_diff(token: str):
+    applicant, sandbox_id = await _live_sandbox(token)
+    diff = await interview_ai.workspace(
+        "diff", sandbox_id, base_sha=applicant.interview.workspace.get("base_sha", ""))
+    if diff is None:
+        raise _unavailable()
+    return {"diff": diff}
+
+
+@router.get(
+    "/{token}/workspace/preview",
+    dependencies=[Depends(RateLimit("workspace_read", limit=600, window_seconds=3600, key_param="token"))],
+)
+async def workspace_preview(token: str):
+    applicant, sandbox_id = await _live_sandbox(token)
+    url = await interview_ai.workspace("preview", sandbox_id, port=applicant.interview.workspace.get("port", 8000))
+    if not url:
+        raise _unavailable()
+    return {"url": url}
+
+
+@router.post(
+    "/{token}/workspace/submit",
+    dependencies=[Depends(RateLimit("workspace_submit", limit=10, window_seconds=3600, key_param="token"))],
+)
+async def submit_workspace(token: str, background_tasks: BackgroundTasks):
+    """
+    Ends the build phase, also after time ran out (a late Submit is recorded
+    as late; the sandbox itself only lives a few minutes past the deadline).
+    Keeps the diff now; the tests are graded in the background.
+    """
+    applicant, drive = await _with_challenge(token)
+    if not await _claim_build(applicant):
+        raise HTTPException(status_code=409, detail="The coding session is not open")
+    await _finish_build(applicant, drive, "walkthrough", background_tasks)
+    return {"phase": "walkthrough"}

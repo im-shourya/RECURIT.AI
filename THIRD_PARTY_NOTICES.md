@@ -125,6 +125,7 @@ certificate bundle. Source: <https://github.com/certifi/python-certifi>.
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
 | pypdf | 7.2.0 | BSD-3-Clause |
 | python-docx | 1.2.0 | MIT |
+| e2b | 2.67.1 | MIT |
 
 ### Optional local voice (`ai-ml/interview-ai/requirements-voice.txt`)
 
