@@ -249,17 +249,25 @@ export default function DashboardLayout({
       >
         {/* Desktop Top Bar */}
         <LiquidGlass as="header" material={false} blur={10} strength={24} className="hidden lg:flex items-center justify-between h-16 px-10 border-b liquid-glass-bar sticky top-0 z-30">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {(() => {
-                const hour = new Date().getHours()
-                const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-                // Greet the person, not the organization; first name only.
-                const who = user?.user_name?.trim().split(/\s+/)[0] || user?.name
-                return `${greeting}${who ? `, ${who}` : ''}`
-              })()}
-            </p>
-          </div>
+          {(() => {
+            const now = new Date()
+            const hour = now.getHours()
+            const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+            // Greet the person by first name; the organization goes on the line below.
+            const who = user?.user_name?.trim().split(/\s+/)[0]
+            const today = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+            // The server renders in its own time zone; the browser's clock wins.
+            return (
+              <div className="min-w-0 leading-tight">
+                <p suppressHydrationWarning className="truncate text-sm font-medium text-foreground">
+                  {greeting}{who && `, ${who}`}
+                </p>
+                <p suppressHydrationWarning className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {today}{user?.name && ` · ${user.name}`}
+                </p>
+              </div>
+            )
+          })()}
           <div className="flex items-center gap-4">
             <NotificationBell className="hover:bg-secondary/50" />
             <UserMenu user={user} onLogout={logout} onSwitch={switchOrganisation} />
