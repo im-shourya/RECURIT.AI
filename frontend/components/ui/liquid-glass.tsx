@@ -79,8 +79,92 @@ const CHANNELS = [
   { k: 0.94, keep: '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0', out: 'b' },
 ]
 
+/**
+ * Refraction for one element: watches its size and corner radius and returns
+ * the backdrop-filter style plus the SVG filter to render inside it. Off when
+ * `enabled` is false and outside Chromium (the CSS blur still applies there).
+ */
+function useRefraction(ref: React.RefObject<HTMLElement | null>, strength: number, enabled = true, blur = 2) {
+  const filterId = `lg-${useId().replace(/:/g, '')}`
+  const [size, setSize] = useState<{ w: number; h: number; r: number } | null>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !enabled || !SUPPORTS_REFRACTION) return
+    const observer = new ResizeObserver(() => {
+      const w = Math.round(el.offsetWidth)
+      const h = Math.round(el.offsetHeight)
+      const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
+      setSize((s) => (s && s.w === w && s.h === h && s.r === r ? s : { w, h, r }))
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref, enabled])
+
+  const map = useMemo(() => (enabled && size?.w && size.h ? displacementMap(size.w, size.h, size.r) : null), [enabled, size])
+  if (!map || !size) return { refracting: false, style: undefined, filter: null }
+
+  const backdrop = `url(#${filterId}) blur(${blur}px) saturate(170%) brightness(1.04)`
+  return {
+    refracting: true,
+    style: { WebkitBackdropFilter: backdrop, backdropFilter: backdrop },
+    filter: (
+      <svg className="pointer-events-none absolute size-0 overflow-hidden" aria-hidden="true" focusable="false">
+        <filter id={filterId} x="0" y="0" width={size.w} height={size.h} filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+          <feImage href={map} x="0" y="0" width={size.w} height={size.h} preserveAspectRatio="none" result="map" />
+          {CHANNELS.flatMap(({ k, keep, out }) => [
+            <feDisplacementMap key={`${out}-d`} in="SourceGraphic" in2="map" scale={strength * k} xChannelSelector="R" yChannelSelector="G" result={`${out}-d`} />,
+            <feColorMatrix key={`${out}-c`} in={`${out}-d`} type="matrix" values={keep} result={out} />,
+          ])}
+          <feBlend in="r" in2="g" mode="screen" result="rg" />
+          <feBlend in="rg" in2="b" mode="screen" />
+        </filter>
+      </svg>
+    ),
+  }
+}
+
+// The rim's bright edge turns to face the pointer.
+function aimLight(e: React.PointerEvent<HTMLElement>) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const angle = Math.atan2(e.clientX - (rect.left + rect.width / 2), -(e.clientY - (rect.top + rect.height / 2)))
+  e.currentTarget.style.setProperty('--light-angle', `${((angle * 180) / Math.PI).toFixed(1)}deg`)
+}
+
+type SurfaceProps = React.ComponentProps<'div'> & {
+  as?: 'div' | 'nav' | 'header'
+  /** False keeps the element plain: no glass, no refraction (e.g. a bar at the top of the page). */
+  enabled?: boolean
+  /** False adds only the refraction, for surfaces that bring their own fill (full-width bars). */
+  material?: boolean
+  strength?: number
+  /** Backdrop blur in px under the refraction; raise it where text sits on the glass. */
+  blur?: number
+}
+
+/** A surface of liquid glass: the .glass material plus refraction in Chromium. */
+export function LiquidGlass({ as: Tag = 'div', enabled = true, material = true, strength = 44, blur = 2, className, style, children, onPointerMove, ...rest }: SurfaceProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { refracting, style: refract, filter } = useRefraction(ref, strength, enabled, blur)
+  return (
+    <Tag
+      ref={ref}
+      className={cn(enabled && material && 'glass', refracting && material && 'glass--refract', 'relative', className)}
+      style={{ ...style, ...refract }}
+      onPointerMove={(e) => {
+        if (enabled && material) aimLight(e)
+        onPointerMove?.(e)
+      }}
+      {...rest}
+    >
+      {filter}
+      {children}
+    </Tag>
+  )
+}
+
 type TrackProps = React.ComponentProps<'div'> & {
-  /** Index of the selected [data-glass-item] child, or null for none. */
+  /** Index of the selected [data-glass-item] inside, or null for none. */
   active: number | null
   /** Refraction strength in px. */
   strength?: number
@@ -92,13 +176,12 @@ type TrackProps = React.ComponentProps<'div'> & {
  * way. The children keep their own roles and markup; mark each option data-glass-item.
  */
 export function GlassTabs({ active, strength = 28, className, children, onPointerMove, ...rest }: TrackProps) {
-  const filterId = `lg-${useId().replace(/:/g, '')}`
   const rowRef = useRef<HTMLDivElement>(null)
   const lensRef = useRef<HTMLSpanElement>(null)
   const dropRef = useRef<HTMLSpanElement>(null)
   const prev = useRef<number | null>(null)
   const liquidTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const [size, setSize] = useState<{ w: number; h: number; r: number } | null>(null)
+  const { refracting, style: refract, filter } = useRefraction(rowRef, strength)
 
   // Placed straight from the DOM, so resizes and late font loads don't re-render.
   const place = useCallback((instant = false) => {
@@ -150,18 +233,11 @@ export function GlassTabs({ active, strength = 28, className, children, onPointe
     place()
   }, [place])
 
-  // One observer for the life of the row: re-place the lens and rebuild the lens map.
+  // One observer for the life of the row, so a change mid-slide isn't cut short.
   useEffect(() => {
     const row = rowRef.current
     if (!row) return
-    const observer = new ResizeObserver(() => {
-      placeRef.current(true)
-      if (!SUPPORTS_REFRACTION) return
-      const w = Math.round(row.offsetWidth)
-      const h = Math.round(row.offsetHeight)
-      const r = parseFloat(getComputedStyle(row).borderTopLeftRadius) || 0
-      setSize((s) => (s && s.w === w && s.h === h && s.r === r ? s : { w, h, r }))
-    })
+    const observer = new ResizeObserver(() => placeRef.current(true))
     observer.observe(row)
     document.fonts?.ready.then(() => placeRef.current(true)).catch(() => {})
     return () => {
@@ -170,38 +246,18 @@ export function GlassTabs({ active, strength = 28, className, children, onPointe
     }
   }, [])
 
-  const map = useMemo(() => (size && size.w && size.h ? displacementMap(size.w, size.h, size.r) : null), [size])
-  const refract = map
-    ? { WebkitBackdropFilter: `url(#${filterId}) blur(2px) saturate(170%) brightness(1.04)`, backdropFilter: `url(#${filterId}) blur(2px) saturate(170%) brightness(1.04)` }
-    : undefined
-
   return (
     <div
       ref={rowRef}
-      className={cn('glass relative', map && 'glass--refract', className)}
+      className={cn('glass relative', refracting && 'glass--refract', className)}
       style={refract}
-      // The rim's bright edge turns to face the pointer.
       onPointerMove={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect()
-        const angle = Math.atan2(e.clientX - (rect.left + rect.width / 2), -(e.clientY - (rect.top + rect.height / 2)))
-        e.currentTarget.style.setProperty('--light-angle', `${((angle * 180) / Math.PI).toFixed(1)}deg`)
+        aimLight(e)
         onPointerMove?.(e)
       }}
       {...rest}
     >
-      {map && size && (
-        <svg className="pointer-events-none absolute size-0 overflow-hidden" aria-hidden="true" focusable="false">
-          <filter id={filterId} x="0" y="0" width={size.w} height={size.h} filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
-            <feImage href={map} x="0" y="0" width={size.w} height={size.h} preserveAspectRatio="none" result="map" />
-            {CHANNELS.flatMap(({ k, keep, out }) => [
-              <feDisplacementMap key={`${out}-d`} in="SourceGraphic" in2="map" scale={strength * k} xChannelSelector="R" yChannelSelector="G" result={`${out}-d`} />,
-              <feColorMatrix key={`${out}-c`} in={`${out}-d`} type="matrix" values={keep} result={out} />,
-            ])}
-            <feBlend in="r" in2="g" mode="screen" result="rg" />
-            <feBlend in="rg" in2="b" mode="screen" />
-          </filter>
-        </svg>
-      )}
+      {filter}
       <span ref={lensRef} className="glass-lens" aria-hidden="true">
         <span ref={dropRef} className="glass-lens-drop" />
       </span>

@@ -33,6 +33,7 @@ import {
 } from '@/components/icons'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
+import { LiquidGlass } from '@/components/ui/liquid-glass'
 import { useAuth } from '@/lib/auth-context'
 import type { OrgProfile } from '@/lib/api'
 import { Spinner } from '@/components/ui/spinner'
@@ -214,7 +215,7 @@ export default function DashboardLayout({
       </aside>
 
       {/* Mobile Header */}
-      <header className="lg:hidden sticky top-0 z-50 flex items-center justify-between h-16 px-4 border-b liquid-glass-bar">
+      <LiquidGlass as="header" material={false} blur={10} strength={24} className="lg:hidden sticky top-0 z-50 flex items-center justify-between h-16 px-4 border-b liquid-glass-bar">
         <div className="flex items-center gap-3">
           <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
             <SheetTrigger asChild>
@@ -236,7 +237,7 @@ export default function DashboardLayout({
           <NotificationBell />
           <UserMenu user={user} onLogout={logout} onSwitch={switchOrganisation} />
         </div>
-      </header>
+      </LiquidGlass>
 
       {/* Main Content */}
       <main
@@ -247,7 +248,7 @@ export default function DashboardLayout({
         )}
       >
         {/* Desktop Top Bar */}
-        <header className="hidden lg:flex items-center justify-between h-16 px-10 border-b liquid-glass-bar sticky top-0 z-30">
+        <LiquidGlass as="header" material={false} blur={10} strength={24} className="hidden lg:flex items-center justify-between h-16 px-10 border-b liquid-glass-bar sticky top-0 z-30">
           <div>
             <p className="text-sm text-muted-foreground">
               {(() => {
@@ -263,7 +264,7 @@ export default function DashboardLayout({
             <NotificationBell className="hover:bg-secondary/50" />
             <UserMenu user={user} onLogout={logout} onSwitch={switchOrganisation} />
           </div>
-        </header>
+        </LiquidGlass>
 
         {/* Page Content */}
         <div className="p-6 lg:p-10 max-w-7xl mx-auto">

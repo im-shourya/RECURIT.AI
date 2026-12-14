@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet'
 import { ArrowUpRight, Menu } from '@/components/icons'
 import { cn } from '@/lib/utils'
+import { LiquidGlass } from '@/components/ui/liquid-glass'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const navLinks = [
@@ -31,12 +32,14 @@ export function Navbar() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4">
-      {/* A floating pill: clear at the top of the page, glass once content
-          scrolls beneath it. */}
-      <nav
+      {/* A floating pill: clear at the top of the page, liquid glass once
+          content scrolls beneath it. */}
+      <LiquidGlass
+        as="nav"
+        enabled={isScrolled}
         className={cn(
-          'mx-auto h-14 max-w-6xl rounded-2xl border px-4 sm:px-5 transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-          isScrolled ? 'liquid-glass-bar shadow-elevation-2' : 'border-transparent bg-transparent'
+          'mx-auto h-14 max-w-6xl rounded-2xl px-4 sm:px-5 transition-[background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          !isScrolled && 'bg-transparent'
         )}
       >
         <div className="flex h-full items-center justify-between">
@@ -148,7 +151,7 @@ export function Navbar() {
             </SheetContent>
           </Sheet>
         </div>
-      </nav>
+      </LiquidGlass>
     </header>
   )
 }
