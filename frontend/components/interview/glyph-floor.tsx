@@ -19,8 +19,8 @@ import { cn } from '@/lib/utils'
 
 const RAMP = "/|()1?jtfrxnuvczYUJCLQ0OZmwqpdbkhao*#MW&8%B@$" // lightest to heaviest
 const DUST = ";:+~=-'"
-const CW = 7 // cell width and height, px
-const CH = 11
+const CW = 8 // cell width and height, px: room around each glyph keeps them legible
+const CH = 13
 const FRAME_MS = 33
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -83,6 +83,7 @@ export function GlyphFloor({
     const atlas = document.createElement('canvas')
     let dpr = 1, W = 0, H = 0, cols = 0, rows = 0, aw = 0, ah = 0
     let ink = '#F4F4F5', accent = '#2868F6'
+    let family = 'ui-monospace, SFMono-Regular, Menlo, monospace'
     let L = 0, Lv = 0 // the voice level, on a spring, so the band heaves rather than jumps
     let shape = new Float32Array(0) // the waveform across the width, eased frame to frame
     let T = 0, last = 0, raf = 0, visible = true
@@ -97,7 +98,7 @@ export function GlyphFloor({
       a.clearRect(0, 0, atlas.width, atlas.height)
       a.textAlign = 'center'
       a.textBaseline = 'middle'
-      a.font = `600 ${(CH * dpr * 0.95).toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, monospace`
+      a.font = `500 ${(CH * dpr * 0.82).toFixed(1)}px ${family}`
       ;[ink, accent].forEach((colour, row) => {
         a.fillStyle = colour
         for (let i = 0; i < chars.length; i++) a.fillText(chars[i], i * aw + aw / 2, row * ah + ah / 2)
@@ -107,6 +108,9 @@ export function GlyphFloor({
       const css = getComputedStyle(document.documentElement)
       ink = css.getPropertyValue('--foreground').trim() || ink
       accent = css.getPropertyValue('--primary').trim() || accent
+      // The app's mono face (Geist Mono) when it is loaded, for crisp, even glyphs.
+      const mono = getComputedStyle(document.body).getPropertyValue('--font-geist-mono').trim()
+      if (mono) family = `${mono}, ui-monospace, monospace`
       buildAtlas()
     }
     const layout = () => {
@@ -170,11 +174,17 @@ export function GlyphFloor({
           const n = clamp01((noise3(i * 1.73, j * 1.37 + 20, tz) - 0.5) * 1.7 + 0.5)
           let idx: number, alpha: number, row = 0
           if (hr > j - 0.12) {
-            const v = clamp01((hr - j + 0.45) / 1.6)
-            idx = Math.min(N - 1, Math.floor((v * 0.79 + n * 0.21) * N))
-            alpha = (0.18 + 0.62 * Math.pow(v, 1.35)) * 0.85
-            // A few cells on the surface catch the accent while the voice is loud.
-            if (wave > 0.2 && v < 0.55 && nh(i, j, Math.floor(T * 4)) > 0.86) row = 1
+            // Brightest and densest along the surface, settling into a quiet interior,
+            // so the band reads as a crest of characters rather than a solid block.
+            const depth = Math.max(0, hr - j)
+            const crest = Math.exp(-depth / 2.4)
+            // The interior is sparse: about half its cells stay empty, which keeps it airy.
+            if (crest < 0.4 && n < 0.48) continue
+            const density = clamp01(0.18 + 0.52 * crest + 0.38 * (n - 0.5))
+            idx = Math.min(N - 1, Math.floor(density * N))
+            alpha = (0.1 + 0.6 * crest) * (0.85 + 0.3 * (n - 0.5))
+            // A few cells on the crest catch the accent while the voice is loud.
+            if (wave > 0.2 && crest > 0.55 && nh(i, j, Math.floor(T * 4)) > 0.86) row = 1
           } else {
             // Loose grains just above the surface.
             const over = j - hr
@@ -219,6 +229,7 @@ export function GlyphFloor({
     layout()
     readColors()
     run()
+    document.fonts?.ready.then(readColors).catch(() => {})
     const ro = new ResizeObserver(() => {
       layout()
       if (reduced) draw()

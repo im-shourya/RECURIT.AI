@@ -8,7 +8,6 @@ import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogClose,
@@ -22,6 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   AlertCircle,
+  ArrowUp,
   CheckCircle,
   Circle,
   Clock,
@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils'
 import { api, type InterviewAnswerResponse, type InterviewPhase } from '@/lib/api'
 import { AiOrb, type OrbState } from '@/components/interview/ai-orb'
 import { GrainLayer, type GrainLayerHandle } from '@/components/interview/grain-layer'
+import { IntroMorph } from '@/components/interview/intro-morph'
 import { GlyphFloor } from '@/components/interview/glyph-floor'
 import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer'
 import { useSnapshots } from './useSnapshots'
@@ -139,6 +140,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const mutedRef = useRef(false)
   const graceTimer = useRef<number>(undefined)
   const [pending, setPending] = useState(false)
+  const [introDone, setIntroDone] = useState(false)
   const meterCtx = useRef<AudioContext | null>(null)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const aiAudio = useRef<{ ctx: AudioContext; analyser: AnalyserNode; data: Uint8Array; wired: WeakSet<HTMLAudioElement> } | null>(null)
@@ -667,7 +669,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     const minutes = Math.round(totalTime / 60)
     const how: Array<[React.ReactNode, string]> = [
       [<Volume2 key="i" className="h-4 w-4" aria-hidden />, 'About ten questions on you, your project and the role, read aloud and shown on screen.'],
-      [<Send key="i" className="h-4 w-4" aria-hidden />, `Answer by speaking; a ${SILENCE_MS / 1000}-second pause sends it. Or type and press Ctrl+Enter.`],
+      [<Send key="i" className="h-4 w-4" aria-hidden />, `Answer by speaking; a ${SILENCE_MS / 1000}-second pause sends it. Or type and press Enter.`],
       [<Clock key="i" className="h-4 w-4" aria-hidden />, `Up to ${minutes} minutes. Take your time; you can replay any question.`],
       [<CheckCircle key="i" className="h-4 w-4" aria-hidden />, 'At the end you can ask questions; the interview ends when you say so.'],
     ]
@@ -883,15 +885,18 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             ? 'Listening'
             : 'Type your answer'
   const lastAi = messages.findLastIndex((m) => m.role === 'ai')
+  // The room comes in once the opening ball has landed.
+  const enter = introDone ? 'animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none' : 'opacity-0'
 
   return (
     <div id="main-content" className="relative isolate flex min-h-screen flex-col overflow-hidden bg-background lg:h-screen">
       {/* A dune of glyphs along the bottom that heaves with the voice. Decorative. */}
       <GrainLayer ref={grains} />
+      {!introDone && <IntroMorph target={chatEnd as React.RefObject<HTMLElement | null>} onDone={() => setIntroDone(true)} />}
       <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} getWave={aiWave} className="absolute inset-x-0 bottom-0 -z-10 h-[24vh] w-full opacity-80" />
 
       {/* Entrance: the orb assembles first, then this bar drops in. */}
-      <header className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-top-6 [animation-delay:450ms] flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5">
+      <header className={`${enter} slide-in-from-top-6 [animation-delay:450ms] flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5`}>
         <p className="min-w-0 truncate text-sm">
           <span className="font-semibold tracking-tight">RECRUIT<span className="text-link">.AI</span></span>
           {driveName && (
@@ -932,7 +937,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       <main className="grid min-h-0 flex-1 gap-6 px-5 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10 lg:px-10 lg:pb-24">
         {/* The interviewer: the orb on top, the conversation as a chat, your answer box */}
         <section aria-label="Interviewer" className="order-2 flex min-h-[60vh] flex-col gap-3 lg:order-1 lg:min-h-0">
-          <div className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-bottom-2 [animation-delay:800ms] min-h-0 flex-1 overflow-y-auto">
+          <div className={`${enter} slide-in-from-bottom-2 [animation-delay:800ms] min-h-0 flex-1 overflow-y-auto`}>
             {/* Short conversations sit at the bottom, next to the answer box */}
             <ol className="flex min-h-full flex-col justify-end gap-2.5 py-2 text-sm" aria-label="Conversation" aria-live="polite">
               {messages.map((m, i) => (
@@ -955,7 +960,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                       <span className="mb-0.5 block text-2xs font-semibold text-muted-foreground">Follow-up</span>
                     )}
                     {m.role === 'ai' ? (
-                      <Words text={m.text} live={i === lastAi} getProgress={speechProgress} grains={grains} />
+                      <Words text={m.text} live={i === lastAi} hold={!introDone} getProgress={speechProgress} grains={grains} />
                     ) : (
                       m.text
                     )}
@@ -1007,7 +1012,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             </ol>
           </div>
 
-          <div className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none [animation-delay:900ms] shrink-0 space-y-2">
+          <div className={`${enter} [animation-delay:900ms] shrink-0 space-y-2`}>
             {phase === 'confirm_end' && (
               <div className="flex flex-wrap gap-2" role="group" aria-label="End the interview?">
                 <Button size="sm" onClick={endInterview} disabled={sending}>
@@ -1020,9 +1025,15 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 )}
               </div>
             )}
-            {/* Solid behind the field, so the glyph floor never runs under typed text */}
-            <div className="rounded-md bg-background">
-              <Textarea
+            {/* The answer box: one pill, the field and a round send button */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                submit()
+              }}
+              className="flex items-end gap-1.5 rounded-[1.75rem] border border-border bg-card p-1.5 pl-5 shadow-elevation-2 transition-[border-color,box-shadow] duration-200 focus-within:border-ring/60"
+            >
+              <textarea
                 value={draft}
                 onChange={(e) => {
                   window.clearTimeout(graceTimer.current)
@@ -1030,44 +1041,49 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   setDraft(e.target.value)
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  // Enter sends, Shift+Enter starts a new line, as in a chat.
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
                     submit()
                   }
                 }}
-                placeholder={voiceSupported ? 'Speak your answer, or type it here…' : 'Type your answer…'}
+                placeholder={voiceSupported && !muted ? 'Speak your answer, or type it here…' : 'Type your answer…'}
                 aria-label="Your answer"
-                rows={2}
+                rows={1}
                 disabled={sending || aiSpeaking || phase === 'confirm_end'}
+                className="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-base outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
               />
-            </div>
-            <div className="flex items-center gap-2">
-              <p className="min-w-0 text-xs leading-snug text-muted-foreground">
-                {!voiceSupported || voiceOff
-                  ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
-                  : muted
-                    ? 'Your microphone is muted. Unmute it on the video, or type and press Ctrl+Enter.'
+              {listening === 'hearing' && (
+                <Button type="button" variant="ghost" size="sm" className="mb-1 shrink-0 rounded-full" onClick={finishSegment}>
+                  I&apos;m done
+                </Button>
+              )}
+              <Button
+                type="submit"
+                size="icon"
+                className="size-10 shrink-0 rounded-full"
+                aria-label="Send answer"
+                disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}
+              >
+                <ArrowUp className="h-4 w-4" aria-hidden />
+              </Button>
+            </form>
+            <p className="pl-5 text-xs leading-snug text-muted-foreground">
+              {!voiceSupported || voiceOff
+                ? 'Voice is unavailable here. Type and press Enter.'
+                : muted
+                  ? 'Your microphone is muted. Unmute it on the video, or type and press Enter.'
                   : orbState === 'speaking'
                     ? 'You can answer when the question finishes.'
                     : phase === 'confirm_end'
                       ? 'Say yes or no, or use the buttons.'
-                      : 'Speak naturally. Your answer sends after a 4-second pause.'}
-              </p>
-              {listening === 'hearing' && (
-                <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={finishSegment}>
-                  I&apos;m done
-                </Button>
-              )}
-              <Button className={cn('shrink-0', listening !== 'hearing' && 'ml-auto')} size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
-                <Send className="h-4 w-4" aria-hidden /> Send
-                <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 font-mono text-2xs opacity-80 md:inline">Ctrl ↵</kbd>
-              </Button>
-            </div>
+                      : 'Speak naturally; a 4-second pause sends it. Or type and press Enter.'}
+            </p>
           </div>
         </section>
 
         {/* You, on camera, with the call controls on the video */}
-        <section aria-label="Your camera" className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none zoom-in-95 [animation-delay:250ms] order-1 flex min-h-0 flex-col justify-center gap-3 lg:order-2">
+        <section aria-label="Your camera" className={`${enter} zoom-in-95 [animation-delay:250ms] order-1 flex min-h-0 flex-col justify-center gap-3 lg:order-2`}>
           <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-border bg-muted shadow-elevation-3">
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
             <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
@@ -1193,17 +1209,21 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 function Words({
   text,
   live,
+  hold = false,
   getProgress,
   grains,
 }: {
   text: string
   live: boolean
+  /** Wait to start printing (the opening is still playing). */
+  hold?: boolean
   getProgress: () => number | null
   grains: React.RefObject<GrainLayerHandle | null>
 }) {
   const words = useMemo(() => text.split(/\s+/).filter(Boolean), [text])
   const [shown, setShown] = useState(live ? 0 : words.length)
   useEffect(() => {
+    if (hold) return
     if (!live || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setShown(words.length)
       return
@@ -1218,7 +1238,7 @@ function Words({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [live, words.length, getProgress])
+  }, [live, hold, words.length, getProgress])
 
   return (
     <>
