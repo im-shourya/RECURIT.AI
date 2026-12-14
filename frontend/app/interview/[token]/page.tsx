@@ -26,9 +26,11 @@ import {
   Circle,
   Clock,
   Mic,
+  MicOff,
   Monitor,
   MonitorUp,
   Send,
+  Settings,
   ShieldCheck,
   Video,
   Volume2,
@@ -133,6 +135,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const micLevel = useRef(0)
   const chatEnd = useRef<HTMLLIElement>(null)
   const grains = useRef<GrainLayerHandle>(null)
+  const [muted, setMuted] = useState(false)
+  const mutedRef = useRef(false)
   const graceTimer = useRef<number>(undefined)
   const [pending, setPending] = useState(false)
   const meterCtx = useRef<AudioContext | null>(null)
@@ -161,7 +165,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     token,
     stream: camStream,
     speakingRef,
-    canListen: () => stageRef.current === 'interview' && !voiceOff && !sendingRef.current,
+    canListen: () => stageRef.current === 'interview' && !voiceOff && !sendingRef.current && !mutedRef.current,
     onText: (text) => {
       if (phaseRef.current === 'confirm_end') return decide(text)
       draftRef.current = `${draftRef.current} ${text}`.trim()
@@ -225,6 +229,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const startCamera = useCallback(async (constraints: MediaStreamConstraints = { video: true, audio: true }) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
+      stream.getAudioTracks().forEach((t) => (t.enabled = !mutedRef.current)) // a switch keeps the mute
       camStream.current = stream
       if (videoRef.current) videoRef.current.srcObject = stream
       stream.getTracks().forEach((track) => {
@@ -268,6 +273,16 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       return false
     }
   }, [flag, onLevel])
+
+  // Mute is the candidate's choice: answers can still be typed. Logged for the
+  // hiring team like any other device change, never an automatic fail.
+  const toggleMute = useCallback(() => {
+    const next = !mutedRef.current
+    mutedRef.current = next
+    setMuted(next)
+    camStream.current?.getAudioTracks().forEach((t) => (t.enabled = !next))
+    if (next) flag('mic_off', 'muted by the candidate')
+  }, [flag])
 
   // Swap the camera or microphone, keeping the other one.
   const switchDevice = useCallback(
@@ -854,7 +869,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     ? 'speaking'
     : sending || listening === 'transcribing'
       ? 'thinking'
-      : voiceSupported && !voiceOff
+      : voiceSupported && !voiceOff && !muted
         ? 'listening'
         : 'idle'
   const status =
@@ -873,7 +888,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     <div id="main-content" className="relative isolate flex min-h-screen flex-col overflow-hidden bg-background lg:h-screen">
       {/* A dune of glyphs along the bottom that heaves with the voice. Decorative. */}
       <GrainLayer ref={grains} />
-      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} getWave={aiWave} className="absolute inset-x-0 bottom-0 -z-10 h-[18vh] w-full opacity-80" />
+      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} getWave={aiWave} className="absolute inset-x-0 bottom-0 -z-10 h-[24vh] w-full opacity-80" />
 
       {/* Entrance: the orb assembles first, then this bar drops in. */}
       <header className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-top-6 [animation-delay:450ms] flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5">
@@ -917,19 +932,19 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       <main className="grid min-h-0 flex-1 gap-6 px-5 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10 lg:px-10 lg:pb-24">
         {/* The interviewer: the orb on top, the conversation as a chat, your answer box */}
         <section aria-label="Interviewer" className="order-2 flex min-h-[60vh] flex-col gap-3 lg:order-1 lg:min-h-0">
-          <div className="flex shrink-0 items-center gap-3">
-            <AiOrb state={orbState} getLevel={orbLevel} className="aspect-square w-20 shrink-0" />
-            <p className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none [animation-delay:700ms] flex items-center gap-2 text-sm text-muted-foreground" aria-hidden>
-              {status}
-              {(orbState === 'thinking' || orbState === 'speaking') && <Dots />}
-            </p>
-          </div>
-
           <div className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-bottom-2 [animation-delay:800ms] min-h-0 flex-1 overflow-y-auto">
             {/* Short conversations sit at the bottom, next to the answer box */}
             <ol className="flex min-h-full flex-col justify-end gap-2.5 py-2 text-sm" aria-label="Conversation" aria-live="polite">
               {messages.map((m, i) => (
-                <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
+                <li key={i} className={cn('flex items-start gap-2.5 animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
+                  {/* The interviewer's picture: the live orb on its newest message (one GPU canvas),
+                      the same space on older ones so the bubbles line up. */}
+                  {m.role === 'ai' &&
+                    (i === lastAi ? (
+                      <AiOrb state={orbState} getLevel={orbLevel} className="aspect-square w-9 shrink-0" />
+                    ) : (
+                      <span className="w-9 shrink-0" aria-hidden />
+                    ))}
                   <div
                     className={cn(
                       'max-w-[85%] rounded-2xl px-3.5 py-2 leading-relaxed',
@@ -982,7 +997,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 </li>
               )}
               {sending && listening !== 'transcribing' && (
-                <li className="flex">
+                <li className="flex pl-[2.875rem]">
                   <span className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-border bg-card/90 px-3.5 py-2.5">
                     <Dots />
                   </span>
@@ -1030,6 +1045,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               <p className="min-w-0 text-xs leading-snug text-muted-foreground">
                 {!voiceSupported || voiceOff
                   ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
+                  : muted
+                    ? 'Your microphone is muted. Unmute it on the video, or type and press Ctrl+Enter.'
                   : orbState === 'speaking'
                     ? 'You can answer when the question finishes.'
                     : phase === 'confirm_end'
@@ -1062,10 +1079,22 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   aria-hidden
                   className={cn(
                     'size-2 rounded-full',
-                    orbState === 'listening' ? 'bg-success animate-pulse motion-reduce:animate-none' : orbState === 'speaking' ? 'bg-foreground' : 'bg-muted-foreground',
+                    muted
+                      ? 'bg-destructive'
+                      : orbState === 'listening'
+                        ? 'bg-success animate-pulse motion-reduce:animate-none'
+                        : orbState === 'speaking'
+                          ? 'bg-foreground'
+                          : 'bg-muted-foreground',
                   )}
                 />
-                {listening === 'transcribing' ? 'Writing down your answer…' : orbState === 'speaking' ? 'Interviewer is speaking' : status}
+                {muted
+                  ? "You're muted"
+                  : listening === 'transcribing'
+                    ? 'Writing down your answer…'
+                    : orbState === 'speaking'
+                      ? 'Interviewer is speaking'
+                      : status}
               </p>
               <div className="liquid-glass flex items-center gap-1 rounded-2xl border p-1">
                 <span
@@ -1078,24 +1107,24 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 >
                   <span ref={meterRef} className="block h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
                 </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn('size-9 rounded-xl', muted && 'bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive')}
+                  aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+                  aria-pressed={muted}
+                  onClick={toggleMute}
+                >
+                  {muted ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+                </Button>
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-9 rounded-xl" aria-label="Change microphone">
-                      <Mic className="h-4 w-4" aria-hidden />
+                    <Button variant="ghost" size="icon" className="size-9 rounded-xl" aria-label="Camera and microphone settings">
+                      <Settings className="h-4 w-4" aria-hidden />
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-72">
-                    <DevicePicker only="audioinput" devices={devices} stream={camStream.current} onPick={switchDevice} />
-                  </PopoverContent>
-                </Popover>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-9 rounded-xl" aria-label="Change camera">
-                      <Video className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72">
-                    <DevicePicker only="videoinput" devices={devices} stream={camStream.current} onPick={switchDevice} />
+                    <DevicePicker devices={devices} stream={camStream.current} onPick={switchDevice} />
                   </PopoverContent>
                 </Popover>
               </div>

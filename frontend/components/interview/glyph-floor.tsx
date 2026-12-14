@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils'
 
 /*
  * The interview room's floor: a low band of text glyphs along the bottom
- * edge, like the landing page's terminal terrain. It shimmers slowly; while
+ * edge, curving up towards the middle like a horizon, in the landing page's
+ * terminal-terrain style. It shimmers slowly; while
  * the interviewer speaks it becomes the live waveform of its voice, drawn in
  * glyphs, and the candidate's voice stirs it gently. Loose grains drift just
  * above the surface. No glow, no mound.
@@ -122,8 +123,10 @@ export function GlyphFloor({
     // Height of the band at column i, in px: low drifts moving with slow
     // noise, plus the voice's waveform while the interviewer speaks.
     const heightAt = (i: number, x: number) => {
-      const base = H * (0.2 + 0.16 * noise3(x * 0.012, T * 0.35, 8.1))
       const d = Math.abs(x - W / 2) / W // 0 in the middle, 0.5 at the edges
+      // A curved horizon: the band rises towards the middle like the top of a globe.
+      const arc = Math.sqrt(Math.max(0, 1 - (2 * d) ** 2))
+      const base = H * (0.08 + 0.27 * arc + 0.08 * noise3(x * 0.012, T * 0.35, 8.1))
       const swell = H * 0.1 * clamp01(L) * (1 - d) // the candidate's voice lifts it a little
       return base + swell + (shape[i] ?? 0) * H * 0.62
     }
