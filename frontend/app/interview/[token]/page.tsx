@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, use } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, use } from 'react'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -36,8 +36,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { api, type InterviewAnswerResponse, type InterviewPhase } from '@/lib/api'
-import { type OrbState } from '@/components/interview/ai-orb'
-import { DotOrb } from '@/components/interview/dot-orb'
+import { AiOrb, type OrbState } from '@/components/interview/ai-orb'
+import { GrainLayer, type GrainLayerHandle } from '@/components/interview/grain-layer'
 import { GlyphFloor } from '@/components/interview/glyph-floor'
 import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer'
 import { useSnapshots } from './useSnapshots'
@@ -51,6 +51,10 @@ const ROUNDS: Record<string, { name: string; badge: string }> = {
 // After the last question: replies are noted for the hiring team, not answers.
 const CLOSING_PHASES = new Set<InterviewPhase>(['wrap_up', 'more', 'confirm_end'])
 // Mirrors the server's line, which is what gets spoken.
+// A spoken answer waits this long as "Sending…" before it goes, in case the candidate carries on.
+const ANSWER_GRACE_MS = 2200
+// Printing pace of an interviewer message when there is no voice to follow.
+const WORDS_PER_SECOND = 3.2
 const OUT_OF_TIME = "We're out of time. Thank you for your answers."
 
 type Stage =
@@ -128,6 +132,9 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   // Levels the orb reads every frame: the candidate's mic, and the interviewer's voice.
   const micLevel = useRef(0)
   const chatEnd = useRef<HTMLLIElement>(null)
+  const grains = useRef<GrainLayerHandle>(null)
+  const graceTimer = useRef<number>(undefined)
+  const [pending, setPending] = useState(false)
   const meterCtx = useRef<AudioContext | null>(null)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const aiAudio = useRef<{ ctx: AudioContext; analyser: AnalyserNode; data: Uint8Array; wired: WeakSet<HTMLAudioElement> } | null>(null)
@@ -159,7 +166,11 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       if (phaseRef.current === 'confirm_end') return decide(text)
       draftRef.current = `${draftRef.current} ${text}`.trim()
       setDraft(draftRef.current)
-      submit()
+      // Shown as the outgoing message first; sent after a short grace, so a
+      // candidate who carries on ("no, what I mean is…") adds to the same answer.
+      setPending(true)
+      window.clearTimeout(graceTimer.current)
+      graceTimer.current = window.setTimeout(() => submit(), ANSWER_GRACE_MS)
     },
     onUnavailable: () => {
       setVoiceOff(true)
@@ -404,8 +415,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       // The server speaks whichever line is current, so the text cannot drift.
       // The text appears when the voice starts, not seconds before it.
       const blob = await api.getQuestionAudio(token).catch(() => null)
-      setMessages((m) => [...m, { role: 'ai', text, phase }])
       playAudio(blob ? new Audio(URL.createObjectURL(blob)) : null)
+      setMessages((m) => [...m, { role: 'ai', text, phase }])
     },
     [token, playAudio],
   )
@@ -420,6 +431,22 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       return Math.min(1, (Math.sqrt(sum / a.data.length) / 128) * 4)
     }
     return Math.min(1, micLevel.current / 40)
+  }, [])
+
+  // The interviewer's voice as a waveform, for the glyph floor.
+  const aiWave = useCallback((): Uint8Array | null => {
+    const a = aiAudio.current
+    if (!speakingRef.current || !a) return null
+    a.analyser.getByteTimeDomainData(a.data as Uint8Array<ArrayBuffer>)
+    return a.data
+  }, [])
+
+  // How far through its line the voice is (0..1), so the words print as it speaks; null = no voice.
+  const speechProgress = useCallback((): number | null => {
+    const a = questionAudio.current
+    if (!a) return null
+    if (a.ended) return 1
+    return speakingRef.current && Number.isFinite(a.duration) && a.duration > 0 ? a.currentTime / a.duration : null
   }, [])
 
   // Replays the cached clip: no second voice call.
@@ -456,6 +483,12 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     camStream.current = null
     setStage('complete')
   }, [token, stopSegment])
+
+  // Speaking again during the grace holds the send; the next words join this answer.
+  useEffect(() => {
+    if (pending && listening === 'hearing') window.clearTimeout(graceTimer.current)
+  }, [pending, listening])
+  useEffect(() => () => window.clearTimeout(graceTimer.current), [])
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -501,6 +534,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
   // ── Send one answer. Only the final text goes to the server. ──
   const submit = useCallback(async () => {
+    window.clearTimeout(graceTimer.current)
+    setPending(false)
     const answer = draftRef.current.trim()
     if (!answer || sendingRef.current || speakingRef.current || phaseRef.current === 'confirm_end') return
     sendingRef.current = true
@@ -837,7 +872,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   return (
     <div id="main-content" className="relative isolate flex min-h-screen flex-col overflow-hidden bg-background lg:h-screen">
       {/* A dune of glyphs along the bottom that heaves with the voice. Decorative. */}
-      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} className="absolute inset-x-0 bottom-0 -z-10 h-[18vh] w-full opacity-80" />
+      <GrainLayer ref={grains} />
+      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} getWave={aiWave} className="absolute inset-x-0 bottom-0 -z-10 h-[18vh] w-full opacity-80" />
 
       {/* Entrance: the orb assembles first, then this bar drops in. */}
       <header className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none slide-in-from-top-6 [animation-delay:450ms] flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5">
@@ -882,7 +918,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         {/* The interviewer: the orb on top, the conversation as a chat, your answer box */}
         <section aria-label="Interviewer" className="order-2 flex min-h-[60vh] flex-col gap-3 lg:order-1 lg:min-h-0">
           <div className="flex shrink-0 items-center gap-3">
-            <DotOrb state={orbState} getLevel={orbLevel} pulse={lastAi} className="w-20" />
+            <AiOrb state={orbState} getLevel={orbLevel} className="aspect-square w-20 shrink-0" />
             <p className="animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none [animation-delay:700ms] flex items-center gap-2 text-sm text-muted-foreground" aria-hidden>
               {status}
               {(orbState === 'thinking' || orbState === 'speaking') && <Dots />}
@@ -903,7 +939,11 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                     {m.role === 'ai' && m.phase === 'follow_up' && (
                       <span className="mb-0.5 block text-2xs font-semibold text-muted-foreground">Follow-up</span>
                     )}
-                    {m.role === 'ai' ? <Words text={m.text} /> : m.text}
+                    {m.role === 'ai' ? (
+                      <Words text={m.text} live={i === lastAi} getProgress={speechProgress} grains={grains} />
+                    ) : (
+                      m.text
+                    )}
                     {i === lastAi && (
                       <button
                         type="button"
@@ -917,7 +957,17 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 </li>
               ))}
               {/* What is happening right now, as the next bubble */}
-              {listening === 'hearing' && (
+              {pending && draft.trim() && (
+                <li className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-primary/75 px-3.5 py-2 leading-relaxed text-primary-foreground">
+                    {draft}
+                    <span className="mt-0.5 block text-2xs opacity-80">
+                      {listening === 'hearing' ? 'Still listening…' : 'Sending… keep talking to add more'}
+                    </span>
+                  </div>
+                </li>
+              )}
+              {listening === 'hearing' && !pending && (
                 <li className="flex justify-end">
                   <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
                     <span className="size-1.5 rounded-full bg-success animate-pulse motion-reduce:animate-none" aria-hidden /> Listening…
@@ -959,7 +1009,11 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
             <div className="rounded-md bg-background">
               <Textarea
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  window.clearTimeout(graceTimer.current)
+                  setPending(false)
+                  setDraft(e.target.value)
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                     e.preventDefault()
@@ -1101,18 +1155,63 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   )
 }
 
-/** An interviewer message, its words sharpening in one after another as it arrives. */
-function Words({ text }: { text: string }) {
-  const words = text.split(/\s+/).filter(Boolean)
-  // The whole line lands within about a second, however long it is.
-  const stagger = words.length > 1 ? Math.min(45, 900 / (words.length - 1)) : 0
+/**
+ * An interviewer message, printed as the interviewer speaks it: the next word
+ * appears as the voice reaches it (about three words a second without a
+ * voice), carried up from the glyph floor by grains. Older messages are shown
+ * whole. Screen readers get the full text at once.
+ */
+function Words({
+  text,
+  live,
+  getProgress,
+  grains,
+}: {
+  text: string
+  live: boolean
+  getProgress: () => number | null
+  grains: React.RefObject<GrainLayerHandle | null>
+}) {
+  const words = useMemo(() => text.split(/\s+/).filter(Boolean), [text])
+  const [shown, setShown] = useState(live ? 0 : words.length)
+  useEffect(() => {
+    if (!live || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(words.length)
+      return
+    }
+    const start = performance.now()
+    let raf = 0
+    const tick = () => {
+      const p = getProgress()
+      const n = p === null ? Math.floor(((performance.now() - start) / 1000) * WORDS_PER_SECOND) + 1 : Math.ceil(p * words.length)
+      setShown((s) => Math.max(s, Math.min(words.length, n)))
+      if (n < words.length) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [live, words.length, getProgress])
+
   return (
     <>
-      {words.map((w, i) => (
-        <span key={i}>
-          <span className="ai-word" style={{ animationDelay: `${220 + i * stagger}ms` }}>{w}</span>{' '}
-        </span>
-      ))}
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {words.slice(0, shown).map((w, i) => (
+          <span key={i}>
+            <span
+              className="ai-word"
+              ref={(el) => {
+                if (!el || el.dataset.sent || !live) return
+                el.dataset.sent = '1'
+                // The word sharpens in as its grains land.
+                const ms = grains.current?.launch(el) ?? 0
+                el.style.animationDelay = `${Math.max(0, ms - 140)}ms`
+              }}
+            >
+              {w}
+            </span>{' '}
+          </span>
+        ))}
+      </span>
     </>
   )
 }

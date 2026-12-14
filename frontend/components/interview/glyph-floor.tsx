@@ -7,9 +7,9 @@ import { cn } from '@/lib/utils'
 /*
  * The interview room's floor: a low band of text glyphs along the bottom
  * edge, like the landing page's terminal terrain. It shimmers slowly; while
- * the interviewer speaks, waves run along it from the middle out to both
- * sides with its voice, and the candidate's voice stirs it gently. Loose
- * grains drift just above the surface. No glow, no mound.
+ * the interviewer speaks it becomes the live waveform of its voice, drawn in
+ * glyphs, and the candidate's voice stirs it gently. Loose grains drift just
+ * above the surface. No glow, no mound.
  *
  * Canvas 2D: glyphs are drawn once into an atlas and stamped, ~30 fps,
  * paused off screen and in background tabs, one still frame under reduced
@@ -52,21 +52,26 @@ function noise3(x: number, y: number, z: number) {
 export function GlyphFloor({
   speaking,
   getLevel,
+  getWave,
   className,
 }: {
-  /** The interviewer is talking: the dune heaves fully with its voice. */
+  /** The interviewer is talking: the band shows its voice. */
   speaking: boolean
   /** 0..1: the interviewer's voice while it speaks, otherwise the microphone. */
   getLevel: () => number
+  /** The interviewer's voice as time-domain bytes (128 = silence), or null. */
+  getWave?: () => Uint8Array | null
   className?: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const speakingRef = useRef(speaking)
   const levelRef = useRef(getLevel)
+  const waveRef = useRef(getWave)
   useEffect(() => {
     speakingRef.current = speaking
     levelRef.current = getLevel
-  }, [speaking, getLevel])
+    waveRef.current = getWave
+  }, [speaking, getLevel, getWave])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -77,7 +82,8 @@ export function GlyphFloor({
     const atlas = document.createElement('canvas')
     let dpr = 1, W = 0, H = 0, cols = 0, rows = 0, aw = 0, ah = 0
     let ink = '#F4F4F5', accent = '#2868F6'
-    let L = 0, Lv = 0 // the voice level, on a spring, so the dune heaves rather than jumps
+    let L = 0, Lv = 0 // the voice level, on a spring, so the band heaves rather than jumps
+    let shape = new Float32Array(0) // the waveform across the width, eased frame to frame
     let T = 0, last = 0, raf = 0, visible = true
 
     const buildAtlas = () => {
@@ -113,14 +119,34 @@ export function GlyphFloor({
       buildAtlas()
     }
 
-    // Height of the band at x, in px: low drifts moving with slow noise, and
-    // waves travelling outward from the middle while there is a voice.
-    const heightAt = (x: number, wave: number) => {
+    // Height of the band at column i, in px: low drifts moving with slow
+    // noise, plus the voice's waveform while the interviewer speaks.
+    const heightAt = (i: number, x: number) => {
       const base = H * (0.2 + 0.16 * noise3(x * 0.012, T * 0.35, 8.1))
       const d = Math.abs(x - W / 2) / W // 0 in the middle, 0.5 at the edges
-      const ripple = wave * H * 0.42 * Math.max(0, Math.sin(d * 38 - T * 8)) * (1 - d)
-      const swell = H * 0.12 * clamp01(L) * (1 - d) // the whole band lifts a little with the voice
-      return base + ripple + swell
+      const swell = H * 0.1 * clamp01(L) * (1 - d) // the candidate's voice lifts it a little
+      return base + swell + (shape[i] ?? 0) * H * 0.62
+    }
+
+    // Spread the waveform across the columns: amplitude per column, smoothed
+    // over neighbours, eased towards the new frame so it flows rather than flickers.
+    const updateShape = () => {
+      if (shape.length !== cols) shape = new Float32Array(cols)
+      const data = speakingRef.current ? waveRef.current?.() : null
+      for (let i = 0; i < cols; i++) {
+        let target = 0
+        if (data && data.length) {
+          const at = (i / Math.max(1, cols - 1)) * (data.length - 1)
+          let sum = 0
+          for (let k = -2; k <= 2; k++) {
+            const v = data[Math.min(data.length - 1, Math.max(0, Math.round(at) + k))]
+            sum += Math.abs(v - 128) / 128
+          }
+          // Taller in the middle, so the waveform reads as one shape rising out of the band.
+          target = Math.min(1, (sum / 5) * 3.2) * (0.35 + 0.65 * Math.sin((i / Math.max(1, cols - 1)) * Math.PI))
+        }
+        shape[i] += (target - shape[i]) * 0.35
+      }
     }
 
     const draw = () => {
@@ -128,12 +154,13 @@ export function GlyphFloor({
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       const N = RAMP.length
       const wave = speakingRef.current ? clamp01(L * 1.6) : 0
+      updateShape()
       const tz = T * 1.5
       const yb = H - CH / 2
       const glyphW = aw, glyphH = ah
       for (let i = 0; i < cols; i++) {
         const x = i * CW
-        const hr = (heightAt(x, wave) + (noise3(i * 0.9, tz * 1.4, 9.1) - 0.5) * CH * 0.7) / CH
+        const hr = (heightAt(i, x) + (noise3(i * 0.9, tz * 1.4, 9.1) - 0.5) * CH * 0.7) / CH
         const top = Math.min(rows - 1, Math.ceil(hr) + 3)
         for (let j = 0; j <= top; j++) {
           const y = yb - j * CH
