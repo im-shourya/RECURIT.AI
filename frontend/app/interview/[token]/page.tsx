@@ -786,7 +786,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 }
                 action={
                   camOk === false && (
-                    <Button variant="outline" size="sm" onClick={startCamera}>
+                    <Button variant="outline" size="sm" onClick={() => startCamera()}>
                       <Video className="h-4 w-4" aria-hidden /> Retry
                     </Button>
                   )
