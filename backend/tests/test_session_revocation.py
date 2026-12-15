@@ -56,7 +56,7 @@ async def test_changing_the_password_revokes_existing_tokens(owner):
 
     response = Response()
     await change_password(
-        PasswordChangeRequest(current_password="correct-horse", new_password="battery-staple"),
+        PasswordChangeRequest(current_password="correct-horse", new_password="Battery-staple1!"),
         response=response,
         user=owner,
         token=stolen,
@@ -75,7 +75,7 @@ async def test_changing_the_password_revokes_legacy_tokens_too(owner):
     legacy = create_access_token(data={"sub": str(owner.id)})
 
     await change_password(
-        PasswordChangeRequest(current_password="correct-horse", new_password="battery-staple"),
+        PasswordChangeRequest(current_password="correct-horse", new_password="Battery-staple1!"),
         response=Response(),
         user=owner,
         token=legacy,
@@ -91,7 +91,7 @@ async def test_a_failed_password_change_revokes_nothing(owner):
 
     with pytest.raises(HTTPException):
         await change_password(
-            PasswordChangeRequest(current_password="wrong-password", new_password="battery-staple"),
+            PasswordChangeRequest(current_password="wrong-password", new_password="Battery-staple1!"),
             response=Response(),
             user=owner,
         )
@@ -110,7 +110,7 @@ async def test_resetting_the_password_revokes_existing_tokens(owner):
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=30),
     ).insert()
 
-    await reset_password(ResetPasswordRequest(token=plaintext, new_password="battery-staple"))
+    await reset_password(ResetPasswordRequest(token=plaintext, new_password="Battery-staple1!"))
 
     with pytest.raises(HTTPException) as exc:
         await get_current_user(stolen)

@@ -16,7 +16,7 @@ from app.routers import auth
 from app.routers.auth import register, verify_email
 from app.services import rate_limit
 
-PASSWORD = "correct-horse"
+PASSWORD = "Correct-horse9!"
 
 
 @pytest.fixture(autouse=True)
@@ -63,7 +63,7 @@ async def test_the_answer_comes_before_any_work(owner, monkeypatch):
     for email, password in [
         ("founder@example.com", PASSWORD),
         (owner.email, PASSWORD),
-        (owner.email, "not-the-password"),
+        (owner.email, "Not-the-password1!"),
     ]:
         body, tasks = await _register(email, password)
         answers.append(body)
@@ -72,7 +72,7 @@ async def test_the_answer_comes_before_any_work(owner, monkeypatch):
 
 
 async def test_an_existing_address_is_told_not_sent_a_link(owner, mail):
-    _, tasks = await _register(owner.email, password="not-the-password")
+    _, tasks = await _register(owner.email, password="Not-the-password1!")
     await tasks()
 
     assert mail == [("exists", {"to_email": owner.email})]

@@ -33,6 +33,7 @@ from app.services.auth_service import (
 
 settings = get_settings()
 PASSWORD = "correct-horse"
+STRONG = "Correct-horse9!"
 
 
 def _session(response: Response) -> dict:
@@ -102,13 +103,16 @@ async def _register_and_confirm(body: OrgRegisterRequest):
 
 
 async def test_registering_a_second_organisation_needs_the_existing_password(owner):
+    # The owner's stored password is a weak fixture; a new sign-up must pass the strength rule.
+    owner.password_hash = hash_password(STRONG)
+    await owner.save()
     assert await _register_and_confirm(
-        OrgRegisterRequest(name="Second Club", email=owner.email, password="not-the-password")
+        OrgRegisterRequest(name="Second Club", email=owner.email, password="Not-the-password1!")
     ) is None
     assert await Organisation.find(Organisation.name == "Second Club").count() == 0
 
     profile = await _register_and_confirm(
-        OrgRegisterRequest(name="Second Club", email=owner.email, password=PASSWORD)
+        OrgRegisterRequest(name="Second Club", email=owner.email, password=STRONG)
     )
     assert profile.name == "Second Club"
     assert profile.role == "owner"
@@ -219,7 +223,7 @@ def test_registration_applies_the_same_password_bounds_as_a_change(password):
 
 
 def test_registration_accepts_an_eight_character_password():
-    assert OrgRegisterRequest(name="Club", email="new@example.com", password="eight888")
+    assert OrgRegisterRequest(name="Club", email="new@example.com", password="Eight888!")
 
 
 # ──────────────────────────────────────────────
@@ -233,7 +237,7 @@ async def _actions(org_id) -> list[str]:
 
 async def test_registration_is_audited(db):
     profile = await _register_and_confirm(
-        OrgRegisterRequest(name="New Club", email="founder@example.com", password=PASSWORD)
+        OrgRegisterRequest(name="New Club", email="founder@example.com", password=STRONG)
     )
     assert await _actions(profile.id) == ["org.registered"]
 

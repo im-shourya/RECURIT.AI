@@ -10,10 +10,10 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PasswordChecklist, isStrongPassword } from '@/components/ui/password-checklist'
 import { errMsg } from '@/lib/utils'
 import { api } from '@/lib/api'
 
-const MIN_PASSWORD_LENGTH = 8
 
 function ResetPasswordForm() {
   const router = useRouter()
@@ -24,10 +24,10 @@ function ResetPasswordForm() {
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const tooShort = password.length > 0 && password.length < MIN_PASSWORD_LENGTH
+  const weak = password.length > 0 && !isStrongPassword(password)
   const mismatch = confirm.length > 0 && password !== confirm
   const canSubmit =
-    !loading && password.length >= MIN_PASSWORD_LENGTH && password === confirm
+    !loading && isStrongPassword(password) && password === confirm
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -71,16 +71,10 @@ function ResetPasswordForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           disabled={loading}
-          aria-invalid={tooShort}
-          aria-describedby="password-hint"
+          aria-invalid={weak}
+          aria-describedby="password-rules"
           className="bg-muted/50"
         />
-        <p
-          id="password-hint"
-          className={`text-xs ${tooShort ? 'text-destructive' : 'text-muted-foreground'}`}
-        >
-          At least {MIN_PASSWORD_LENGTH} characters.
-        </p>
       </div>
 
       <div className="space-y-2">
@@ -94,15 +88,12 @@ function ResetPasswordForm() {
           required
           disabled={loading}
           aria-invalid={mismatch}
-          aria-describedby="confirm-hint"
+          aria-describedby="password-rules"
           className="bg-muted/50"
         />
-        {mismatch && (
-          <p id="confirm-hint" className="text-xs text-destructive">
-            Passwords do not match.
-          </p>
-        )}
       </div>
+
+      <PasswordChecklist id="password-rules" password={password} confirm={confirm} />
 
       <Button type="submit" className="w-full" disabled={!canSubmit}>
         {loading ? (

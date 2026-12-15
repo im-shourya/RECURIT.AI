@@ -114,12 +114,12 @@ def test_password_change_enforces_minimum_length():
         PasswordChangeRequest(current_password="old", new_password="short")
 
     # 8 characters is the documented minimum and must be accepted.
-    assert PasswordChangeRequest(current_password="old", new_password="12345678")
+    assert PasswordChangeRequest(current_password="old", new_password="Eight888!")
 
 
 def test_password_change_requires_current_password():
     with pytest.raises(ValidationError):
-        PasswordChangeRequest(current_password="", new_password="a-long-enough-password")
+        PasswordChangeRequest(current_password="", new_password="A-long-enough-password1")
 
 
 # ──────────────────────────────────────────────
