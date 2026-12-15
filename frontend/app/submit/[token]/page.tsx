@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { LoadingScreen, StatusScreen } from '@/components/status-screen'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -12,15 +13,15 @@ import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
 import {
-  Brain,
   Upload,
   File,
   Github,
   X,
-  CheckCircle,
   Calendar,
   Clock,
   AlertCircle,
+  Brain,
+  CheckCircle,
 } from '@/components/icons'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -148,14 +149,7 @@ export default function SubmitPage({ params }: { params: Promise<{ token: string
     (new Date(taskDeadline).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)
   ) : null
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 p-4">
-        <Spinner className="h-8 w-8 text-link" />
-        <p className="text-muted-foreground">Loading your task…</p>
-      </div>
-    )
-  }
+  if (loading) return <LoadingScreen label="Loading your task…" />
 
   if (pageError) {
     return (

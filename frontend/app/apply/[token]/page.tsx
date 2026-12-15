@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { LoadingScreen, StatusScreen } from '@/components/status-screen'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -25,6 +26,7 @@ import {
   Github,
   Globe,
   Linkedin,
+  ArrowLeft,
   ArrowRight,
   Check,
   Calendar,
@@ -50,6 +52,8 @@ const skills = [
 const RESUME_MAX_BYTES = 5 * 1024 * 1024
 
 /** Same rules the server applies; '' when the file is fine. */
+const STEP_NAMES = ['Your details', 'Skills and consent'] as const
+
 function resumeProblem(file: File): string {
   if (!/\.(pdf|docx)$/i.test(file.name)) return 'Upload a PDF or Word (.docx) document.'
   if (file.size > RESUME_MAX_BYTES) return 'Your résumé must be 5 MB or smaller.'
@@ -221,13 +225,7 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
     )
   }
 
-  if (loadingDrive) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Spinner className="h-8 w-8 text-link" />
-      </div>
-    )
-  }
+  if (loadingDrive) return <LoadingScreen label="Loading the application form…" />
 
   if (driveError || !drive) {
     return (
@@ -305,32 +303,47 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
             </CardContent>
           </Card>
 
-          {/* Progress Steps */}
-          <div className="flex items-center justify-center gap-4 mb-8">
-            {[1, 2].map((s) => (
-              <div key={s} className="flex items-center gap-2">
-                <div
-                  className={cn(
-                    'flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium transition-all',
-                    s === step
-                      ? 'bg-primary text-primary-foreground'
-                      : s < step
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {s < step ? <Check className="h-4 w-4" /> : s}
-                </div>
-                {s < 2 && (
-                  <div className={cn('h-0.5 w-12', step > 1 ? 'bg-primary' : 'bg-muted')} />
-                )}
-              </div>
-            ))}
-          </div>
-
           {/* Application Form */}
           <Card className="border-border/50 bg-card/50">
             <CardContent className="p-6 sm:p-8">
+              {/* Where the candidate is in the form: count, bar and named steps */}
+              <div className="mb-8 space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium">Step {step} of {STEP_NAMES.length}</span>
+                  <span className="tabular-nums text-muted-foreground">{Math.round((step / STEP_NAMES.length) * 100)}%</span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Application form progress"
+                  aria-valuemin={1}
+                  aria-valuemax={STEP_NAMES.length}
+                  aria-valuenow={step}
+                  className="h-1.5 overflow-hidden rounded-full bg-muted"
+                >
+                  <div
+                    className="h-full rounded-full bg-link transition-[width] duration-300 motion-reduce:transition-none"
+                    style={{ width: `${(step / STEP_NAMES.length) * 100}%` }}
+                  />
+                </div>
+                <ol className="flex items-center gap-3 text-sm">
+                  {STEP_NAMES.map((name, i) => (
+                    <li key={name} aria-current={i + 1 === step ? 'step' : undefined} className="flex min-w-0 items-center gap-2">
+                      {i > 0 && <span aria-hidden className="h-px w-6 bg-border" />}
+                      <span
+                        className={cn(
+                          'flex size-5 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums',
+                          i + 1 < step && 'border-foreground bg-foreground text-background',
+                          i + 1 === step && 'border-foreground text-foreground',
+                          i + 1 > step && 'border-border text-muted-foreground',
+                        )}
+                      >
+                        {i + 1 < step ? <Check className="size-3" aria-hidden /> : i + 1}
+                      </span>
+                      <span className={cn('truncate', i + 1 === step ? 'font-medium text-foreground' : 'text-muted-foreground')}>{name}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
               <form onSubmit={handleSubmit}>
                 <AnimatePresence mode="wait">
                   {step === 1 ? (
@@ -472,17 +485,19 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                         </div>
                       </div>
 
-                      <Button
-                        type="button"
-                        onClick={() => setStep(2)}
-                        disabled={!formData.name || !formData.email || !formData.primaryDomain || !formData.githubUrl || !formData.linkedinUrl}
-                        className="w-full border-0"
-                      >
-                        Continue
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
+                      <div className="flex justify-end border-t border-border pt-6">
+                        <Button
+                          type="button"
+                          onClick={() => setStep(2)}
+                          disabled={!formData.name || !formData.email || !formData.primaryDomain || !formData.githubUrl || !formData.linkedinUrl}
+                          className="border-0"
+                        >
+                          Continue
+                          <ArrowRight className="ml-2 h-4 w-4" />
+                        </Button>
+                      </div>
                       {!(formData.name && formData.email && formData.primaryDomain && formData.githubUrl && formData.linkedinUrl) && (
-                        <p className="mt-2 text-center text-sm text-muted-foreground">Fill in the required fields (*) to continue.</p>
+                        <p className="-mt-3 text-right text-sm text-muted-foreground">Fill in the required fields (*) to continue.</p>
                       )}
                     </motion.div>
                   ) : (
@@ -585,19 +600,15 @@ export default function ApplyPage({ params }: { params: Promise<{ token: string 
                         </p>
                       </div>
 
-                      <div className="flex gap-3">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setStep(1)}
-                          className="flex-1"
-                        >
+                      <div className="flex items-center justify-between gap-3 border-t border-border pt-6">
+                        <Button type="button" variant="ghost" onClick={() => setStep(1)}>
+                          <ArrowLeft className="mr-2 h-4 w-4" />
                           Back
                         </Button>
                         <Button
                           type="submit"
                           disabled={!canSubmit() || isSubmitting}
-                          className="flex-1 border-0"
+                          className="border-0"
                         >
                           {isSubmitting ? (
                             <Spinner className="h-4 w-4" />

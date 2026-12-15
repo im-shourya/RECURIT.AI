@@ -97,6 +97,10 @@ import {
   ViewOffSlashIcon as H_ViewOffSlashIcon,
   VolumeHighIcon as H_VolumeHighIcon,
   Wifi01Icon as H_Wifi01Icon,
+  UnfoldMoreIcon as H_UnfoldMoreIcon,
+  CornerDownRightIcon as H_CornerDownRightIcon,
+  CloudOffIcon as H_CloudOffIcon,
+  Flag01Icon as H_Flag01Icon,
 } from '@hugeicons/core-free-icons'
 
 export type IconProps = Omit<HugeiconsIconProps, 'icon'>
@@ -202,6 +206,10 @@ export const UsersRound = make(H_UserMultiple02Icon)
 export const Video = make(H_Video01Icon)
 export const Volume2 = make(H_VolumeHighIcon)
 export const Wifi = make(H_Wifi01Icon)
+export const ChevronsUpDown = make(H_UnfoldMoreIcon)
+export const CloudOff = make(H_CloudOffIcon)
+export const CornerDownRight = make(H_CornerDownRightIcon)
+export const Flag = make(H_Flag01Icon)
 export const X = make(H_Cancel01Icon)
 export const XCircle = make(H_CancelCircleIcon)
 export const XIcon = make(H_Cancel01Icon)

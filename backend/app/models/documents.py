@@ -180,7 +180,13 @@ class Interview(BaseModel):
     score_domain: int = 0
     total_score: int = 0
     # AI-written questions as [round, text] pairs; empty means the fixed set.
+    # An adaptive interview adds each one as it is asked, with "coding" third for a coding problem.
     questions: list = Field(default_factory=list)
+    adaptive: bool = False
+    # Adaptive only: spare [round, text] questions, for when the model has none.
+    pool: list = Field(default_factory=list)
+    # Adaptive only: why the interviewer stopped asking. For the recruiter.
+    finish_reason: str = ""
     # "ai" when the model scored the answers, "completion" when it could not.
     score_source: str = "completion"
     ai_feedback: dict = Field(default_factory=dict)

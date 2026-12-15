@@ -7,6 +7,7 @@ import {
   Bell,
   Building2,
   KeyRound,
+  Mail,
   Palette,
   Save,
   ShieldCheck,
@@ -375,14 +376,23 @@ export default function SettingsPage() {
               </Row>
             </Section>
 
-            <Section id="notifications" icon={Bell} tone="lime" title="Notifications" description="What the organization's address is emailed about.">
-              <Row label="Interview completed" htmlFor="notify-interview" hint="Email when a candidate finishes their interview.">
+            <Section
+              id="notifications"
+              icon={Bell}
+              tone="lime"
+              title="Notifications"
+              description={profile.email ? `Emails go to ${profile.email}.` : "Emails go to the organization's address."}
+            >
+              <Row label={<NoticeLabel icon={Mail}>Interview completed</NoticeLabel>} htmlFor="notify-interview" hint="Email when a candidate finishes their interview.">
                 <Switch
                   id="notify-interview"
                   checked={profile.notify_on_interview ?? true}
                   onCheckedChange={checked => setProfile({ ...profile, notify_on_interview: checked })}
                   disabled={!canEdit}
                 />
+              </Row>
+              <Row label={<NoticeLabel icon={Bell}>In-app alerts</NoticeLabel>} hint="New applications, submissions, finished interviews and candidate requests, shown under the bell.">
+                <p className="text-sm text-muted-foreground">Always on</p>
               </Row>
             </Section>
 
@@ -639,6 +649,16 @@ function Section({ id, icon: Icon, tone, title, description, badge, className, c
       </header>
       <div className="divide-y divide-border">{children}</div>
     </section>
+  )
+}
+
+/** A notification row's label with its channel icon. */
+function NoticeLabel({ icon: Icon, children }: { icon: IconComponent; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-2">
+      <Icon className="size-4 text-muted-foreground" aria-hidden />
+      {children}
+    </span>
   )
 }
 

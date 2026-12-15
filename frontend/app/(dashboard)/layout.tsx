@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { LoadingScreen, StatusScreen } from '@/components/status-screen'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -30,13 +31,15 @@ import {
   Check,
   PanelLeftClose,
   PanelLeftOpen,
+  ChevronsUpDown,
+  CloudOff,
+  RefreshCw,
 } from '@/components/icons'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { LiquidGlass } from '@/components/ui/liquid-glass'
 import { useAuth } from '@/lib/auth-context'
 import type { OrgProfile } from '@/lib/api'
-import { Spinner } from '@/components/ui/spinner'
 import { NotificationBell } from '@/components/notification-bell'
 import { ThemeSwitcher } from '@/components/theme-switcher'
 
@@ -78,20 +81,12 @@ export default function DashboardLayout({
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Spinner className="h-8 w-8 text-link" />
-      </div>
+      <LoadingScreen label="Loading your dashboard…" />
     )
   }
 
-  if (error) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 text-center">
-        <p className="text-sm text-muted-foreground">We couldn&apos;t reach the server.</p>
-        <Button variant="outline" onClick={() => window.location.reload()}>Try again</Button>
-      </div>
-    )
-  }
+  if (error) return <ServerUnreachable />
+
 
   if (!user) return null
 
@@ -149,7 +144,7 @@ export default function DashboardLayout({
         >
           <span className={cn(
             "flex size-6 shrink-0 items-center justify-center rounded-full",
-            newDriveActive ? "bg-success text-success-foreground" : "bg-secondary text-foreground group-hover:bg-primary group-hover:text-primary-foreground"
+            newDriveActive ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground group-hover:bg-primary group-hover:text-primary-foreground"
           )}>
             <Plus className="size-3.5" aria-hidden />
           </span>
@@ -161,7 +156,7 @@ export default function DashboardLayout({
         {navGroups.map((group) => (
           <div key={group.label}>
             {!compact && (
-              <p className="px-3 pb-2 text-2xs font-medium text-muted-foreground">{group.label}</p>
+              <p className="px-3 pb-2 text-2xs font-medium uppercase tracking-wider text-muted-foreground/80">{group.label}</p>
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => {
@@ -187,7 +182,7 @@ export default function DashboardLayout({
                           transition={{ type: 'spring', stiffness: 500, damping: 40 }}
                         />
                       )}
-                      <item.icon className={cn("relative size-[18px] shrink-0", isActive && "text-success")} aria-hidden />
+                      <item.icon className={cn("relative size-[18px] shrink-0", isActive && "text-link")} aria-hidden />
                       {!compact && <span className="relative">{item.label}</span>}
                     </Link>
                   </li>
@@ -198,6 +193,10 @@ export default function DashboardLayout({
         ))}
       </nav>
 
+      {/* Account at the foot of the sidebar, as in Wensity's layout */}
+      <div className="border-t border-sidebar-border p-3">
+        <UserMenu user={user} onLogout={logout} onSwitch={switchOrganisation} card compact={compact} />
+      </div>
     </div>
     )
   }
@@ -270,7 +269,6 @@ export default function DashboardLayout({
           })()}
           <div className="flex items-center gap-4">
             <NotificationBell className="hover:bg-secondary/50" />
-            <UserMenu user={user} onLogout={logout} onSwitch={switchOrganisation} />
           </div>
         </LiquidGlass>
 
@@ -283,14 +281,59 @@ export default function DashboardLayout({
   )
 }
 
+/** Shown when the API cannot be reached; reloads by itself once the browser is back online. */
+function ServerUnreachable() {
+  const [retrying, setRetrying] = useState(false)
+  const retry = () => {
+    setRetrying(true)
+    window.location.reload()
+  }
+
+  useEffect(() => {
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [])
+
+  return (
+    <StatusScreen
+      icon={CloudOff}
+      title="Can't reach RECRUIT.AI"
+      actions={
+        <>
+          <Button size="lg" className="w-full sm:w-auto" loading={retrying} onClick={retry}>
+            {!retrying && <RefreshCw className="size-4" aria-hidden />}
+            Try again
+          </Button>
+          <a
+            href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@shouryaparashar.in'}`}
+            className="text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          >
+            Contact support
+          </a>
+        </>
+      }
+    >
+      <p>
+        Check your internet connection and try again. If you are online, the service may be down for a moment;
+        this page reloads by itself when your connection returns.
+      </p>
+    </StatusScreen>
+  )
+}
+
 function UserMenu({
   user,
   onLogout,
   onSwitch,
+  card = false,
+  compact = false,
 }: {
   user: OrgProfile | null
   onLogout: () => void
   onSwitch: (orgId: string) => Promise<void>
+  /** The sidebar's account row (name and email) instead of the round avatar button. */
+  card?: boolean
+  compact?: boolean
 }) {
   const organisations = user?.organisations ?? []
 
@@ -303,16 +346,46 @@ function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="raised-sm relative h-9 w-9 rounded-full border border-border bg-secondary/50 hover:bg-secondary" aria-label="Account menu">
-          <Avatar className="h-9 w-9">
-            <AvatarImage src={user?.logo_url || undefined} alt="" className="object-cover" />
-            <AvatarFallback className="bg-primary/10 text-link font-medium">
-              {user?.name?.slice(0, 2).toUpperCase() || 'OR'}
-            </AvatarFallback>
-          </Avatar>
-        </Button>
+        {card ? (
+          <button
+            type="button"
+            aria-label="Account menu"
+            title={compact ? user?.name : undefined}
+            className={cn(
+              'flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-sidebar-accent/60 focus-visible:outline-2 focus-visible:outline-ring',
+              compact && 'justify-center p-1',
+            )}
+          >
+            <Avatar className="size-9 shrink-0 border border-border">
+              <AvatarImage src={user?.logo_url || undefined} alt="" className="object-cover" />
+              <AvatarFallback className="bg-primary/10 text-xs font-medium text-link">
+                {user?.name?.slice(0, 2).toUpperCase() || 'OR'}
+              </AvatarFallback>
+            </Avatar>
+            {!compact && (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {user?.user_name || user?.name || 'My account'}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">{user?.user_email || user?.email || ''}</span>
+                </span>
+                <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              </>
+            )}
+          </button>
+        ) : (
+          <Button variant="ghost" className="raised-sm relative h-9 w-9 rounded-full border border-border bg-secondary/50 hover:bg-secondary" aria-label="Account menu">
+            <Avatar className="h-9 w-9">
+              <AvatarImage src={user?.logo_url || undefined} alt="" className="object-cover" />
+              <AvatarFallback className="bg-primary/10 text-link font-medium">
+                {user?.name?.slice(0, 2).toUpperCase() || 'OR'}
+              </AvatarFallback>
+            </Avatar>
+          </Button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-72" align="end" forceMount>
+      <DropdownMenuContent className="w-72" align={card ? 'start' : 'end'} side={card ? 'top' : undefined} forceMount>
         <DropdownMenuLabel className="flex items-center gap-3 px-2.5 py-2 font-normal">
           <Avatar className="raised-sm size-10 shrink-0 border border-link/25">
             <AvatarImage src={user?.logo_url || undefined} alt="" className="object-cover" />

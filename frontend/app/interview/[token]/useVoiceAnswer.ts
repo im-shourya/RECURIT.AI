@@ -153,6 +153,7 @@ export function useVoiceAnswer(options: Options) {
     if (segment.current?.recorder.state === 'recording') segment.current.recorder.stop()
     segment.current = null
     speech.current = { ...speech.current, startedAt: null }
+    setListening('idle')
   }, [])
 
   // After the interviewer speaks, silence is counted afresh.

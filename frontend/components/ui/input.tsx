@@ -3,21 +3,26 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Squircle } from './squircle'
 
+// Shared by Input and Textarea so every text field looks the same.
+// aria-invalid sits on the inner control, so the frame reads it with :has().
+export const FIELD_FRAME =
+  'group relative flex w-full min-w-0 rounded-[10px] transition-shadow duration-150 ' +
+  'focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_18%,transparent)] ' +
+  'has-[[aria-invalid=true]]:shadow-[0_0_0_3px_color-mix(in_oklab,var(--destructive)_15%,transparent)]'
+export const FIELD_STROKE =
+  'stroke-input transition-[stroke] duration-150 group-hover:stroke-muted-foreground/50 ' +
+  'group-focus-within:stroke-ring group-has-[[aria-invalid=true]]:stroke-destructive'
+export const FIELD_FILL =
+  'absolute inset-0 z-[0] pointer-events-none bg-background/60 shadow-[var(--inset)] dark:bg-black/20'
+
 function Input({ className, type, style, ...props }: React.ComponentProps<'input'>) {
   return (
-    <div
-      className={cn(
-        'group relative flex h-9 w-full min-w-0 shadow-xs transition-[color,box-shadow]',
-        'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
-        className
-      )}
-      style={style}
-    >
+    <div className={cn(FIELD_FRAME, 'h-9', className)} style={style}>
       <Squircle
         cornerRadius={10}
         cornerSmoothing={1}
-        borderClassName="stroke-input group-focus-within:stroke-ring group-focus-within:stroke-[4px]"
-        className="absolute inset-0 z-[0] pointer-events-none bg-background/60 shadow-[var(--inset)] dark:bg-black/20"
+        borderClassName={FIELD_STROKE}
+        className={FIELD_FILL}
       />
       <input
         type={type}

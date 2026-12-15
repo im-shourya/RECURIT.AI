@@ -83,6 +83,15 @@ MAX_WORKSPACE_LOG = 300  # commands and saves kept for the report
 # never scored, and bounded so the transcript stays small.
 MAX_CLOSING_TURNS = 3
 MAX_FOLLOW_UPS = 3  # per interview, at most one per question, never after the last
+# An adaptive interview stops when the model has seen enough, inside these limits.
+# Stopping never rejects anyone: it only ends the questions.
+MIN_QUESTIONS = 3
+MAX_QUESTIONS = 20
+MAX_ADAPTIVE_FOLLOW_UPS = 6
+SECOND_CHANCE = 5  # a weak answer cannot end the interview before this many questions
+WRAP_UP_SECONDS = 3 * 60  # kept free for the candidate's own questions
+COVER_SECONDS = 12 * 60  # with less than this left, rounds not asked yet come first
+ROUNDS = ("intro", "project", "domain")
 SIDE_ROUNDS = ("follow_up", "closing")  # transcript entries that are not planned questions
 
 WRAP_UP_LINE = "That was my last question. Do you have any questions for us, or anything you'd like to add?"
@@ -99,6 +108,10 @@ _QUESTION_WORDS = {"what", "how", "when", "where", "why", "who", "which", "will"
 def _questions(interview) -> list:
     """The interview's own questions, or the fixed set for older interviews."""
     return [tuple(q) for q in interview.questions] or QUESTIONS
+
+
+def _kind(question) -> str:
+    return question[2] if len(question) > 2 else ""
 
 
 def _main_count(transcript: list) -> int:
@@ -137,25 +150,85 @@ def _phase(iv) -> tuple[str, str]:
     return "confirm_end", f"{noted} {FINAL_LINE if final else CONFIRM_LINE}"
 
 
+def _seconds_left(iv) -> float:
+    started = iv.started_at if iv.started_at.tzinfo else iv.started_at.replace(tzinfo=timezone.utc)
+    return MAX_DURATION_SECONDS - (datetime.now(timezone.utc) - started).total_seconds()
+
+
+async def _next_step(applicant: Applicant, transcript: list) -> dict:
+    """
+    What an adaptive interview does after the last entry in `transcript`:
+    {"rating"} plus one of {"follow_up"}, {"question"} or {"finish"}.
+    """
+    iv = applicant.interview
+    left = _seconds_left(iv)
+    answered = _main_count(transcript)
+    if left < WRAP_UP_SECONDS:
+        return {"finish": "The time was nearly up."}
+    drive = await Drive.get(applicant.drive_id)
+    step = (await interview_ai.next_step(drive, applicant, transcript, left / 60) if drive else None) or {}
+    out = {"rating": step.get("rating", "")}
+
+    if (step.get("follow_up") and transcript[-1]["round"] != "follow_up"
+            and sum(1 for t in transcript if t.get("follow_up")) < MAX_ADAPTIVE_FOLLOW_UPS):
+        return out | {"follow_up": step["follow_up"]}
+    if answered >= MAX_QUESTIONS:
+        return out | {"finish": f"The limit of {MAX_QUESTIONS} questions was reached."}
+    missing = set(ROUNDS) - {t["round"] for t in transcript}
+    second_chance = step.get("rating") == "weak" and answered < SECOND_CHANCE
+    if step.get("enough") and answered >= MIN_QUESTIONS and not missing and not second_chance:
+        return out | {"finish": "The AI interviewer had enough to go on."}
+
+    asked = {q[1] for q in iv.questions}
+    spare = [q for q in iv.pool if q[1] not in asked]
+    due = next((q for q in spare if q[0] in missing), None)
+    if step.get("text") and step.get("round") in ROUNDS and step["text"] not in asked and not (
+            due and step["round"] not in missing and left < COVER_SECONDS):
+        return out | {"question": [step["round"], step["text"], step.get("kind", "")]}
+    question = due or next(iter(spare), None)
+    if question:
+        return out | {"question": list(question)}
+    return out | {"finish": "There were no more questions to ask."}
+
+
 def _greeting(applicant: Applicant, drive_name: str, total: int) -> str:
     first = (applicant.name or "").split()[0][:40] if (applicant.name or "").strip() else "there"
     role = f" for {drive_name[:120]}" if drive_name else ""
-    return (f"Hello {first}, welcome to your interview{role}. I'll ask about {total} questions; "
-            "answer by speaking or typing. Let's begin. ")
+    plan = f"I'll ask about {total} questions" if total else "I'll choose questions based on your answers"
+    return f"Hello {first}, welcome to your interview{role}. {plan}; answer by speaking or typing. Let's begin. "
+
+
+def _total(iv) -> int:
+    return 0 if iv.adaptive else len(_questions(iv))
 
 
 async def _prompt(applicant: Applicant) -> tuple[str, str]:
     """The single source of what the interviewer says now, as (phase, text)."""
     iv = applicant.interview
-    started = iv.started_at if iv.started_at.tzinfo else iv.started_at.replace(tzinfo=timezone.utc)
     # A few seconds early, so the page's own clock reaching zero gets this line.
-    if (datetime.now(timezone.utc) - started).total_seconds() >= MAX_DURATION_SECONDS - 5:
+    if _seconds_left(iv) <= 5:
         return "out_of_time", OUT_OF_TIME_LINE
     phase, text = _phase(iv)
     if phase == "greeting":
         drive = await Drive.get(applicant.drive_id)
-        text = _greeting(applicant, drive.name if drive else "", len(_questions(iv))) + text
+        text = _greeting(applicant, drive.name if drive else "", _total(iv)) + text
     return phase, text
+
+
+def _entry(iv, answer: str) -> dict:
+    """The transcript entry for an answer to whatever was last asked."""
+    transcript = iv.transcript or []
+    phase, question = _phase(iv)
+    entry = {"round": "closing", "question": question, "answer": answer,
+             "timestamp": datetime.now(timezone.utc).isoformat()}
+    if phase == "follow_up":
+        entry |= {"round": "follow_up", "parent": _main_count(transcript) - 1}  # index of the planned question
+    elif phase in ("greeting", "question"):
+        asked = _questions(iv)[_main_count(transcript)]
+        entry["round"] = asked[0]
+        if _kind(asked):
+            entry["kind"] = _kind(asked)
+    return entry
 
 
 def _reply(iv) -> InterviewAnswerResponse:
@@ -167,6 +240,7 @@ def _reply(iv) -> InterviewAnswerResponse:
         round_name=questions[asked][0] if asked < len(questions) else "closing",
         phase=phase,
         is_last=phase == "confirm_end" and len(_closing(iv.transcript or [])) >= MAX_CLOSING_TURNS,
+        kind=_kind(questions[asked]) if phase == "question" else "",
     )
 
 
@@ -267,18 +341,20 @@ async def start_interview(token: str):
     iv.started_at = now
     iv.consent_at = iv.started_at  # the client only calls /start after the consent screen
     iv.transcript = []
-    iv.questions = [list(q) for q in generated] if generated else []
+    iv.adaptive = bool(generated)
+    iv.questions = [list(generated[0])] if generated else []
+    iv.pool = [list(q) for q in generated[1:]] if generated else []
     applicant.status = ApplicantStatus.INTERVIEWED
     await applicant.save()
 
-    first_round, first = _questions(iv)[0]
-    first = _greeting(applicant, drive.name if drive else "", len(_questions(iv))) + first
+    first_round, first = _questions(iv)[0][:2]
+    first = _greeting(applicant, drive.name if drive else "", _total(iv)) + first
     _prefetch(first)  # starts speaking while the page switches to the interview
     return InterviewStartResponse(
         interview_id=applicant.id,
         first_question=first,
         round_name=first_round,
-        total_questions=len(_questions(iv)),
+        total_questions=_total(iv),
         phase="greeting",
     )
 
@@ -289,7 +365,7 @@ async def start_interview(token: str):
 @router.post(
     "/{token}/answer",
     response_model=InterviewAnswerResponse,
-    # An interview is nine questions. This allows retries and a reconnect
+    # Up to 20 questions plus follow-ups. This allows retries and a reconnect
     # without letting anyone append to a transcript indefinitely.
     dependencies=[Depends(RateLimit("interview_answer", limit=60, window_seconds=3600,
                                     key_param="token"))],
@@ -308,8 +384,12 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
     first = applicant.interview
     first_phase, first_question = _phase(first)
     seen = list(first.transcript or [])
-    follow = None
-    if (body.intent != "more" and first_phase in ("greeting", "question")
+    follow = step = None
+    if first.adaptive:
+        if body.intent != "more" and first_phase in ("greeting", "question", "follow_up"):
+            step = await _next_step(applicant, [*seen, _entry(first, body.answer_text)])
+            follow = step.get("follow_up")
+    elif (body.intent != "more" and first_phase in ("greeting", "question")
             and _main_count(seen) + 1 < len(_questions(first))
             and sum(1 for t in seen if t.get("follow_up")) < MAX_FOLLOW_UPS):
         follow = await interview_ai.follow_up(first_question, body.answer_text)
@@ -317,8 +397,13 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
         iv = applicant.interview
         transcript = list(iv.transcript or [])
         count = len(transcript)
-        phase, question = _phase(iv)
+        phase, _ = _phase(iv)
         closing_full = len(_closing(transcript)) >= MAX_CLOSING_TURNS
+        if step is not None and count != len(seen):
+            # The page sent this answer twice and the other copy won.
+            if transcript[len(seen)]["answer"] == body.answer_text:
+                return _reply(iv)
+            raise HTTPException(status_code=409, detail="Please send that answer again")
         same = Applicant.find_one(Applicant.id == applicant.id, {"interview.transcript": {"$size": count}})
         if body.intent == "more":
             if phase != "confirm_end":
@@ -331,22 +416,18 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
             if phase in ("wrap_up", "more", "confirm_end"):
                 if closing_full:
                     raise HTTPException(status_code=409, detail="This interview has no more questions")
-                round_name = "closing"
-            elif phase == "follow_up":
-                round_name = "follow_up"
-            else:
-                round_name = _questions(iv)[_main_count(transcript)][0]
-            entry = {
-                "round": round_name,
-                "question": question,
-                "answer": body.answer_text,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            }
-            if phase == "follow_up":
-                entry["parent"] = _main_count(transcript) - 1  # index of the planned question
-            elif follow and round_name != "closing" and count == len(seen):
+            entry = _entry(iv, body.answer_text)
+            if follow and entry["round"] not in SIDE_ROUNDS and count == len(seen):
                 entry["follow_up"] = follow
-            result = await same.update({"$push": {"interview.transcript": entry}})
+            update = {"$push": {"interview.transcript": entry}}
+            if step:
+                entry["rating"] = step.get("rating", "")
+                if "question" in step:
+                    update["$push"]["interview.questions"] = step["question"]
+                    iv.questions = [*iv.questions, step["question"]]
+                elif "finish" in step:
+                    update["$set"] = {"interview.finish_reason": step["finish"]}
+            result = await same.update(update)
             transcript.append(entry)
         if result and result.modified_count == 1:
             break
@@ -518,7 +599,7 @@ def _prefetch(text: str) -> None:
 
 @router.get(
     "/{token}/question-audio",
-    dependencies=[Depends(RateLimit("interview_tts", limit=40, window_seconds=3600,
+    dependencies=[Depends(RateLimit("interview_tts", limit=90, window_seconds=3600,
                                     key_param="token"))],
 )
 async def question_audio(token: str):
@@ -532,7 +613,7 @@ async def question_audio(token: str):
         raise HTTPException(status_code=400, detail="Interview has not started yet")
     phase, text = await _prompt(applicant)
     audio = await _spoken(text)
-    if phase in ("greeting", "question", "follow_up"):
+    if not iv.adaptive and phase in ("greeting", "question", "follow_up"):  # adaptive: not known yet
         questions = _questions(iv)
         nxt = _main_count(iv.transcript or []) + (phase != "follow_up")
         _prefetch(questions[nxt][1] if nxt < len(questions) else WRAP_UP_LINE)
@@ -543,7 +624,7 @@ async def question_audio(token: str):
 
 @router.post(
     "/{token}/transcribe",
-    dependencies=[Depends(RateLimit("interview_stt", limit=30, window_seconds=3600,
+    dependencies=[Depends(RateLimit("interview_stt", limit=90, window_seconds=3600,
                                     key_param="token"))],
 )
 async def transcribe_answer(token: str, file: UploadFile = File(...)):
@@ -671,6 +752,7 @@ def interview_detail_response(applicant: Applicant, drive_name: str) -> Intervie
         ended_at=interview.ended_at,
         recording_url=interview.recording_url or "",
         transcript=interview.transcript or [],
+        finish_reason=interview.finish_reason,
         score_intro=interview.score_intro,
         score_project=interview.score_project,
         score_domain=interview.score_domain,

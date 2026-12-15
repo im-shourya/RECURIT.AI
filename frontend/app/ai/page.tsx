@@ -24,7 +24,8 @@ export default function AiPage() {
       <Section title="What AI does">
         <ul className="list-disc pl-5 space-y-1">
           <li>Summarises your résumé (after contact details are removed) and matches it to the role.</li>
-          <li>Writes interview questions for the role and your application, and sometimes one short follow-up.</li>
+          <li>Writes interview questions for the role and your application, and chooses the next one, and how many to ask, from your answers.</li>
+          <li>Reads code you write in an interview. It does not run it.</li>
           <li>Speaks the questions and turns your spoken answers into text.</li>
           <li>Gives each interview section an advisory score with a short reason.</li>
           <li>Suggests whether a submission fits the role. If the recruiter turns on automatic invitations, a good fit is invited to interview. Nobody is rejected.</li>

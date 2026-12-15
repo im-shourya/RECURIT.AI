@@ -47,7 +47,7 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
   },
 ]
 
-const LEGAL: FooterLink[] = [
+export const LEGAL: FooterLink[] = [
   { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms of Service', href: '/terms' },
   { label: 'Cookie Policy', href: '/cookies' },

@@ -22,17 +22,33 @@ export default function CookiesPage() {
           advertising or tracking cookies, and no third-party cookies. Candidates applying or taking an
           interview get no cookies at all; their private links identify them instead.
         </p>
-        <div className="not-prose overflow-x-auto">
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {[
+            [String(COOKIES.length), 'cookies, all for signing in'],
+            ['0', 'analytics, ads or trackers'],
+            ['0', 'cookies set on candidates'],
+          ].map(([value, label]) => (
+            <div key={label} className="solid-panel flex flex-col-reverse px-4 py-3">
+              <dt className="text-sm">{label}</dt>
+              <dd className="text-2xl font-semibold tabular-nums text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="solid-panel overflow-x-auto">
           <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-foreground">
-                <th className="py-2 pr-4">Cookie</th><th className="py-2 pr-4">Purpose</th><th className="py-2">Lasts</th>
+            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-4 py-3 font-medium">Cookie</th>
+                <th scope="col" className="px-4 py-3 font-medium">Purpose</th>
+                <th scope="col" className="px-4 py-3 font-medium">Lasts</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {COOKIES.map(([name, purpose, lasts]) => (
-                <tr key={name} className="border-t border-border/50 align-top">
-                  <td className="py-2 pr-4 font-mono text-foreground">{name}</td><td className="py-2 pr-4">{purpose}</td><td className="py-2">{lasts}</td>
+                <tr key={name} className="align-top">
+                  <td className="px-4 py-3 font-mono text-xs text-foreground">{name}</td>
+                  <td className="px-4 py-3">{purpose}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{lasts}</td>
                 </tr>
               ))}
             </tbody>

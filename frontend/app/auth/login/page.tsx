@@ -143,6 +143,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 {showPassword ? (
@@ -192,6 +193,13 @@ function LoginForm() {
         <Link href="/auth/register" className="text-link hover:underline font-medium">
           Create account
         </Link>
+      </p>
+
+      <p className="mt-6 text-center text-xs text-muted-foreground">
+        By signing in you agree to the{' '}
+        <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms</Link>
+        {' '}and{' '}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</Link>.
       </p>
     </motion.div>
   )
