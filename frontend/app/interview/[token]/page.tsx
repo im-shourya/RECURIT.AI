@@ -8,6 +8,8 @@ import { LoadingScreen, StatusIcon, StatusScreen } from '@/components/status-scr
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
@@ -34,6 +36,7 @@ import {
   Volume2,
   X,
   SearchX,
+  Settings,
 } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { api, type InterviewAnswerResponse, type InterviewPhase } from '@/lib/api'
@@ -122,6 +125,9 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
   // Device checks
   const [camOk, setCamOk] = useState<boolean | null>(null)
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
+  const [inUse, setInUse] = useState<{ video?: string; audio?: string }>({})
+  const meterCtx = useRef<AudioContext | null>(null)
   const [screenOk, setScreenOk] = useState<boolean | null>(null)
   const [singleScreen, setSingleScreen] = useState<boolean | null>(null)
   // Only shown after the link check, so the server render never reads it.
@@ -235,10 +241,14 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   }, [])
 
   // ── Camera, microphone and level meter ──
-  const startCamera = useCallback(async () => {
+  const startCamera = useCallback(async (constraints: MediaStreamConstraints = { video: true, audio: true }) => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+      const stream = await navigator.mediaDevices.getUserMedia(constraints)
       camStream.current = stream
+      setInUse({
+        video: stream.getVideoTracks()[0]?.getSettings().deviceId,
+        audio: stream.getAudioTracks()[0]?.getSettings().deviceId,
+      })
       if (videoRef.current) videoRef.current.srcObject = stream
       stream.getTracks().forEach((track) => {
         const kind = track.kind === 'video' ? 'camera_off' : 'mic_off'
@@ -248,13 +258,15 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         }
       })
       // Mic level, drawn straight to the DOM so it does not re-render the page.
+      meterCtx.current?.close().catch(() => undefined)
       const ctx = new AudioContext()
+      meterCtx.current = ctx
       const analyser = ctx.createAnalyser()
       analyser.fftSize = 256
       ctx.createMediaStreamSource(stream).connect(analyser)
       const data = new Uint8Array(analyser.fftSize)
       const draw = () => {
-        if (!camStream.current) return
+        if (camStream.current !== stream) return // ended, or replaced by another device
         // Loudness (RMS of the waveform), which tracks a voice far better than
         // an average over every frequency band did.
         analyser.getByteTimeDomainData(data)
@@ -270,11 +282,39 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         requestAnimationFrame(draw)
       }
       draw()
+      // Device names are only readable once permission is granted.
+      navigator.mediaDevices.enumerateDevices().then(setDevices).catch(() => undefined)
       setCamOk(true)
+      return true
     } catch {
       setCamOk(false)
+      return false
     }
   }, [flag, onLevel])
+
+  // Swap the camera or microphone, keeping the other one.
+  const switchDevice = useCallback(
+    async (kind: 'videoinput' | 'audioinput', deviceId: string) => {
+      const old = camStream.current
+      const current = (k: string) => old?.getTracks().find((t) => t.kind === k)?.getSettings().deviceId
+      const video = kind === 'videoinput' ? deviceId : current('video')
+      const audio = kind === 'audioinput' ? deviceId : current('audio')
+      // Ended on purpose: not a "camera off" integrity event.
+      old?.getTracks().forEach((t) => {
+        t.onended = null
+        t.stop()
+      })
+      const picked = await startCamera({
+        video: video ? { deviceId: { exact: video } } : true,
+        audio: audio ? { deviceId: { exact: audio } } : true,
+      })
+      if (!picked) {
+        toast.error("That device couldn't be opened. Switched back to the default one.")
+        if (!(await startCamera())) setBlocked('Your camera or microphone could not be opened.')
+      }
+    },
+    [startCamera],
+  )
 
   const openDeviceCheck = () => {
     setStage('devices')
@@ -959,6 +999,16 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   <span className="hidden sm:inline">Replay</span>
                 </Button>
               )}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" aria-label="Camera and microphone settings">
+                    <Settings className="h-4 w-4" aria-hidden />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="center" className="w-72">
+                  <DevicePicker devices={devices} inUse={inUse} onPick={switchDevice} />
+                </PopoverContent>
+              </Popover>
               {/* An in-page dialog: a native confirm() blurs the window, which the
                   integrity checks would log against the candidate. */}
               <Button size="sm" className="rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={() => setConfirmingEnd(true)}>
@@ -1132,5 +1182,48 @@ function Dots() {
         <span key={i} className="size-1.5 rounded-full bg-muted-foreground animate-dot-pulse" style={{ animationDelay: `${i * 160}ms` }} />
       ))}
     </span>
+  )
+}
+
+/** Camera and microphone choice; switching keeps the other device as it is. */
+function DevicePicker({
+  devices,
+  inUse,
+  onPick,
+}: {
+  devices: MediaDeviceInfo[]
+  /** The device ids the current stream uses. */
+  inUse: { video?: string; audio?: string }
+  onPick: (kind: 'videoinput' | 'audioinput', deviceId: string) => void
+}) {
+  const kinds = [
+    { kind: 'videoinput' as const, track: 'video' as const, label: 'Camera' },
+    { kind: 'audioinput' as const, track: 'audio' as const, label: 'Microphone' },
+  ]
+  return (
+    <div className="space-y-3">
+      {kinds.map(({ kind, track, label }) => {
+        const list = devices.filter((d) => d.kind === kind && d.deviceId)
+        if (!list.length) return null
+        const current = inUse[track]
+        return (
+          <div key={kind} className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">{label}</Label>
+            <Select value={list.some((d) => d.deviceId === current) ? current : list[0].deviceId} onValueChange={(id) => onPick(kind, id)}>
+              <SelectTrigger className="w-full" aria-label={label}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {list.map((d, i) => (
+                  <SelectItem key={d.deviceId} value={d.deviceId}>
+                    {d.label || `${label} ${i + 1}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )
+      })}
+    </div>
   )
 }
