@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Navbar } from '@/components/navbar'
@@ -351,15 +351,14 @@ const CANDIDATE_PATH = /^\/(apply|submit|interview|status)(\/|$)/
  */
 export function Error404() {
   const pathname = usePathname() ?? '/'
-  const [visitor, setVisitor] = useState<Visitor>('visitor')
-  const [suggestion, setSuggestion] = useState<string | null>(null)
-
-  // Client-only facts: the signed-in hint cookie and the typo guess.
-  useEffect(() => {
-    if (CANDIDATE_PATH.test(pathname)) setVisitor('candidate')
-    else if (document.cookie.split('; ').some((c) => c.startsWith('recruit_signed_in='))) setVisitor('recruiter')
-    setSuggestion(closestRoute(pathname))
-  }, [pathname])
+  // Read on the client only; the server render assumes a plain visitor, so nothing mismatches.
+  const signedIn = useSyncExternalStore(
+    () => () => {},
+    () => document.cookie.split('; ').some((c) => c.startsWith('recruit_signed_in=')),
+    () => false,
+  )
+  const visitor: Visitor = CANDIDATE_PATH.test(pathname) ? 'candidate' : signedIn ? 'recruiter' : 'visitor'
+  const suggestion = useMemo(() => closestRoute(pathname), [pathname])
 
   const candidate = visitor === 'candidate'
   const links = WHERE_NEXT[visitor]
