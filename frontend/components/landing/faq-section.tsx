@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Plus } from '@/components/icons'
+import { ChevronDownIcon } from '@/components/icons'
 
 import { Reveal } from './motion'
 
@@ -44,11 +44,11 @@ export function FaqSection() {
           <div className="divide-y divide-border border-y border-border">
             {FAQ.map((item) => (
               <details key={item.q} className="group">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left text-base font-medium text-foreground transition-colors hover:text-link [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-left text-lg font-medium text-foreground transition-colors hover:text-link [&::-webkit-details-marker]:hidden">
                   {item.q}
-                  <Plus className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-45" aria-hidden />
+                  <ChevronDownIcon className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
                 </summary>
-                <p className="pb-6 pr-10 text-sm leading-relaxed text-muted-foreground">
+                <p className="pb-6 pr-10 text-base leading-relaxed text-muted-foreground">
                   {item.a}
                   {'link' in item && (
                     <>
