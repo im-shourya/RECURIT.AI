@@ -98,6 +98,10 @@ import {
   VolumeHighIcon as H_VolumeHighIcon,
   Wifi01Icon as H_Wifi01Icon,
   UnfoldMoreIcon as H_UnfoldMoreIcon,
+  ArrowLeft01Icon as H_ArrowLeft01Icon,
+  CallEnd01Icon as H_CallEnd01Icon,
+  SearchRemoveIcon as H_SearchRemoveIcon,
+  InformationCircleIcon as H_InformationCircleIcon,
   CornerDownRightIcon as H_CornerDownRightIcon,
   CloudOffIcon as H_CloudOffIcon,
   Flag01Icon as H_Flag01Icon,
@@ -130,6 +134,11 @@ export const CheckCircle = make(H_CheckmarkCircle02Icon)
 export const CheckIcon = make(H_Tick02Icon)
 export const CheckSquare = make(H_CheckmarkSquare02Icon)
 export const ChevronDownIcon = make(H_ArrowDown01Icon)
+export const ChevronDown = ChevronDownIcon
+export const ChevronLeft = make(H_ArrowLeft01Icon)
+export const PhoneOff = make(H_CallEnd01Icon)
+export const SearchX = make(H_SearchRemoveIcon)
+export const Info = make(H_InformationCircleIcon)
 export const ChevronRightIcon = make(H_ArrowRight01Icon)
 export const ChevronUpIcon = make(H_ArrowUp01Icon)
 export const Circle = make(H_CircleIcon)
