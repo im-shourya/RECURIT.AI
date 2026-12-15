@@ -9,17 +9,10 @@ import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { HoldButton } from '@/components/ui/hold-button'
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle,
   Check,
   Clock,
@@ -146,7 +139,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const [starting, setStarting] = useState(false)
   const [blocked, setBlocked] = useState('') // why the interview is paused
   const [endError, setEndError] = useState('')
-  const [confirmingEnd, setConfirmingEnd] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const meterRef = useRef<HTMLDivElement>(null)
@@ -625,44 +617,69 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       [<Monitor key="i" className="h-4 w-4" aria-hidden />, 'One screen, full screen. Leaving the tab is logged for a person to review.'],
       [<ShieldCheck key="i" className="h-4 w-4" aria-hidden />, 'Phones and other apps away; camera photos are checked for phones. Nothing is rejected automatically.'],
     ]
+    const agreed = [consent.media, consent.screen, consent.ai].filter(Boolean).length
     const row = ([icon, text]: [React.ReactNode, string], k: number) => (
       <li key={k} className="flex items-start gap-3">
         <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-link">{icon}</span>
         <span className="text-sm leading-snug">{text}</span>
       </li>
     )
+    // One numbered step; `state` drives the badge and the card's emphasis.
+    const step = (n: number, title: string, state: 'info' | 'active' | 'done' | 'next', body: React.ReactNode) => (
+      <section
+        aria-labelledby={`step-${n}`}
+        aria-current={state === 'active' ? 'step' : undefined}
+        className={cn(
+          'rounded-2xl border p-5 transition-colors duration-200',
+          state === 'active' ? 'border-foreground/25 bg-card shadow-sm' : 'border-border/60 bg-card/50',
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors',
+              state === 'done' && 'bg-success text-background',
+              state === 'active' && 'bg-foreground text-background',
+              (state === 'info' || state === 'next') && 'bg-muted text-muted-foreground',
+            )}
+          >
+            {state === 'done' ? <Check className="size-4" aria-hidden /> : n}
+          </span>
+          <h2 id={`step-${n}`} className={cn('text-sm font-semibold', state === 'next' && 'text-muted-foreground')}>
+            {title}
+            {state === 'done' && <span className="sr-only"> (done)</span>}
+          </h2>
+        </div>
+        <div className="mt-4 pl-10">{body}</div>
+      </section>
+    )
     return shell(
-      <div className="w-full max-w-5xl">
+      <div className="w-full max-w-2xl py-8">
         <div className="mb-6">
           <h1 className="text-2xl font-bold tracking-tight">Before you begin{driveName ? `: ${driveName}` : ''}</h1>
-          <p className="text-muted-foreground text-sm mt-1">A one-minute read. Then a quick device check.</p>
+          <p className="text-muted-foreground text-sm mt-1">A one-minute read, three agreements, then a quick device check.</p>
+          <div className="mt-4 flex items-center gap-3">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div className="h-full rounded-full bg-success transition-[width] duration-300 ease-out" style={{ width: `${(agreed / 3) * 100}%` }} />
+            </div>
+            <span className="text-xs tabular-nums text-muted-foreground">{agreed} of 3 agreed</span>
+          </div>
         </div>
-        <div className="grid gap-4 md:grid-cols-[1.1fr_1fr] md:items-start">
-          <Card className="border-border/50">
-            <CardContent className="space-y-4">
-              <section aria-labelledby="how">
-                <h2 id="how" className="text-sm font-semibold mb-3">How it works</h2>
-                <ul className="space-y-3">{how.map(row)}</ul>
-              </section>
-              <section aria-labelledby="rules">
-                <h2 id="rules" className="text-sm font-semibold mb-3">Interview conditions</h2>
-                <ul className="space-y-3">{rules.map(row)}</ul>
-              </section>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/50">
-            <CardContent className="space-y-4">
-              <h2 className="text-sm font-semibold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-link" aria-hidden /> Your data and consent
-              </h2>
+        <div className="space-y-3">
+          {step(1, 'How it works', 'info', <ul className="space-y-3">{how.map(row)}</ul>)}
+          {step(
+            2,
+            'Interview conditions and your consent',
+            allConsented ? 'done' : 'active',
+            <div className="space-y-4">
+              <ul className="space-y-3">{rules.map(row)}</ul>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 AI scores your answers as advice; a person makes every decision. We never detect emotions or lies or
                 identify faces or voices. We count faces and check for phones in camera photos. Your voice is turned into text and not kept.
                 Photos and screenshots are seen only by the hiring team and deleted 60 days after the interview. Reply
                 to your invitation email to ask for access or deletion; asking never counts against you.
               </p>
-              <div className="space-y-3">
+              <div className="space-y-3 rounded-xl border border-border/60 bg-background/40 p-4">
                 {(
                   [
                     ['media', 'Random camera photos, checked for the number of faces and for phones.'],
@@ -683,12 +700,20 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   </div>
                 ))}
               </div>
-              <Button className="w-full" size="lg" disabled={!allConsented} onClick={openDeviceCheck}>
-                Continue to device check
+            </div>,
+          )}
+          {step(
+            3,
+            'Device check',
+            allConsented ? 'active' : 'next',
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">Camera, microphone and screen sharing. It takes about a minute.</p>
+              <Button size="lg" className="w-full sm:w-auto" disabled={!allConsented} onClick={openDeviceCheck}>
+                Continue to device check <ArrowRight className="size-4" aria-hidden />
               </Button>
-              {!allConsented && <p className="text-center text-xs text-muted-foreground">Tick all three to continue.</p>}
-            </CardContent>
-          </Card>
+              {!allConsented && <p className="text-xs text-muted-foreground">Tick all three agreements in step 2 to continue.</p>}
+            </div>,
+          )}
         </div>
       </div>,
     )
@@ -959,11 +984,11 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   <span className="hidden sm:inline">Replay</span>
                 </Button>
               )}
-              {/* An in-page dialog: a native confirm() blurs the window, which the
-                  integrity checks would log against the candidate. */}
-              <Button size="sm" className="rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={() => setConfirmingEnd(true)}>
-                <PhoneOff className="h-4 w-4" aria-hidden /> End
-              </Button>
+              {/* Hold instead of a dialog: a native confirm() blurs the window, which the
+                  integrity checks would log, and a hold can't be hit by accident. */}
+              <HoldButton size="sm" variant="destructive" className="relative overflow-hidden rounded-full" title="Press and hold to end the interview" onConfirm={endInterview}>
+                <PhoneOff className="h-4 w-4" aria-hidden /> Hold to end
+              </HoldButton>
             </div>
           </div>
 
@@ -1077,30 +1102,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         </aside>
       </main>
 
-      <Dialog open={confirmingEnd} onOpenChange={setConfirmingEnd}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>End the interview now?</DialogTitle>
-            <DialogDescription>
-              Your answers so far are submitted to the hiring team. You can&apos;t come back to this interview afterwards.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Keep going</Button>
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setConfirmingEnd(false)
-                endInterview()
-              }}
-            >
-              End interview
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {blocked && (
         <div role="alertdialog" aria-modal="true" aria-labelledby="blocked-title" className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center p-4">
