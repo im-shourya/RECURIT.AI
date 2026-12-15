@@ -10,7 +10,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { PasswordChecklist, MIN_PASSWORD_LENGTH } from '@/components/ui/password-checklist'
+import { PasswordChecklist, isStrongPassword } from '@/components/ui/password-checklist'
 import { errMsg } from '@/lib/utils'
 import { api } from '@/lib/api'
 
@@ -24,10 +24,10 @@ function ResetPasswordForm() {
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const tooShort = password.length > 0 && password.length < MIN_PASSWORD_LENGTH
+  const weak = password.length > 0 && !isStrongPassword(password)
   const mismatch = confirm.length > 0 && password !== confirm
   const canSubmit =
-    !loading && password.length >= MIN_PASSWORD_LENGTH && password === confirm
+    !loading && isStrongPassword(password) && password === confirm
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -71,7 +71,7 @@ function ResetPasswordForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           disabled={loading}
-          aria-invalid={tooShort}
+          aria-invalid={weak}
           aria-describedby="password-rules"
           className="bg-muted/50"
         />

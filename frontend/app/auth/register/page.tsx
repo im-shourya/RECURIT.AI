@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Spinner } from '@/components/ui/spinner'
-import { PasswordChecklist, MIN_PASSWORD_LENGTH } from '@/components/ui/password-checklist'
+import { PasswordChecklist, MIN_PASSWORD_LENGTH, isStrongPassword } from '@/components/ui/password-checklist'
 import { Eye, EyeOff, Mail, Lock, Building2, User, ArrowRight } from '@/components/icons'
 import { toast } from 'sonner'
 
@@ -28,7 +28,7 @@ export default function RegisterPage() {
     confirmPassword: '',
     agreeTerms: false,
   })
-  const passwordShort = formData.password.length > 0 && formData.password.length < MIN_PASSWORD_LENGTH
+  const passwordWeak = formData.password.length > 0 && !isStrongPassword(formData.password)
   const passwordMismatch = formData.confirmPassword.length > 0 && formData.password !== formData.confirmPassword
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,6 +36,11 @@ export default function RegisterPage() {
     
     if (step === 1) {
       setStep(2)
+      return
+    }
+
+    if (!isStrongPassword(formData.password)) {
+      toast.error('Choose a stronger password', { description: 'Use all the rules listed under the password.' })
       return
     }
 
@@ -189,7 +194,7 @@ export default function RegisterPage() {
                     required
                     minLength={MIN_PASSWORD_LENGTH}
                     autoComplete="new-password"
-                    aria-invalid={passwordShort}
+                    aria-invalid={passwordWeak}
                     aria-describedby="password-rules"
                   />
                   <button
