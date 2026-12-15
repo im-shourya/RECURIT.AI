@@ -1,8 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
+import { Navbar } from '@/components/navbar'
+import { Footer } from '@/components/footer'
+import { closestRoute } from '@/lib/closest-route'
 import {
   AlertCircle,
   Lock,
@@ -15,6 +20,9 @@ import {
   Server,
   Timer,
   ArrowLeft,
+  Check,
+  CornerDownRight,
+  X,
   Home,
   LogIn,
   RefreshCw,
@@ -318,8 +326,172 @@ export function ErrorPage({
 
 // ── Convenience exports ──────────────────────────────────────────────
 
+type Visitor = 'recruiter' | 'candidate' | 'visitor'
+
+const WHERE_NEXT: Record<Visitor, { href: string; label: string; hint: string }[]> = {
+  recruiter: [
+    { href: '/dashboard/drives', label: 'Drives', hint: 'Your open roles and apply links' },
+    { href: '/dashboard/applicants', label: 'Applicants', hint: 'Everyone who applied' },
+    { href: '/dashboard/settings', label: 'Settings', hint: 'Organization and account' },
+  ],
+  candidate: [],
+  visitor: [
+    { href: '/#how-it-works', label: 'How it works', hint: 'From apply link to decision' },
+    { href: '/auth/login', label: 'Sign in', hint: 'For recruiters and teams' },
+    { href: '/ai', label: 'How AI is used', hint: 'What it does and who decides' },
+  ],
+}
+
+/** Candidate pages live behind private links; a broken one is almost always an old or cut-off link. */
+const CANDIDATE_PATH = /^\/(apply|submit|interview|status)(\/|$)/
+
+/**
+ * Page not found, after Neon's: the site's own navbar and footer stay, the message sits
+ * on the left with one button, and the brand's glyph field takes the place of a big "404".
+ */
 export function Error404() {
-  return <ErrorPage code={404} />
+  const pathname = usePathname() ?? '/'
+  const [visitor, setVisitor] = useState<Visitor>('visitor')
+  const [suggestion, setSuggestion] = useState<string | null>(null)
+
+  // Client-only facts: the signed-in hint cookie and the typo guess.
+  useEffect(() => {
+    if (CANDIDATE_PATH.test(pathname)) setVisitor('candidate')
+    else if (document.cookie.split('; ').some((c) => c.startsWith('recruit_signed_in='))) setVisitor('recruiter')
+    setSuggestion(closestRoute(pathname))
+  }, [pathname])
+
+  const candidate = visitor === 'candidate'
+  const links = WHERE_NEXT[visitor]
+
+  return (
+    <div className="relative flex min-h-screen flex-col bg-background">
+      <Navbar />
+      <main id="main-content" className="flex flex-1 items-center pt-28 pb-20">
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-16 px-4 sm:px-6 lg:grid-cols-[1fr_28rem] lg:px-8">
+          <div className="max-w-xl">
+            <h1 className="text-5xl font-semibold tracking-tight text-balance sm:text-6xl">
+              {candidate ? 'This link has expired.' : 'Page not found.'}
+            </h1>
+            <p className="mt-5 text-lg leading-relaxed text-muted-foreground">
+              {candidate
+                ? 'Links to applications and interviews are private and can stop working. Ask the company that sent it for a new one.'
+                : 'This address does not lead anywhere. It may have moved, or the link was cut off.'}
+            </p>
+
+            {/* Candidate paths carry a private token, so only other addresses are echoed back */}
+            {!candidate && (
+              <div className="mt-8 space-y-3">
+                <p className="truncate font-mono text-sm text-muted-foreground line-through decoration-destructive/70">{pathname}</p>
+                {suggestion && (
+                  <p className="flex w-fit max-w-full items-center gap-2.5 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                    <CornerDownRight className="size-4 shrink-0" aria-hidden />
+                    Did you mean
+                    <Link href={suggestion} className="font-mono text-foreground underline underline-offset-4 hover:text-link">
+                      {suggestion}
+                    </Link>
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="mt-10 flex flex-wrap items-center gap-5">
+              <Button asChild size="lg">
+                <Link href={visitor === 'recruiter' ? '/dashboard' : '/'}>
+                  {visitor === 'recruiter' ? 'Go to dashboard' : 'Go home'}
+                </Link>
+              </Button>
+              <button
+                type="button"
+                onClick={() => window.history.back()}
+                className="inline-flex items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                Back
+              </button>
+            </div>
+
+            {links.length > 0 && (
+              <nav aria-label="Other pages" className="mt-12 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                {links.map((l) => (
+                  <Link key={l.href} href={l.href} className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">
+                    {l.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+          </div>
+
+          <RejectedPage path={candidate ? '/private-link' : pathname} />
+        </div>
+      </main>
+      <Footer />
+    </div>
+  )
+}
+
+const ENTER = 'animate-in fade-in slide-in-from-bottom-4 duration-700 fill-mode-both motion-reduce:animate-none'
+
+/**
+ * The picture in place of a big "404", after Neon's mascot collage: the product's own
+ * application card and status tracker, where even the page gets turned down.
+ */
+function RejectedPage({ path }: { path: string }) {
+  const checks = [
+    { label: 'Link opened', ok: true },
+    { label: 'Address checked', ok: true },
+    { label: 'Page found', ok: false },
+  ]
+  return (
+    <div aria-hidden className="relative hidden h-[30rem] lg:block">
+      {/* Behind: the application this "page" sent in */}
+      <div className={`${ENTER} solid-panel absolute left-0 top-4 w-72 -rotate-6 p-5`}>
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-full bg-muted font-mono text-sm text-muted-foreground">404</span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Applicant</p>
+            <p className="truncate font-mono text-xs text-muted-foreground">{path}</p>
+          </div>
+        </div>
+        <div className="mt-5 space-y-2.5">
+          <span className="block h-2 w-full rounded-full bg-muted" />
+          <span className="block h-2 w-4/5 rounded-full bg-muted" />
+          <span className="block h-2 w-3/5 rounded-full bg-muted" />
+        </div>
+      </div>
+
+      {/* In front: its progress, stopped at the last step */}
+      <div style={{ animationDelay: '150ms' }} className={`${ENTER} solid-panel absolute bottom-6 right-0 w-80 rotate-3 space-y-4 p-5`}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Progress</p>
+          <span className="flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive-subtle px-2.5 py-0.5 text-xs font-medium text-destructive">
+            <span className="size-1.5 rounded-full bg-destructive" />
+            Rejected
+          </span>
+        </div>
+        <p className="text-lg font-semibold tracking-tight">2 of 3 checks passed</p>
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className="h-full w-2/3 rounded-full bg-link" />
+        </div>
+        <ol className="space-y-1">
+          {checks.map((c) => (
+            <li key={c.label} className={`flex items-center gap-3 rounded-lg px-2 py-2 ${c.ok ? '' : 'bg-destructive-subtle'}`}>
+              <span
+                className={
+                  c.ok
+                    ? 'flex size-5 items-center justify-center rounded-full bg-foreground text-background'
+                    : 'flex size-5 items-center justify-center rounded-full bg-destructive text-white'
+                }
+              >
+                {c.ok ? <Check className="size-3" /> : <X className="size-3" />}
+              </span>
+              <span className={`text-sm font-medium ${c.ok ? '' : 'text-destructive'}`}>{c.label}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  )
 }
 
 export function Error500({ onRetry }: { onRetry?: () => void }) {

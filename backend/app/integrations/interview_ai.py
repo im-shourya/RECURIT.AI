@@ -22,6 +22,7 @@ log = logging.getLogger("recruit.interview_ai")
 
 # The service tries two model providers at 12s each before giving up.
 LLM_TIMEOUT = 30
+NEXT_TIMEOUT = 20  # a candidate is waiting; after this a spare question is asked
 VOICE_TIMEOUT = 35
 VISION_TIMEOUT = 10
 EXTRACT_TIMEOUT = 15
@@ -41,6 +42,15 @@ class Unreadable(ValueError):
 class _Question(BaseModel):
     round: str
     text: str
+
+
+class _Next(BaseModel):
+    rating: str
+    enough: bool = False
+    follow_up: str = ""
+    round: str = ""
+    text: str = ""
+    kind: str = ""
 
 
 class _Round(BaseModel):
@@ -152,6 +162,17 @@ async def generate_questions(drive, applicant, repo_summary: str = "",
 async def follow_up(question: str, answer: str) -> str | None:
     raw = await _result("/v1/interview/follow-up", {"question": question, "answer": answer})
     return raw if isinstance(raw, str) and raw.strip() else None
+
+
+async def next_step(drive, applicant, transcript: list, minutes_left: float) -> dict | None:
+    path = "/v1/interview/next"
+    repo = (applicant.submission.repolens_analysis if applicant.submission else None) or {}
+    raw = await _result(path, {
+        "drive": _drive(drive), "candidate": _candidate(applicant), "transcript": transcript,
+        "minutes_left": minutes_left, "repo_summary": str(repo.get("summary") or ""),
+        "resume": {"parsed": (applicant.resume or {}).get("parsed") or {}}}, NEXT_TIMEOUT)
+    step = _valid(_Next, raw, path)
+    return step.model_dump() if step else None
 
 
 async def score_transcript(transcript: list) -> dict | None:

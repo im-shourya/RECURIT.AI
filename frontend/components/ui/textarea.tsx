@@ -2,23 +2,12 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 import { Squircle } from './squircle'
+import { FIELD_FILL, FIELD_FRAME, FIELD_STROKE } from './input'
 
 function Textarea({ className, style, ...props }: React.ComponentProps<'textarea'>) {
   return (
-    <div
-      className={cn(
-        'group relative flex w-full min-w-0 shadow-xs transition-[color,box-shadow]',
-        'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
-        className
-      )}
-      style={style}
-    >
-      <Squircle
-        cornerRadius={10}
-        cornerSmoothing={1}
-        borderClassName="stroke-input group-focus-within:stroke-ring group-focus-within:stroke-[4px]"
-        className="absolute inset-0 z-[0] pointer-events-none bg-transparent dark:bg-input/30"
-      />
+    <div className={cn(FIELD_FRAME, className)} style={style}>
+      <Squircle cornerRadius={10} cornerSmoothing={1} borderClassName={FIELD_STROKE} className={FIELD_FILL} />
       <textarea
         data-slot="textarea"
         className={cn(

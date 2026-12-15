@@ -520,7 +520,7 @@ class InterviewStartResponse(BaseModel):
     message: str = "Interview session started. Good luck!"
     first_question: str = ""
     round_name: str = ""
-    total_questions: int = 0
+    total_questions: int = 0  # 0: adaptive, so nobody knows yet
     phase: str = "greeting"
 
 
@@ -559,6 +559,8 @@ class InterviewAnswerResponse(BaseModel):
     # is_last on confirm_end: the closing turns are used up, only ending is left.
     phase: str = "question"
     is_last: bool = False
+    # "coding": show a code editor. The code is read, never run.
+    kind: str = ""
 
 
 class InterviewEndRequest(BaseModel):
@@ -609,6 +611,7 @@ class InterviewSummaryResponse(BaseModel):
 
 class InterviewDetailResponse(InterviewSummaryResponse):
     transcript: list
+    finish_reason: str = ""
     applicant_name: str = ""
     drive_name: str = ""
 

@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Spinner } from '@/components/ui/spinner'
-import { Eye, EyeOff, Mail, Lock, Building2, User, ArrowRight } from '@/components/icons'
+import { Eye, EyeOff, Mail, Lock, Building2, User, ArrowRight, Check } from '@/components/icons'
+import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 export default function RegisterPage() {
@@ -27,6 +28,10 @@ export default function RegisterPage() {
     confirmPassword: '',
     agreeTerms: false,
   })
+  // The backend's only rule is 8–128 characters; show that, nothing invented.
+  const passwordOk = formData.password.length >= 8
+  const passwordShort = formData.password.length > 0 && !passwordOk
+  const passwordMismatch = formData.confirmPassword.length > 0 && formData.password !== formData.confirmPassword
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -185,10 +190,14 @@ export default function RegisterPage() {
                     className="pl-10 pr-10"
                     required
                     minLength={8}
+                    autoComplete="new-password"
+                    aria-invalid={passwordShort}
+                    aria-describedby="password-hint"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? (
@@ -198,8 +207,15 @@ export default function RegisterPage() {
                     )}
                   </button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Must be at least 8 characters
+                <p
+                  id="password-hint"
+                  className={cn(
+                    'flex items-center gap-1.5 text-xs transition-colors',
+                    passwordShort ? 'text-destructive' : passwordOk ? 'text-success' : 'text-muted-foreground',
+                  )}
+                >
+                  {passwordOk && <Check className="h-3.5 w-3.5" aria-hidden />}
+                  At least 8 characters
                 </p>
               </div>
 
@@ -215,8 +231,16 @@ export default function RegisterPage() {
                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                     className="pl-10"
                     required
+                    autoComplete="new-password"
+                    aria-invalid={passwordMismatch}
+                    aria-describedby={passwordMismatch ? 'confirm-hint' : undefined}
                   />
                 </div>
+                {passwordMismatch && (
+                  <p id="confirm-hint" className="text-xs text-destructive">
+                    Passwords do not match.
+                  </p>
+                )}
               </div>
 
               <div className="flex items-start gap-2">

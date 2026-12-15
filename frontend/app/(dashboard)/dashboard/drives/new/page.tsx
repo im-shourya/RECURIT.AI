@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { StatusIcon } from '@/components/status-screen'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -165,14 +166,7 @@ export default function CreateDrivePage() {
         <Card className="border-border/50 bg-card/50 overflow-hidden">
           <CardContent className="p-8 text-center">
             {/* Success Animation */}
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.2 }}
-              className="inline-flex items-center justify-center h-20 w-20 rounded-full bg-emerald/10 mb-6"
-            >
-              <Check className="h-10 w-10 text-emerald" />
-            </motion.div>
+            <StatusIcon icon={Check} tone="success" />
 
             <h1 className="text-2xl font-semibold mb-2">Drive Created Successfully!</h1>
             <p className="text-muted-foreground mb-8">

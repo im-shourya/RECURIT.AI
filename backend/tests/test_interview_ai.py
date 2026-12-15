@@ -58,22 +58,118 @@ def _storage(monkeypatch):
 
 
 # ── Questions and scores ──
-async def test_generated_questions_drive_the_interview(applicant, monkeypatch):
+async def _generated(drive, app, repo_summary="", resume=None):
+    return [(r, f"{r} q{i}") for r, n in (("intro", 2), ("project", 4), ("domain", 4)) for i in range(n)]
+
+
+async def test_generated_questions_open_the_interview(applicant, monkeypatch):
     seen = {}
 
     async def fake(drive, app, repo_summary="", resume=None):
         seen.update(resume=resume)
-        return [(r, f"{r} q{i}") for r, n in (("intro", 2), ("project", 4), ("domain", 4)) for i in range(n)]
+        return await _generated(drive, app)
     monkeypatch.setattr(interview_ai, "generate_questions", fake)
     applicant.resume = {"status": "parsed", "parsed": {"skills": ["Zigbee"]}}
     applicant.interview = Interview(token="ai-q")
     await applicant.save()
 
     start = await interviews.start_interview("ai-q")
-    assert start.first_question.endswith(". intro q0") and start.total_questions == 10
+    assert start.first_question.endswith(". intro q0") and start.total_questions == 0
     assert seen["resume"]["parsed"] == {"skills": ["Zigbee"]}  # the parsed résumé, not raw text
-    resp = await interviews.submit_answer("ai-q", InterviewAnswerRequest(answer_text="a"))
-    assert resp.next_question == "intro q1"
+
+
+# ── Adaptive length ──
+async def _adaptive(applicant, monkeypatch, token, step):
+    """An adaptive interview whose model replies with step(n) to the nth answer. Returns every reply until wrap-up."""
+    calls = []
+
+    async def fake(drive, app, transcript, minutes_left):
+        calls.append(transcript)
+        return step(len(calls))
+    monkeypatch.setattr(interview_ai, "generate_questions", _generated)
+    monkeypatch.setattr(interview_ai, "next_step", fake)
+    await _started(applicant, token)
+    replies = []
+    for _ in range(60):
+        replies.append(await interviews.submit_answer(token, InterviewAnswerRequest(answer_text="an answer")))
+        if replies[-1].phase == "wrap_up":
+            break
+    return replies, (await Applicant.get(applicant.id)).interview, calls
+
+
+def _step(n, rating="strong", **kw):
+    return {"rating": rating, "enough": False, "follow_up": "", "kind": "",
+            "round": ROUNDS[n % 3], "text": f"Question {n}?"} | kw
+
+
+async def test_interview_can_stop_after_three_questions(applicant, monkeypatch):
+    replies, iv, _ = await _adaptive(applicant, monkeypatch, "ad-3", lambda n: _step(n, enough=True))
+    assert len(replies) == interviews.MIN_QUESTIONS == 3 and "enough" in iv.finish_reason
+    assert {t["round"] for t in iv.transcript} == set(ROUNDS)
+    assert iv.ended_at is None  # stopping the questions never ends or decides anything
+
+
+async def test_interview_keeps_going_to_the_limit(applicant, monkeypatch):
+    replies, iv, _ = await _adaptive(applicant, monkeypatch, "ad-20", lambda n: _step(n))
+    assert len(replies) == interviews.MAX_QUESTIONS == 20 and "20" in iv.finish_reason
+
+
+async def test_every_round_is_asked_before_stopping(applicant, monkeypatch):
+    replies, iv, _ = await _adaptive(
+        applicant, monkeypatch, "ad-r", lambda n: _step(n, enough=True, round="intro" if n < 5 else ROUNDS[n % 3]))
+    assert len(replies) > 5 and {t["round"] for t in iv.transcript} == set(ROUNDS)
+
+
+async def test_weak_answers_get_a_second_chance(applicant, monkeypatch):
+    replies, _, _ = await _adaptive(applicant, monkeypatch, "ad-w", lambda n: _step(n, rating="weak", enough=True))
+    assert len(replies) == interviews.SECOND_CHANCE
+
+
+async def test_model_failure_falls_back_to_spare_questions(applicant, monkeypatch):
+    replies, iv, _ = await _adaptive(applicant, monkeypatch, "ad-f", lambda n: None)
+    assert len(replies) == 10 and len({t["question"] for t in iv.transcript}) == 10
+
+
+async def test_coding_question_is_marked_for_the_page(applicant, monkeypatch):
+    replies, iv, _ = await _adaptive(
+        applicant, monkeypatch, "ad-c", lambda n: _step(n, kind="coding" if n == 2 else "", enough=n > 3))
+    assert [r.kind for r in replies[:3]] == ["", "coding", ""]
+    assert [t.get("kind") for t in iv.transcript[:4]] == [None, None, "coding", None]
+
+
+async def test_adaptive_follow_up_then_next_question(applicant, monkeypatch):
+    replies, iv, calls = await _adaptive(
+        applicant, monkeypatch, "ad-u", lambda n: _step(n, follow_up="Why?" if n < 3 else "", enough=n > 5))
+    assert [r.phase for r in replies[:2]] == ["follow_up", "question"]  # never two follow-ups in a row
+    assert iv.transcript[1]["round"] == "follow_up" and iv.transcript[1]["parent"] == 0
+    assert calls[0][-1]["answer"] == "an answer"  # the model sees the answer it is judging
+
+
+async def test_no_new_question_when_time_is_nearly_up(applicant, monkeypatch):
+    async def fake(drive, app, transcript, minutes_left):
+        raise AssertionError("no model call this late")
+    monkeypatch.setattr(interview_ai, "generate_questions", _generated)
+    monkeypatch.setattr(interview_ai, "next_step", fake)
+    await _started(applicant, "ad-t")
+    late = datetime.now(timezone.utc) - timedelta(seconds=interviews.MAX_DURATION_SECONDS - 60)
+    await Applicant.find_one(Applicant.id == applicant.id).update({"$set": {"interview.started_at": late}})
+    reply = await interviews.submit_answer("ad-t", InterviewAnswerRequest(answer_text="a"))
+    assert reply.phase == "wrap_up"
+
+
+async def test_answer_sent_twice_is_stored_once(applicant, monkeypatch):
+    import asyncio as aio
+
+    async def slow(drive, app, transcript, minutes_left):
+        await aio.sleep(0.05)
+        return _step(len(transcript))
+    monkeypatch.setattr(interview_ai, "generate_questions", _generated)
+    monkeypatch.setattr(interview_ai, "next_step", slow)
+    await _started(applicant, "ad-2")
+    body = InterviewAnswerRequest(answer_text="same")
+    a, b = await aio.gather(interviews.submit_answer("ad-2", body), interviews.submit_answer("ad-2", body))
+    iv = (await Applicant.get(applicant.id)).interview
+    assert len(iv.transcript) == 1 and len(iv.questions) == 2 and a.next_question == b.next_question
 
 
 async def test_ai_scores_are_stored_and_marked(applicant, monkeypatch):

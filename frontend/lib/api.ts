@@ -50,7 +50,10 @@ async function failureMessage(res: Response, fallback: string): Promise<string> 
       .filter(Boolean);
     if (messages.length) return messages.join('. ');
   }
-  return body.detail || `${fallback}: ${res.status}`;
+  if (body.detail) return body.detail;
+  // No reason from the server: plain words, never a bare status code on a candidate's screen.
+  if (res.status >= 500) return 'Our server had a problem. Please try again in a minute.';
+  return `${fallback} (error ${res.status}).`;
 }
 
 // ── Typed fetch wrapper ──
@@ -332,6 +335,8 @@ export interface InterviewAnswerResponse {
   phase: InterviewPhase;
   /** On confirm_end: no more comments can be added, only ending is left. */
   is_last: boolean;
+  /** "coding": show a code editor. The code is read, never run. */
+  kind?: string;
 }
 
 /** No scores: the recruiter sees those, the candidate does not. */
@@ -355,12 +360,16 @@ export interface TranscriptEntry {
   parent?: number;
   question: string;
   answer: string;
+  /** "coding" when the answer is code. */
+  kind?: string;
   timestamp: string;
 }
 
 /** Full interview detail, for the recruiter. Extends the summary with the transcript. */
 export interface InterviewDetail extends InterviewSummary {
   transcript: TranscriptEntry[];
+  /** Why an adaptive interview stopped asking questions; empty for fixed ones. */
+  finish_reason?: string;
   applicant_name: string;
   drive_name: string;
 }

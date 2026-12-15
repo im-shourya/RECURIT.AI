@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import {
@@ -20,6 +20,8 @@ import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { HoldButton } from '@/components/ui/hold-button'
+import { InterviewTimeline } from '@/components/dashboard/interview-timeline'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   DropdownMenu,
@@ -87,19 +89,31 @@ export default function ApplicantProfilePage() {
   const [deciding, setDeciding] = useState(false)
   const [inviting, setInviting] = useState(false)
   const [recordingUrl, setRecordingUrl] = useState('')
+  const videoRef = useRef<HTMLVideoElement>(null)
+  // The recording starts with the interview, so elapsed time maps onto it closely.
+  const seekRecording = (seconds: number) => {
+    const v = videoRef.current
+    if (!v) return
+    v.currentTime = seconds
+    v.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    void v.play().catch(() => {})
+  }
   const [snapshots, setSnapshots] = useState<
     Array<{ kind: 'camera' | 'screen'; at: string; faces: number | null; url: string }> | null
   >(null)
   const [loadingSnapshots, setLoadingSnapshots] = useState(false)
   const [loadingRecording, setLoadingRecording] = useState(false)
   const [transcript, setTranscript] = useState<TranscriptEntry[] | null>(null)
+  const [finishReason, setFinishReason] = useState('')
 
   const load = useCallback(async () => {
     try {
       const found = await api.getApplicant(id)
       setApplicant(found)
       if (found.interview?.ended_at) {
-        setTranscript((await api.getInterviewDetail(id).catch(() => null))?.transcript ?? null)
+        const detail = await api.getInterviewDetail(id).catch(() => null)
+        setTranscript(detail?.transcript ?? null)
+        setFinishReason(detail?.finish_reason ?? '')
       }
     } catch (err: unknown) {
       toast.error('Could not load this candidate', { description: errMsg(err) })
@@ -204,14 +218,6 @@ export default function ApplicantProfilePage() {
   }
 
   const remove = async () => {
-    if (
-      !confirm(
-        'Permanently erase this candidate, their submission, interview and ' +
-          'transcript? This cannot be undone.',
-      )
-    ) {
-      return
-    }
     try {
       await api.deleteApplicant(id)
       toast.success('Candidate erased')
@@ -517,22 +523,26 @@ export default function ApplicantProfilePage() {
                   {transcript && (
                     <>
                       <Separator />
-                      <details className="space-y-3">
-                        <summary className="cursor-pointer text-sm font-medium">Transcript</summary>
-                        <ol className="mt-3 space-y-3 text-sm">
-                          {transcript
-                            .filter((t) => t.round !== 'closing')
-                            .map((t, i) => (
-                              <li key={i} className={cn(t.round === 'follow_up' && 'pl-4 border-l-2 border-border')}>
-                                {t.round === 'follow_up' && (
-                                  <Badge variant="secondary" className="mb-1 text-2xs">Follow-up</Badge>
-                                )}
-                                <p className="font-medium">{t.question}</p>
-                                <p className="text-muted-foreground whitespace-pre-wrap">{t.answer}</p>
-                              </li>
-                            ))}
-                        </ol>
-                      </details>
+                      {finishReason && (
+                        <p className="text-xs text-muted-foreground">
+                          Why the questions stopped: {finishReason} This is not a hiring decision.
+                        </p>
+                      )}
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-medium">Interview timeline</h3>
+                        <p className="text-xs text-muted-foreground">
+                          Questions, answers and integrity flags in the order they happened. Each flag can
+                          have an innocent cause; it is a signal for you to review, never a fail.
+                          {recordingUrl && ' Click a time to play the recording from there.'}
+                        </p>
+                        <InterviewTimeline
+                          transcript={transcript}
+                          events={interview.proctor_events ?? []}
+                          startedAt={interview.started_at}
+                          labels={FLAG_LABELS}
+                          onSeek={recordingUrl ? seekRecording : undefined}
+                        />
+                      </div>
                       {transcript.some((t) => t.round === 'closing') && (
                         <div className="space-y-2">
                           <h3 className="text-sm font-medium">Candidate&apos;s questions and comments</h3>
@@ -552,31 +562,24 @@ export default function ApplicantProfilePage() {
                     </>
                   )}
 
-                  <Separator />
-
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-medium">Integrity flags</h3>
-                    <p className="text-xs text-muted-foreground">
-                      Signals for you to review alongside the recordings. Each can have an innocent cause.
-                    </p>
-                    {interview.proctor_events?.length ? (
-                      <ul className="text-sm space-y-1">
-                        {Object.entries(
-                          interview.proctor_events.reduce<Record<string, number>>((acc, e) => {
-                            acc[e.type] = (acc[e.type] ?? 0) + 1
-                            return acc
-                          }, {}),
-                        ).map(([type, count]) => (
-                          <li key={type} className="flex justify-between">
-                            <span>{FLAG_LABELS[type] ?? type}</span>
-                            <span className="tabular-nums text-muted-foreground">{count}×</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">No flags recorded.</p>
-                    )}
-                  </div>
+                  {/* With a transcript, flags sit inside the timeline above; without one, list them here. */}
+                  {!transcript && (
+                    <>
+                      <Separator />
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-medium">Integrity flags</h3>
+                        <p className="text-xs text-muted-foreground">
+                          Signals for you to review. Each can have an innocent cause.
+                        </p>
+                        <InterviewTimeline
+                          transcript={[]}
+                          events={interview.proctor_events ?? []}
+                          startedAt={interview.started_at}
+                          labels={FLAG_LABELS}
+                        />
+                      </div>
+                    </>
+                  )}
 
                   <Separator />
 
@@ -623,6 +626,7 @@ export default function ApplicantProfilePage() {
                       </p>
                     ) : recordingUrl ? (
                       <video
+                        ref={videoRef}
                         src={recordingUrl}
                         controls
                         preload="metadata"
@@ -739,15 +743,18 @@ export default function ApplicantProfilePage() {
                 <>
                   <Separator />
 
-                  <Button
+                  <HoldButton
                     variant="ghost"
                     size="sm"
-                    onClick={remove}
+                    onConfirm={remove}
                     className="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Erase candidate data
-                  </Button>
+                    <Trash2 className="h-4 w-4" />
+                    Hold to erase candidate data
+                  </HoldButton>
+                  <p className="text-xs text-muted-foreground">
+                    Erases their submission, interview and transcript. This cannot be undone.
+                  </p>
                 </>
               )}
             </CardContent>

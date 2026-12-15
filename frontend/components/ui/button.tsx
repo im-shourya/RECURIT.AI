@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Slot } from '@radix-ui/react-slot'
+import { Slot, Slottable } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
@@ -15,7 +15,7 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         outline:
-          'border border-transparent bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:hover:bg-input/50',
+          'bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:hover:bg-input/50',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost:
@@ -39,9 +39,13 @@ const buttonVariants = cva(
 )
 
 import { useSquircle } from './squircle'
+import { Spinner } from './spinner'
 
-const Button = React.forwardRef<HTMLButtonElement, React.ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean }>(
-  ({ className, variant, size, asChild = false, style, children, ...props }, forwardedRef) => {
+const Button = React.forwardRef<
+  HTMLButtonElement,
+  React.ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean; loading?: boolean }
+>(
+  ({ className, variant, size, asChild = false, loading = false, disabled, style, children, ...props }, forwardedRef) => {
     const Comp = asChild ? Slot : 'button'
     
     // Determine Squircle border based on variant
@@ -67,14 +71,14 @@ const Button = React.forwardRef<HTMLButtonElement, React.ComponentProps<'button'
         data-slot="button"
         className={cn(buttonVariants({ variant, size, className }), "relative overflow-hidden")}
         style={{ borderRadius: cornerRadius, ...style, ...clipStyle }}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
         {...props}
       >
-        {asChild ? children : (
-          <>
-            {svgOverlay}
-            {children}
-          </>
-        )}
+        {/* Slottable puts the outline inside the child too, so asChild links get their border. */}
+        {svgOverlay}
+        {loading && <Spinner aria-hidden role={undefined} aria-label={undefined} />}
+        <Slottable>{children}</Slottable>
       </Comp>
     )
   }

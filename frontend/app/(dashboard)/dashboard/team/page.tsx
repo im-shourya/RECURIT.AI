@@ -9,6 +9,7 @@ import { GlassTabs } from '@/components/ui/liquid-glass'
 
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
+import { HoldButton } from '@/components/ui/hold-button'
 import { StatCard } from '@/components/dashboard/stat-card'
 import {
   Dialog,
@@ -139,7 +140,6 @@ export default function TeamPage() {
   }
 
   const remove = async (member: TeamMember) => {
-    if (!confirm(`Remove ${member.email}? Any pending invite link stops working.`)) return
     try {
       await api.removeMember(member.id)
       toast.success('Member removed')
@@ -373,17 +373,18 @@ function TeamBody({ members, tab, setTab, query, setQuery, canManage, onRole, on
                     {m.last_login_at ? formatDistanceToNow(new Date(m.last_login_at), { addSuffix: true }) : 'Never'}
                   </td>
                   <td className="px-6 py-3.5 text-right">
-                    <Button
+                    <HoldButton
                       variant="ghost"
                       size="icon"
-                      onClick={() => onRemove(m)}
+                      onConfirm={() => onRemove(m)}
                       // The owner cannot be removed: nobody would be left to manage the organization.
                       disabled={m.role === 'owner' || !canManage}
                       aria-label={`Remove ${m.email}`}
+                      title="Hold to remove. Any pending invite link stops working."
                       className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </Button>
+                    </HoldButton>
                   </td>
                 </tr>
               ))}

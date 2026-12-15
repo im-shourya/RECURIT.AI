@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
+import { HoldButton } from '@/components/ui/hold-button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -140,14 +141,6 @@ function ApplicantsContent() {
   const bulkDecide = async (decision: 'selected' | 'rejected') => {
     const ids = selectedDecidable.map((a) => a.id)
     if (!ids.length) return
-    if (
-      !confirm(
-        `${decision === 'selected' ? 'Select' : 'Reject'} ${ids.length} candidate(s)? ` +
-          'Each one is emailed the outcome, and it cannot be undone.',
-      )
-    ) {
-      return
-    }
 
     setWorking(true)
     try {
@@ -240,20 +233,18 @@ function ApplicantsContent() {
           <span className="text-sm font-medium">
             {selectedDecidable.length} selected
           </span>
+          <span className="text-xs text-muted-foreground">
+            Each candidate is emailed the outcome. This cannot be undone.
+          </span>
           <div className="flex gap-2 ml-auto">
-            <Button size="sm" onClick={() => bulkDecide('selected')} disabled={working}>
-              <CheckSquare className="mr-2 h-4 w-4" />
-              Select all
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => bulkDecide('rejected')}
-              disabled={working}
-            >
-              <XSquare className="mr-2 h-4 w-4" />
-              Reject all
-            </Button>
+            <HoldButton size="sm" onConfirm={() => bulkDecide('selected')} disabled={working}>
+              <CheckSquare className="h-4 w-4" />
+              Hold to select all
+            </HoldButton>
+            <HoldButton size="sm" variant="outline" onConfirm={() => bulkDecide('rejected')} disabled={working}>
+              <XSquare className="h-4 w-4" />
+              Hold to reject all
+            </HoldButton>
           </div>
         </motion.div>
       )}

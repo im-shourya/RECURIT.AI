@@ -14,6 +14,7 @@ import {
 import { statusLabel } from '@/components/ui/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { LoadingScreen, StatusScreen } from '@/components/status-screen'
 import { Card, CardContent } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -62,14 +63,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
       .finally(() => setLoading(false))
   }, [token])
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 p-4">
-        <Spinner className="h-8 w-8 text-link" />
-        <p className="text-muted-foreground">Looking up your application…</p>
-      </div>
-    )
-  }
+  if (loading) return <LoadingScreen label="Looking up your application…" />
 
   if (error || !view) {
     return (
@@ -96,6 +90,8 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
   const current = stepIndex(view.status)
   const decided = view.decision !== null && DECIDED.has(view.decision ?? '')
   const selected = view.decision === 'selected'
+  // A decided application has passed every stage; stepIndex already returns STEPS.length for decided statuses.
+  const completed = decided ? STEPS.length : Math.min(current + 1, STEPS.length)
 
   return (
     <div className="min-h-screen bg-background">
@@ -157,63 +153,73 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
           </Card>
         )}
 
-        <Card className="border-border/50">
-          <CardContent className="p-6 space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="font-medium">Progress</h2>
-              <Badge variant="secondary" role="status" aria-live="polite">
-                {statusLabel(view.status)}
-              </Badge>
+        <section aria-labelledby="progress-title" className="solid-panel space-y-6 p-6">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Progress</p>
+            <h2 id="progress-title" className="mt-1.5 text-xl font-semibold tracking-tight">
+              {completed} of {STEPS.length} stages complete
+            </h2>
+          </div>
+
+          {/* Where things stand now, the tracker's headline */}
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{decided ? 'Outcome' : 'Up next'}</p>
+              <p className="mt-0.5 truncate font-medium">
+                {decided ? 'A decision has been made' : STEPS[current + 1]?.label ?? 'Waiting for a decision'}
+              </p>
             </div>
+            <span role="status" aria-live="polite" className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium">
+              <span aria-hidden className={cn('size-1.5 rounded-full', decided ? 'bg-foreground' : 'bg-link')} />
+              {statusLabel(view.status)}
+            </span>
+          </div>
 
-            <ol className="space-y-0">
-              {STEPS.map((step, index) => {
-                const done = index <= current
-                const active = index === current + 1 && !decided
+          <div
+            role="progressbar"
+            aria-label="Application progress"
+            aria-valuemin={0}
+            aria-valuemax={STEPS.length}
+            aria-valuenow={completed}
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-link transition-[width] duration-500 motion-reduce:transition-none"
+              style={{ width: `${(completed / STEPS.length) * 100}%` }}
+            />
+          </div>
 
-                return (
-                  <li key={step.key} className="flex gap-3">
-                    <div className="flex flex-col items-center">
-                      <span
-                        className={cn(
-                          'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs',
-                          done && 'border-emerald bg-emerald text-success-foreground',
-                          active && 'border-primary text-link',
-                          !done && !active && 'border-border text-muted-foreground',
-                        )}
-                      >
-                        {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
-                      </span>
-                      {index < STEPS.length - 1 && (
-                        <span
-                          className={cn(
-                            'w-px flex-1 min-h-[28px]',
-                            done ? 'bg-emerald' : 'bg-border',
-                          )}
-                        />
-                      )}
-                    </div>
-                    <div className="pb-6">
-                      <p
-                        className={cn(
-                          'text-sm',
-                          done || active ? 'font-medium' : 'text-muted-foreground',
-                        )}
-                      >
-                        {step.label}
-                      </p>
-                      {active && (
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Under review
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          </CardContent>
-        </Card>
+          <ol className="space-y-1">
+            {STEPS.map((step, index) => {
+              const done = index <= current
+              const active = index === current + 1 && !decided
+              return (
+                <li
+                  key={step.key}
+                  aria-current={active ? 'step' : undefined}
+                  className={cn('flex items-center gap-3 rounded-lg px-2 py-2.5', active && 'bg-muted/60')}
+                >
+                  <span
+                    className={cn(
+                      'flex size-5 shrink-0 items-center justify-center rounded-full border',
+                      done && 'border-foreground bg-foreground text-background',
+                      active && 'border-2 border-link',
+                      !done && !active && 'border-border',
+                    )}
+                  >
+                    {done && <Check className="size-3" aria-hidden />}
+                    {active && <span aria-hidden className="size-1.5 rounded-full bg-link" />}
+                  </span>
+                  <span className={cn('text-sm', done || active ? 'font-medium' : 'text-muted-foreground')}>
+                    {step.label}
+                    <span className="sr-only">{done ? ' (done)' : active ? ' (in progress)' : ' (not started)'}</span>
+                  </span>
+                  {active && <span className="ml-auto text-xs text-muted-foreground">Under review</span>}
+                </li>
+              )
+            })}
+          </ol>
+        </section>
 
         {/* The action the candidate can still take, if any. A GitHub drive
             takes the repository on the apply form, so it has nothing here. */}

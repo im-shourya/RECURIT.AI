@@ -26,7 +26,7 @@ export default function SubprocessorsPage() {
           These providers store or process personal data for RECRUIT.AI under their own data protection
           terms. Some process data outside India. We update this list before adding a new provider.
         </p>
-        <div className="not-prose overflow-x-auto">
+        <div className="solid-panel overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-foreground">

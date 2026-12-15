@@ -38,7 +38,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="2. What we collect, why, and how long we keep it">
-        <div className="not-prose overflow-x-auto">
+        <div className="solid-panel overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-foreground">
