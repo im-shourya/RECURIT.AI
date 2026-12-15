@@ -10,8 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Spinner } from '@/components/ui/spinner'
-import { Eye, EyeOff, Mail, Lock, Building2, User, ArrowRight, Check } from '@/components/icons'
-import { cn } from '@/lib/utils'
+import { PasswordChecklist, MIN_PASSWORD_LENGTH } from '@/components/ui/password-checklist'
+import { Eye, EyeOff, Mail, Lock, Building2, User, ArrowRight } from '@/components/icons'
 import { toast } from 'sonner'
 
 export default function RegisterPage() {
@@ -28,9 +28,7 @@ export default function RegisterPage() {
     confirmPassword: '',
     agreeTerms: false,
   })
-  // The backend's only rule is 8–128 characters; show that, nothing invented.
-  const passwordOk = formData.password.length >= 8
-  const passwordShort = formData.password.length > 0 && !passwordOk
+  const passwordShort = formData.password.length > 0 && formData.password.length < MIN_PASSWORD_LENGTH
   const passwordMismatch = formData.confirmPassword.length > 0 && formData.password !== formData.confirmPassword
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -189,10 +187,10 @@ export default function RegisterPage() {
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     className="pl-10 pr-10"
                     required
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     aria-invalid={passwordShort}
-                    aria-describedby="password-hint"
+                    aria-describedby="password-rules"
                   />
                   <button
                     type="button"
@@ -207,16 +205,6 @@ export default function RegisterPage() {
                     )}
                   </button>
                 </div>
-                <p
-                  id="password-hint"
-                  className={cn(
-                    'flex items-center gap-1.5 text-xs transition-colors',
-                    passwordShort ? 'text-destructive' : passwordOk ? 'text-success' : 'text-muted-foreground',
-                  )}
-                >
-                  {passwordOk && <Check className="h-3.5 w-3.5" aria-hidden />}
-                  At least 8 characters
-                </p>
               </div>
 
               <div className="space-y-2">
@@ -233,15 +221,12 @@ export default function RegisterPage() {
                     required
                     autoComplete="new-password"
                     aria-invalid={passwordMismatch}
-                    aria-describedby={passwordMismatch ? 'confirm-hint' : undefined}
+                    aria-describedby="password-rules"
                   />
                 </div>
-                {passwordMismatch && (
-                  <p id="confirm-hint" className="text-xs text-destructive">
-                    Passwords do not match.
-                  </p>
-                )}
               </div>
+
+              <PasswordChecklist id="password-rules" password={formData.password} confirm={formData.confirmPassword} />
 
               <div className="flex items-start gap-2">
                 <Checkbox

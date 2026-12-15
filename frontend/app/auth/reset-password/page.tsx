@@ -10,10 +10,10 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PasswordChecklist, MIN_PASSWORD_LENGTH } from '@/components/ui/password-checklist'
 import { errMsg } from '@/lib/utils'
 import { api } from '@/lib/api'
 
-const MIN_PASSWORD_LENGTH = 8
 
 function ResetPasswordForm() {
   const router = useRouter()
@@ -72,15 +72,9 @@ function ResetPasswordForm() {
           required
           disabled={loading}
           aria-invalid={tooShort}
-          aria-describedby="password-hint"
+          aria-describedby="password-rules"
           className="bg-muted/50"
         />
-        <p
-          id="password-hint"
-          className={`text-xs ${tooShort ? 'text-destructive' : 'text-muted-foreground'}`}
-        >
-          At least {MIN_PASSWORD_LENGTH} characters.
-        </p>
       </div>
 
       <div className="space-y-2">
@@ -94,15 +88,12 @@ function ResetPasswordForm() {
           required
           disabled={loading}
           aria-invalid={mismatch}
-          aria-describedby="confirm-hint"
+          aria-describedby="password-rules"
           className="bg-muted/50"
         />
-        {mismatch && (
-          <p id="confirm-hint" className="text-xs text-destructive">
-            Passwords do not match.
-          </p>
-        )}
       </div>
+
+      <PasswordChecklist id="password-rules" password={password} confirm={confirm} />
 
       <Button type="submit" className="w-full" disabled={!canSubmit}>
         {loading ? (
