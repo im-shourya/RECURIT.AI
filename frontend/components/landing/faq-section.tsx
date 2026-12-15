@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChevronDown } from '@/components/icons'
+import { ChevronDownIcon } from '@/components/icons'
 
 import { Reveal } from './motion'
 
@@ -46,7 +46,7 @@ export function FaqSection() {
               <details key={item.q} className="group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-left text-lg font-medium text-foreground transition-colors hover:text-link [&::-webkit-details-marker]:hidden">
                   {item.q}
-                  <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+                  <ChevronDownIcon className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
                 </summary>
                 <p className="pb-6 pr-10 text-base leading-relaxed text-muted-foreground">
                   {item.a}

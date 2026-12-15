@@ -37,6 +37,22 @@ def _fits_bcrypt(value: str) -> str:
 
 
 Password = Annotated[str, AfterValidator(_fits_bcrypt)]
+
+
+def _strong(value: str) -> str:
+    # Only for a password being chosen. Login keeps plain `Password` so older,
+    # weaker passwords can still sign in and be changed.
+    if not (
+        any(c.isupper() for c in value)
+        and any(c.islower() for c in value)
+        and any(c.isdigit() for c in value)
+        and any(not c.isalnum() for c in value)
+    ):
+        raise ValueError("Password needs an uppercase letter, a lowercase letter, a number and a symbol")
+    return value
+
+
+NewPassword = Annotated[str, AfterValidator(_fits_bcrypt), AfterValidator(_strong)]
 GITHUB_HOSTS = frozenset({"github.com", "www.github.com"})
 
 
@@ -78,7 +94,7 @@ class OrgRegisterRequest(BaseModel):
     email: AccountEmail
     # Same bounds as a password change or reset. Signup used to accept six
     # characters, which made the owner's password the weakest in the system.
-    password: Password = Field(..., min_length=8, max_length=128)
+    password: NewPassword = Field(..., min_length=8, max_length=128)
     description: str = Field("", max_length=LONG_TEXT)
     domain_tags: list[Tag] = Field([], max_length=MAX_TAGS)
     logo_url: str = ""
@@ -147,7 +163,7 @@ class VerifyEmailRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=16, max_length=256)
-    new_password: Password = Field(..., min_length=8, max_length=128)
+    new_password: NewPassword = Field(..., min_length=8, max_length=128)
 
 
 class AccountDeleteRequest(BaseModel):
@@ -188,7 +204,7 @@ class RecoveryCodesResponse(BaseModel):
 
 class PasswordChangeRequest(BaseModel):
     current_password: Password = Field(..., min_length=1)
-    new_password: Password = Field(..., min_length=8, max_length=128)
+    new_password: NewPassword = Field(..., min_length=8, max_length=128)
 
 
 class OrgProfileUpdate(BaseModel):

@@ -54,7 +54,7 @@ async def test_a_cookie_write_without_the_csrf_header_is_refused(browser, owner)
 
     response = browser.post(
         "/api/auth/change-password",
-        json={"current_password": "wrong-password", "new_password": "battery-staple"},
+        json={"current_password": "wrong-password", "new_password": "Battery-staple1!"},
     )
 
     assert response.status_code == 403
@@ -65,7 +65,7 @@ async def test_a_cookie_write_with_the_csrf_header_goes_through(browser, owner):
 
     response = browser.post(
         "/api/auth/change-password",
-        json={"current_password": "wrong-password", "new_password": "battery-staple"},
+        json={"current_password": "wrong-password", "new_password": "Battery-staple1!"},
         headers=CSRF,
     )
 
@@ -77,7 +77,7 @@ async def test_a_bearer_header_still_works_without_the_csrf_header(browser, owne
     """Non-browser clients attach the header deliberately; it cannot be forged cross-site."""
     response = browser.post(
         "/api/auth/change-password",
-        json={"current_password": "wrong-password", "new_password": "battery-staple"},
+        json={"current_password": "wrong-password", "new_password": "Battery-staple1!"},
         headers={"Authorization": f"Bearer {issue_token(owner)}"},
     )
     assert response.status_code == 400
@@ -129,7 +129,7 @@ async def test_register_waits_for_the_address_then_the_link_signs_in(browser, db
     monkeypatch.setattr(auth, "send_signup_confirmation_email", capture)
     response = browser.post(
         "/api/auth/register",
-        json={"name": "New Org", "email": "new@example.com", "password": "battery-staple"},
+        json={"name": "New Org", "email": "new@example.com", "password": "Battery-staple1!"},
     )
     assert response.status_code == 202
     assert NAME not in browser.cookies
@@ -182,7 +182,7 @@ async def test_remember_me_keeps_the_browser_signed_in_for_thirty_days(browser, 
     # A password change re-issues the cookie; it must keep the 30-day lifetime.
     changed = browser.post(
         "/api/auth/change-password",
-        json={"current_password": "correct-horse", "new_password": "battery-staple-9"},
+        json={"current_password": "correct-horse", "new_password": "Battery-staple-9!"},
         headers=CSRF,
     )
     assert changed.status_code == 204

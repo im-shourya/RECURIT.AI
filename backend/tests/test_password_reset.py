@@ -68,7 +68,7 @@ def test_reset_enforces_password_minimum_length():
     with pytest.raises(ValidationError):
         ResetPasswordRequest(token=plaintext, new_password="short")
 
-    assert ResetPasswordRequest(token=plaintext, new_password="longenough1")
+    assert ResetPasswordRequest(token=plaintext, new_password="Longenough1!")
 
 
 def test_passwords_past_bcrypts_72_bytes_are_a_validation_error():
@@ -76,8 +76,8 @@ def test_passwords_past_bcrypts_72_bytes_are_a_validation_error():
     plaintext, _ = generate_reset_token()
     # 40 characters, but 80 bytes once encoded: under the length cap, over bcrypt's.
     with pytest.raises(ValidationError, match="72 bytes"):
-        ResetPasswordRequest(token=plaintext, new_password="é" * 40)
-    assert ResetPasswordRequest(token=plaintext, new_password="é" * 36)
+        ResetPasswordRequest(token=plaintext, new_password="é" * 38 + "A1!")
+    assert ResetPasswordRequest(token=plaintext, new_password="é" * 34 + "A1!")
 
 
 def test_an_overlong_password_at_sign_in_is_refused_cleanly(db):
@@ -90,7 +90,7 @@ def test_an_overlong_password_at_sign_in_is_refused_cleanly(db):
 def test_reset_rejects_an_implausibly_short_token():
     """Blocks trivially short guesses before they ever reach a DB lookup."""
     with pytest.raises(ValidationError):
-        ResetPasswordRequest(token="abc", new_password="longenough1")
+        ResetPasswordRequest(token="abc", new_password="Longenough1!")
 
 
 # ──────────────────────────────────────────────
@@ -146,7 +146,7 @@ async def test_reset_with_unknown_token_is_rejected(db):
     plaintext, _ = generate_reset_token()
     response = client.post(
         "/api/auth/reset-password",
-        json={"token": plaintext, "new_password": "a-new-password"},
+        json={"token": plaintext, "new_password": "A-new-password1"},
     )
     assert response.status_code == 400
     # The same wording is used for unknown, expired and already-used tokens so
@@ -172,20 +172,20 @@ async def test_reset_sets_the_password_and_burns_the_token(owner):
 
     first = client.post(
         "/api/auth/reset-password",
-        json={"token": plaintext, "new_password": "brand-new-password"},
+        json={"token": plaintext, "new_password": "Brand-new-password1"},
     )
     assert first.status_code == 204
 
     updated = await User.get(owner.id)
-    assert verify_password("brand-new-password", updated.password_hash)
+    assert verify_password("Brand-new-password1", updated.password_hash)
 
     replay = client.post(
         "/api/auth/reset-password",
-        json={"token": plaintext, "new_password": "attacker-password"},
+        json={"token": plaintext, "new_password": "Attacker-password1"},
     )
     assert replay.status_code == 400
     still = await User.get(owner.id)
-    assert verify_password("brand-new-password", still.password_hash)
+    assert verify_password("Brand-new-password1", still.password_hash)
 
 
 async def test_expired_token_is_rejected(owner):
@@ -202,7 +202,7 @@ async def test_expired_token_is_rejected(owner):
 
     response = client.post(
         "/api/auth/reset-password",
-        json={"token": plaintext, "new_password": "a-new-password"},
+        json={"token": plaintext, "new_password": "A-new-password1"},
     )
     assert response.status_code == 400
 
@@ -211,3 +211,9 @@ def test_routes_are_registered():
     paths = app.openapi()["paths"]
     assert "/api/auth/forgot-password" in paths
     assert "/api/auth/reset-password" in paths
+
+
+@pytest.mark.parametrize("weak", ["alllowercase1!", "ALLUPPERCASE1!", "NoNumbers!!", "NoSymbol123A"])
+def test_a_new_password_needs_all_four_character_kinds(weak):
+    with pytest.raises(ValidationError):
+        ResetPasswordRequest(token="t" * 20, new_password=weak)

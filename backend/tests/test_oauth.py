@@ -349,7 +349,7 @@ async def test_a_reset_link_proves_the_address_and_ends_the_squatters_sessions(d
     ).insert()
     reset = _client().post(
         "/api/auth/reset-password",
-        json={"token": plaintext, "new_password": "the-real-owner"},
+        json={"token": plaintext, "new_password": "The-real-owner1"},
     )
     assert reset.status_code == 204
 
