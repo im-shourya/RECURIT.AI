@@ -1,13 +1,16 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, useMemo, use } from 'react'
+import { useState, useEffect, useRef, useCallback, use } from 'react'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { LoadingScreen, StatusIcon, StatusScreen } from '@/components/status-screen'
 import { Badge } from '@/components/ui/badge'
-import { Spinner } from '@/components/ui/spinner'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogClose,
@@ -17,31 +20,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   AlertCircle,
-  ArrowUp,
   CheckCircle,
-  Circle,
+  Check,
   Clock,
   Mic,
   MicOff,
   Monitor,
   MonitorUp,
+  PhoneOff,
   Send,
-  Settings,
   ShieldCheck,
   Video,
   Volume2,
-  XCircle,
+  X,
+  SearchX,
+  Settings,
 } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { api, type InterviewAnswerResponse, type InterviewPhase } from '@/lib/api'
 import { AiOrb, type OrbState } from '@/components/interview/ai-orb'
-import { GrainLayer, type GrainLayerHandle } from '@/components/interview/grain-layer'
-import { IntroMorph } from '@/components/interview/intro-morph'
-import { GlyphFloor } from '@/components/interview/glyph-floor'
 import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer'
 import { useSnapshots } from './useSnapshots'
 
@@ -54,10 +53,6 @@ const ROUNDS: Record<string, { name: string; badge: string }> = {
 // After the last question: replies are noted for the hiring team, not answers.
 const CLOSING_PHASES = new Set<InterviewPhase>(['wrap_up', 'more', 'confirm_end'])
 // Mirrors the server's line, which is what gets spoken.
-// A spoken answer waits this long as "Sending…" before it goes, in case the candidate carries on.
-const ANSWER_GRACE_MS = 2200
-// Printing pace of an interviewer message when there is no voice to follow.
-const WORDS_PER_SECOND = 3.2
 const OUT_OF_TIME = "We're out of time. Thank you for your answers."
 
 type Stage =
@@ -74,23 +69,45 @@ function hasExtraScreen(): boolean | null {
 const formatTime = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`
 
-function CheckRow({ ok, label, hint }: { ok: boolean | null; label: string; hint?: string }) {
+/** One numbered setup step: its state, what to do if it failed, and the button that fixes it. */
+function CheckRow({
+  step,
+  ok,
+  label,
+  hint,
+  action,
+}: {
+  step: number
+  ok: boolean | null
+  label: string
+  hint?: string
+  action?: React.ReactNode
+}) {
   return (
-    <li className="flex items-start gap-3 py-2">
-      {ok === true ? (
-        <CheckCircle className="h-5 w-5 text-success shrink-0" aria-hidden />
-      ) : ok === false ? (
-        <XCircle className="h-5 w-5 text-rose shrink-0" aria-hidden />
-      ) : (
-        <Circle className="h-5 w-5 text-muted-foreground shrink-0" aria-hidden />
-      )}
-      <div>
+    <li className="flex items-start gap-3 py-3.5">
+      <span
+        className={cn(
+          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums',
+          ok === true
+            ? 'border-success bg-success text-success-foreground'
+            : ok === false
+              ? 'border-destructive text-destructive'
+              : 'border-border text-muted-foreground',
+        )}
+        aria-hidden
+      >
+        {ok === true ? <Check className="h-3.5 w-3.5" /> : ok === false ? <X className="h-3.5 w-3.5" /> : step}
+      </span>
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">
           {label}
-          <span className="sr-only">: {ok === true ? 'passed' : ok === false ? 'failed' : 'pending'}</span>
+          <span className="sr-only">: {ok === true ? 'done' : ok === false ? 'needs attention' : 'not done yet'}</span>
         </p>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {hint && (
+          <p className={cn('mt-0.5 text-xs', ok === false ? 'text-destructive' : 'text-muted-foreground')}>{hint}</p>
+        )}
       </div>
+      {action && <div className="shrink-0">{action}</div>}
     </li>
   )
 }
@@ -108,11 +125,16 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
   // Device checks
   const [camOk, setCamOk] = useState<boolean | null>(null)
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
+  const [inUse, setInUse] = useState<{ video?: string; audio?: string }>({})
+  const meterCtx = useRef<AudioContext | null>(null)
   const [screenOk, setScreenOk] = useState<boolean | null>(null)
   const [singleScreen, setSingleScreen] = useState<boolean | null>(null)
   // Only shown after the link check, so the server render never reads it.
   const [voiceSupported] = useState(() => audioType() !== null)
   const [voiceOff, setVoiceOff] = useState(false)
+  // The candidate's own pause, unlike voiceOff, which means voice failed.
+  const [muted, setMuted] = useState(false)
 
   // Interview
   const [messages, setMessages] = useState<Message[]>([])
@@ -120,6 +142,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const [phase, setPhase] = useState<InterviewPhase>('greeting')
   // confirm_end with the closing turns used up: only ending is left.
   const [endOnly, setEndOnly] = useState(false)
+  // A coding problem: typed only, because a pause in speech would send half a solution.
+  const [coding, setCoding] = useState(false)
   const [questionNo, setQuestionNo] = useState(1)
   const [totalQuestions, setTotalQuestions] = useState(0)
   const [draft, setDraft] = useState('')
@@ -135,15 +159,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   // Levels the orb reads every frame: the candidate's mic, and the interviewer's voice.
   const micLevel = useRef(0)
   const chatEnd = useRef<HTMLLIElement>(null)
-  const grains = useRef<GrainLayerHandle>(null)
-  const [muted, setMuted] = useState(false)
-  const mutedRef = useRef(false)
-  const graceTimer = useRef<number>(undefined)
-  const [pending, setPending] = useState(false)
-  const [introDone, setIntroDone] = useState(false)
-  const meterCtx = useRef<AudioContext | null>(null)
-  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
-  const [inUse, setInUse] = useState<{ video?: string; audio?: string }>({})
   const aiAudio = useRef<{ ctx: AudioContext; analyser: AnalyserNode; data: Uint8Array; wired: WeakSet<HTMLAudioElement> } | null>(null)
   const camStream = useRef<MediaStream | null>(null)
   const screenStream = useRef<MediaStream | null>(null)
@@ -157,6 +172,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const timeRemainingRef = useRef(30 * 60)
   const phaseRef = useRef<InterviewPhase>('greeting')
   const endOnlyRef = useRef(false)
+  const codingRef = useRef(false)
   useEffect(() => {
     stageRef.current = stage
     draftRef.current = draft
@@ -168,16 +184,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     token,
     stream: camStream,
     speakingRef,
-    canListen: () => stageRef.current === 'interview' && !voiceOff && !sendingRef.current && !mutedRef.current,
+    canListen: () => stageRef.current === 'interview' && !voiceOff && !muted && !sendingRef.current && !codingRef.current,
     onText: (text) => {
+      if (codingRef.current) return // speech that was still being written down
       if (phaseRef.current === 'confirm_end') return decide(text)
       draftRef.current = `${draftRef.current} ${text}`.trim()
       setDraft(draftRef.current)
-      // Shown as the outgoing message first; sent after a short grace, so a
-      // candidate who carries on ("no, what I mean is…") adds to the same answer.
-      setPending(true)
-      window.clearTimeout(graceTimer.current)
-      graceTimer.current = window.setTimeout(() => submit(), ANSWER_GRACE_MS)
+      submit()
     },
     onUnavailable: () => {
       setVoiceOff(true)
@@ -224,7 +237,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       aiAudio.current?.ctx.close().catch(() => undefined)
       camStream.current?.getTracks().forEach((t) => t.stop())
       screenStream.current?.getTracks().forEach((t) => t.stop())
-      meterCtx.current?.close().catch(() => undefined)
     }
   }, [])
 
@@ -232,7 +244,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const startCamera = useCallback(async (constraints: MediaStreamConstraints = { video: true, audio: true }) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
-      stream.getAudioTracks().forEach((t) => (t.enabled = !mutedRef.current)) // a switch keeps the mute
       camStream.current = stream
       setInUse({
         video: stream.getVideoTracks()[0]?.getSettings().deviceId,
@@ -281,23 +292,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     }
   }, [flag, onLevel])
 
-  // Mute is the candidate's choice: answers can still be typed. Logged for the
-  // hiring team like any other device change, never an automatic fail.
-  const toggleMute = useCallback(() => {
-    const next = !mutedRef.current
-    mutedRef.current = next
-    setMuted(next)
-    camStream.current?.getAudioTracks().forEach((t) => (t.enabled = !next))
-    if (next) flag('mic_off', 'muted by the candidate')
-  }, [flag])
-
   // Swap the camera or microphone, keeping the other one.
   const switchDevice = useCallback(
     async (kind: 'videoinput' | 'audioinput', deviceId: string) => {
       const old = camStream.current
-      const inUse = (k: string) => old?.getTracks().find((t) => t.kind === k)?.getSettings().deviceId
-      const video = kind === 'videoinput' ? deviceId : inUse('video')
-      const audio = kind === 'audioinput' ? deviceId : inUse('audio')
+      const current = (k: string) => old?.getTracks().find((t) => t.kind === k)?.getSettings().deviceId
+      const video = kind === 'videoinput' ? deviceId : current('video')
+      const audio = kind === 'audioinput' ? deviceId : current('audio')
       // Ended on purpose: not a "camera off" integrity event.
       old?.getTracks().forEach((t) => {
         t.onended = null
@@ -437,8 +438,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       // The server speaks whichever line is current, so the text cannot drift.
       // The text appears when the voice starts, not seconds before it.
       const blob = await api.getQuestionAudio(token).catch(() => null)
-      playAudio(blob ? new Audio(URL.createObjectURL(blob)) : null)
       setMessages((m) => [...m, { role: 'ai', text, phase }])
+      playAudio(blob ? new Audio(URL.createObjectURL(blob)) : null)
     },
     [token, playAudio],
   )
@@ -455,24 +456,13 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     return Math.min(1, micLevel.current / 40)
   }, [])
 
-  // The interviewer's voice as a waveform, for the glyph floor.
-  const aiWave = useCallback((): Uint8Array | null => {
-    const a = aiAudio.current
-    if (!speakingRef.current || !a) return null
-    a.analyser.getByteTimeDomainData(a.data as Uint8Array<ArrayBuffer>)
-    return a.data
-  }, [])
-
-  // How far through its line the voice is (0..1), so the words print as it speaks; null = no voice.
-  const speechProgress = useCallback((): number | null => {
-    const a = questionAudio.current
-    if (!a) return null
-    if (a.ended) return 1
-    return speakingRef.current && Number.isFinite(a.duration) && a.duration > 0 ? a.currentTime / a.duration : null
-  }, [])
-
   // Replays the cached clip: no second voice call.
   const replay = () => playAudio(questionAudio.current)
+  // Pausing drops a half-heard answer instead of sending it.
+  const toggleMute = () => {
+    if (!muted) stopSegment()
+    setMuted(!muted)
+  }
 
   // ── End ──
   const endInterview = useCallback(async () => {
@@ -506,16 +496,10 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     setStage('complete')
   }, [token, stopSegment])
 
-  // Speaking again during the grace holds the send; the next words join this answer.
-  useEffect(() => {
-    if (pending && listening === 'hearing') window.clearTimeout(graceTimer.current)
-  }, [pending, listening])
-  useEffect(() => () => window.clearTimeout(graceTimer.current), [])
-
   // Keep the newest message in view.
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [messages.length, listening, sending])
+  }, [messages.length, listening])
 
   // At zero the interviewer says so, then the interview ends.
   const timeUp = useCallback(async () => {
@@ -547,17 +531,18 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       endOnlyRef.current = res.phase === 'confirm_end' && res.is_last
       setPhase(res.phase)
       setEndOnly(endOnlyRef.current)
+      codingRef.current = res.kind === 'coding'
+      setCoding(codingRef.current)
+      if (codingRef.current) stopSegment()
       if (res.round_name in ROUNDS) setRound(res.round_name)
       if (res.phase === 'question') setQuestionNo((n) => n + 1)
       await say(res.next_question, res.phase)
     },
-    [say],
+    [say, stopSegment],
   )
 
   // ── Send one answer. Only the final text goes to the server. ──
   const submit = useCallback(async () => {
-    window.clearTimeout(graceTimer.current)
-    setPending(false)
     const answer = draftRef.current.trim()
     if (!answer || sendingRef.current || speakingRef.current || phaseRef.current === 'confirm_end') return
     sendingRef.current = true
@@ -653,28 +638,24 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     </div>
   )
 
-  if (stage === 'checking') return shell(<Spinner className="h-8 w-8 text-link" />)
+  if (stage === 'checking') return <LoadingScreen label="Checking your interview link…" />
 
   if (stage === 'unavailable')
-    return shell(
-      <Card className="w-full max-w-md border-border/50">
-        <CardContent className="p-8 text-center">
-          <AlertCircle className="h-10 w-10 text-rose mx-auto mb-4" aria-hidden />
-          <h1 className="text-xl font-semibold mb-2">This interview link cannot be used</h1>
-          <p className="text-muted-foreground text-sm">
-            {(linkError || 'The link is invalid').replace(/\.?$/, '.')} If you think this is a mistake,
-            reply to the email that sent you the link.
-          </p>
-        </CardContent>
-      </Card>,
+    return (
+      <StatusScreen icon={SearchX} title="This interview link can't be used">
+        <p>
+          {(linkError || 'The link is invalid').replace(/\.?$/, '.')} If you think this is a mistake, reply to the
+          email that sent you the link.
+        </p>
+      </StatusScreen>
     )
 
   if (stage === 'briefing') {
     const allConsented = consent.media && consent.screen && consent.ai
     const minutes = Math.round(totalTime / 60)
     const how: Array<[React.ReactNode, string]> = [
-      [<Volume2 key="i" className="h-4 w-4" aria-hidden />, 'About ten questions on you, your project and the role, read aloud and shown on screen.'],
-      [<Send key="i" className="h-4 w-4" aria-hidden />, `Answer by speaking; a ${SILENCE_MS / 1000}-second pause sends it. Or type and press Enter.`],
+      [<Volume2 key="i" className="h-4 w-4" aria-hidden />, 'Questions on you, your project and the role, read aloud and shown on screen. How many depends on your answers. Software roles include a coding problem.'],
+      [<Send key="i" className="h-4 w-4" aria-hidden />, `Answer by speaking; a ${SILENCE_MS / 1000}-second pause sends it. Or type and press Ctrl+Enter.`],
       [<Clock key="i" className="h-4 w-4" aria-hidden />, `Up to ${minutes} minutes. Take your time; you can replay any question.`],
       [<CheckCircle key="i" className="h-4 w-4" aria-hidden />, 'At the end you can ask questions; the interview ends when you say so.'],
     ]
@@ -693,7 +674,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     return shell(
       <div className="w-full max-w-5xl">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">Before you begin{driveName ? `: ${driveName}` : ''}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Before you begin{driveName ? `: ${driveName}` : ''}</h1>
           <p className="text-muted-foreground text-sm mt-1">A one-minute read. Then a quick device check.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-[1.1fr_1fr] md:items-start">
@@ -719,8 +700,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 AI scores your answers as advice; a person makes every decision. We never detect emotions or lies or
                 identify faces or voices. We count faces and check for phones in camera photos. Your voice is turned into text and not kept.
                 Photos and screenshots are seen only by the hiring team and deleted 60 days after the interview. Reply
-                to your invitation email to ask for access, deletion, or another way to interview without a camera;
-                asking never counts against you.
+                to your invitation email to ask for access or deletion; asking never counts against you.
               </p>
               <div className="space-y-3">
                 {(
@@ -757,75 +737,106 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   if (stage === 'devices') {
     const ready = camOk === true && screenOk === true && singleScreen !== false
     return shell(
-      <Card className="w-full max-w-3xl border-border/50">
-        <CardContent className="p-8 grid gap-8 md:grid-cols-2">
+      <Card className="w-full max-w-4xl border-border/50">
+        <CardContent className="grid gap-8 p-6 sm:p-8 md:grid-cols-[1.1fr_1fr]">
           <div className="space-y-3">
-            <div className="aspect-video rounded-lg bg-muted overflow-hidden">
+            <div className="relative aspect-video overflow-hidden rounded-xl bg-muted">
               <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
+              <span
+                className={cn(
+                  'absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white backdrop-blur',
+                )}
+              >
+                <span className={cn('h-1.5 w-1.5 rounded-full', camOk ? 'bg-success' : 'bg-white/50')} aria-hidden />
+                {camOk ? 'Camera on' : camOk === false ? 'Camera blocked' : 'Starting camera…'}
+              </span>
             </div>
-            <div>
-              <p className="text-xs text-muted-foreground mb-1">Microphone level: say something</p>
+            <div className="rounded-xl border border-border px-4 py-3">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Mic className="h-3.5 w-3.5" aria-hidden /> Microphone
+                </span>
+                <span className="text-muted-foreground">Say something: the bar should move</span>
+              </div>
               <div
                 role="meter"
                 aria-label="Microphone level"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={0}
-                className="h-2 rounded-full bg-muted overflow-hidden"
+                className="h-2 overflow-hidden rounded-full bg-muted"
               >
                 <div ref={meterRef} className="h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
               </div>
             </div>
-            <DevicePicker devices={devices} inUse={inUse} onPick={switchDevice} />
           </div>
-          <div className="space-y-4">
-            <h1 className="text-xl font-semibold">Device check</h1>
-            <ul aria-live="polite">
+
+          <div className="flex flex-col">
+            <h1 className="text-xl font-semibold tracking-tight">Check your setup</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Three quick steps before the interview starts.</p>
+            <ol aria-live="polite" className="mt-4 divide-y divide-border">
               <CheckRow
+                step={1}
                 ok={camOk}
                 label="Camera and microphone"
-                hint={camOk === false ? 'Allow camera and microphone in the address bar, then press Retry.' : undefined}
+                hint={
+                  camOk === false
+                    ? 'Blocked. Click the camera icon in the address bar, choose Allow, then Retry.'
+                    : 'Your browser asks once; choose Allow.'
+                }
+                action={
+                  camOk === false && (
+                    <Button variant="outline" size="sm" onClick={() => startCamera()}>
+                      <Video className="h-4 w-4" aria-hidden /> Retry
+                    </Button>
+                  )
+                }
               />
               <CheckRow
+                step={2}
                 ok={singleScreen}
                 label="One screen connected"
                 hint={
                   singleScreen === false
-                    ? 'Disconnect the extra screen, then press Recheck.'
+                    ? 'Disconnect the extra screen, then Recheck.'
                     : singleScreen === null
                       ? 'Your browser cannot check this. Use one screen only.'
-                      : undefined
+                      : 'Only this screen is connected.'
+                }
+                action={
+                  singleScreen === false && (
+                    <Button variant="outline" size="sm" onClick={() => setSingleScreen(!hasExtraScreen())}>
+                      <Monitor className="h-4 w-4" aria-hidden /> Recheck
+                    </Button>
+                  )
                 }
               />
               <CheckRow
+                step={3}
                 ok={screenOk}
-                label="Entire screen shared"
-                hint={screenOk === false ? 'Choose "Entire screen" in the share dialog.' : undefined}
+                label="Share your entire screen"
+                hint={
+                  screenOk === false
+                    ? 'Choose "Entire screen" in the share dialog, not a window or tab.'
+                    : screenOk
+                      ? 'Sharing your screen.'
+                      : 'Your browser will ask which screen to share.'
+                }
+                action={
+                  screenOk !== true && (
+                    <Button variant={screenOk === false ? 'outline' : 'default'} size="sm" onClick={shareScreen}>
+                      <MonitorUp className="h-4 w-4" aria-hidden /> Share
+                    </Button>
+                  )
+                }
               />
-              <CheckRow
-                ok={voiceSupported}
-                label="Voice answers"
-                hint={voiceSupported ? undefined : 'Not supported in this browser: you will type answers. Chrome or Edge support voice.'}
-              />
-            </ul>
-            <div className="flex flex-wrap gap-2">
-              {camOk === false && (
-                <Button variant="outline" onClick={() => startCamera()}>
-                  <Video className="h-4 w-4 mr-2" aria-hidden /> Retry camera
-                </Button>
-              )}
-              {singleScreen === false && (
-                <Button variant="outline" onClick={() => setSingleScreen(!hasExtraScreen())}>
-                  <Monitor className="h-4 w-4 mr-2" aria-hidden /> Recheck screens
-                </Button>
-              )}
-              {screenOk !== true && (
-                <Button variant="outline" onClick={shareScreen}>
-                  <MonitorUp className="h-4 w-4 mr-2" aria-hidden /> Share entire screen
-                </Button>
-              )}
-            </div>
-            <Button className="w-full" size="lg" disabled={!ready || starting} onClick={startInterview}>
+            </ol>
+            {!voiceSupported && (
+              <p className="mt-3 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                Voice answers do not work in this browser, so you will type your answers. Chrome and Edge support voice.
+              </p>
+            )}
+            <Button className="mt-auto w-full" size="lg" disabled={!ready} loading={starting} onClick={startInterview}>
               {starting ? 'Preparing your questions…' : 'Start interview'}
             </Button>
           </div>
@@ -835,40 +846,33 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   }
 
   if (stage === 'processing')
-    return shell(
-      <div className="text-center space-y-3" role="status">
-        <Spinner className="h-8 w-8 text-link mx-auto" />
-        <p className="text-sm text-muted-foreground">Saving your interview. Please keep this page open.</p>
-      </div>,
-    )
+    return <LoadingScreen label="Saving your interview. Please keep this page open." />
 
   if (stage === 'failed')
-    return shell(
-      <Card className="w-full max-w-md border-border/50">
-        <CardContent className="p-8 text-center">
-          <AlertCircle className="h-10 w-10 text-rose mx-auto mb-4" aria-hidden />
-          <h1 className="text-xl font-semibold mb-2">Your interview has not been saved yet</h1>
-          <p className="text-muted-foreground text-sm mb-6">
-            {endError} Your answers are stored as you give them. Check your connection and try again; please do not
-            close this page.
-          </p>
-          <Button onClick={endInterview}>Try again</Button>
-        </CardContent>
-      </Card>,
+    return (
+      <StatusScreen
+        icon={AlertCircle}
+        tone="error"
+        title="Your interview has not been saved yet"
+        actions={<Button onClick={endInterview}>Try again</Button>}
+      >
+        <p>
+          {endError} Your answers are stored as you give them. Check your connection and try again; please do not
+          close this page.
+        </p>
+      </StatusScreen>
     )
 
   if (stage === 'complete')
-    return shell(
-      <Card className="w-full max-w-lg border-border/50">
-        <CardContent className="p-8 text-center space-y-3">
-          <CheckCircle className="h-12 w-12 text-success mx-auto" aria-hidden />
-          <h1 className="text-2xl font-semibold">Interview complete</h1>
-          <p className="text-muted-foreground text-sm">
-            Thank you. The hiring team will review your interview and contact you by email.
-          </p>
-          <p className="text-xs text-muted-foreground">You can close this page now.</p>
-        </CardContent>
-      </Card>,
+    return (
+      <StatusScreen icon={Check} tone="success" title="Interview complete">
+        <p>
+          You answered{' '}
+          {messages.filter((m) => m.role === 'user' && !(m.phase && CLOSING_PHASES.has(m.phase))).length} questions in{' '}
+          {formatTime(totalTime - timeRemaining)}. The hiring team will review your interview and contact you by email.
+        </p>
+        <p className="text-xs">You can close this page now.</p>
+      </StatusScreen>
     )
 
   // ── Interview room ──
@@ -879,41 +883,46 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       : voiceSupported && !voiceOff && !muted
         ? 'listening'
         : 'idle'
-  const status =
-    orbState === 'speaking'
-      ? 'Speaking'
-      : orbState === 'thinking'
-        ? 'Thinking'
-        : phase === 'confirm_end'
-          ? 'Waiting for your decision'
-          : orbState === 'listening'
-            ? 'Listening'
-            : 'Type your answer'
-  const lastAi = messages.findLastIndex((m) => m.role === 'ai')
-  // The room comes in once the opening ball has landed.
-  const enter = introDone ? 'animate-in fade-in duration-500 [animation-fill-mode:both] motion-reduce:animate-none' : 'opacity-0'
-
+  const roundInfo = ROUNDS[round] ?? ROUNDS.intro
+  const lastQuestion = messages.findLast((m) => m.role === 'ai')
   return (
-    <div id="main-content" className="relative isolate flex min-h-screen flex-col overflow-hidden bg-background lg:h-screen">
-      {/* A dune of glyphs along the bottom that heaves with the voice. Decorative. */}
-      <GrainLayer ref={grains} />
-      {!introDone && <IntroMorph target={chatEnd as React.RefObject<HTMLElement | null>} onDone={() => setIntroDone(true)} />}
-      <GlyphFloor speaking={aiSpeaking} getLevel={orbLevel} getWave={aiWave} className="absolute inset-x-0 bottom-0 -z-10 h-[24vh] w-full opacity-80" />
+    <div id="main-content" className="min-h-screen lg:h-screen bg-background flex flex-col">
+      <header className="liquid-glass-bar sticky top-0 z-10 flex items-center gap-3 border-b px-4 py-3">
+        <span className="hidden text-sm font-semibold tracking-tight lg:inline">
+          RECRUIT<span className="text-link">.AI</span>
+        </span>
+        {driveName && (
+          <span className="hidden max-w-[16rem] truncate border-l border-border pl-3 text-sm text-muted-foreground lg:inline">{driveName}</span>
+        )}
+        <Badge variant="secondary" className={cn('lg:ml-3', roundInfo.badge)}>{roundInfo.name}</Badge>
 
-      {/* Entrance: the orb assembles first, then this bar drops in. */}
-      <header className={`${enter} slide-in-from-top-6 [animation-delay:450ms] flex items-center gap-3 px-5 py-4 lg:px-10 lg:py-5`}>
-        <p className="min-w-0 truncate text-sm">
-          <span className="font-semibold tracking-tight">RECRUIT<span className="text-link">.AI</span></span>
-          {driveName && (
-            <>
-              <span className="mx-2 text-muted-foreground" aria-hidden>·</span>
-              <span className="text-muted-foreground">{driveName}</span>
-            </>
-          )}
-        </p>
+        {/* Question progress: one segment per question */}
+        {!CLOSING_PHASES.has(phase) && (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="whitespace-nowrap text-sm text-muted-foreground">
+              <span className="hidden sm:inline">Question </span>
+              <span className="font-mono tabular-nums text-foreground">{Math.min(questionNo, totalQuestions || questionNo)}</span>
+              {totalQuestions ? <> of <span className="font-mono tabular-nums">{totalQuestions}</span></> : null}
+            </span>
+            {totalQuestions > 0 && (
+              <span className="hidden gap-1 md:flex" aria-hidden>
+                {Array.from({ length: totalQuestions }, (_, i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      'h-1 w-5 rounded-full transition-colors duration-300',
+                      i < questionNo - 1 ? 'bg-primary' : i === questionNo - 1 ? 'bg-foreground' : 'bg-muted',
+                    )}
+                  />
+                ))}
+              </span>
+            )}
+          </div>
+        )}
+
         <span
           className={cn(
-            'ml-auto flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-mono tabular-nums transition-colors duration-300',
+            'ml-auto flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-mono tabular-nums transition-colors duration-300',
             timeRemaining <= 30
               ? 'bg-destructive-subtle border-destructive/30'
               : timeRemaining <= 60
@@ -924,102 +933,93 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         >
           <Clock className="h-3.5 w-3.5" aria-hidden /> {formatTime(timeRemaining)}
         </span>
-        {/* An in-page dialog: a native confirm() blurs the window, which the
-            integrity checks would log against the candidate. */}
-        <Button
-          variant="outline"
-          className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => setConfirmingEnd(true)}
-        >
-          <span className="sm:hidden">End</span>
-          <span className="hidden sm:inline">End interview</span>
-        </Button>
       </header>
       <p className="sr-only" aria-live="polite">
         {timeRemaining === 60 ? 'One minute remaining' : timeRemaining === 30 ? '30 seconds remaining' : ''}
       </p>
 
-      <main className="grid min-h-0 flex-1 gap-6 px-5 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10 lg:px-10 lg:pb-24">
-        {/* The interviewer: the orb on top, the conversation as a chat, your answer box */}
-        <section aria-label="Interviewer" className="order-2 flex min-h-[60vh] flex-col gap-3 lg:order-1 lg:min-h-0">
-          <div className={`${enter} slide-in-from-bottom-2 [animation-delay:800ms] min-h-0 flex-1 overflow-y-auto`}>
-            {/* Short conversations sit at the bottom, next to the answer box */}
-            <ol className="flex min-h-full flex-col justify-end gap-2.5 py-2 text-sm" aria-label="Conversation" aria-live="polite">
-              {messages.map((m, i) => (
-                <li key={i} className={cn('flex items-start gap-2.5 animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
-                  {/* The interviewer's picture: the live orb on its newest message (one GPU canvas),
-                      the same space on older ones so the bubbles line up. */}
-                  {m.role === 'ai' &&
-                    (i === lastAi ? (
-                      <AiOrb state={orbState} getLevel={orbLevel} className="aspect-square w-9 shrink-0" />
-                    ) : (
-                      <span className="w-9 shrink-0" aria-hidden />
-                    ))}
-                  <div
-                    className={cn(
-                      'max-w-[85%] rounded-2xl px-3.5 py-2 leading-relaxed',
-                      m.role === 'ai' ? 'ai-unfold rounded-tl-md border border-border bg-card/90 backdrop-blur' : 'rounded-tr-md bg-primary text-primary-foreground',
-                    )}
-                  >
-                    {m.role === 'ai' && m.phase === 'follow_up' && (
-                      <span className="mb-0.5 block text-2xs font-semibold text-muted-foreground">Follow-up</span>
-                    )}
-                    {m.role === 'ai' ? (
-                      <Words text={m.text} live={i === lastAi} hold={!introDone} getProgress={speechProgress} grains={grains} />
-                    ) : (
-                      m.text
-                    )}
-                    {i === lastAi && (
-                      <button
-                        type="button"
-                        onClick={replay}
-                        className="mt-1 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        <Volume2 className={cn('h-3.5 w-3.5', aiSpeaking && 'text-link')} aria-hidden /> Replay
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-              {/* What is happening right now, as the next bubble */}
-              {pending && draft.trim() && (
-                <li className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-primary/75 px-3.5 py-2 leading-relaxed text-primary-foreground">
-                    {draft}
-                    <span className="mt-0.5 block text-2xs opacity-80">
-                      {listening === 'hearing' ? 'Still listening…' : 'Sending… keep talking to add more'}
-                    </span>
-                  </div>
-                </li>
+      <main className="flex-1 grid gap-4 p-4 min-h-0 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Stage: the interviewer, the question it is asking, and your answer */}
+        <section aria-label="Interviewer" className="flex min-h-[80vh] flex-col items-center overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--highlight)] lg:min-h-0">
+          <div className="flex w-full flex-1 min-h-0 flex-col items-center justify-center px-6 pt-6">
+            <AiOrb state={orbState} getLevel={orbLevel} className={cn('aspect-square', coding ? 'w-[min(8rem,30vw,14vh)]' : 'w-[min(24rem,78vw,44vh)]')} />
+            <p className="flex items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-1 text-xs text-muted-foreground" aria-live="polite">
+              {orbState === 'thinking' ? (
+                <Dots />
+              ) : (
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    orbState === 'listening' ? 'bg-success animate-pulse motion-reduce:animate-none' : orbState === 'speaking' ? 'bg-foreground' : 'bg-muted-foreground',
+                  )}
+                />
               )}
-              {listening === 'hearing' && !pending && (
-                <li className="flex justify-end">
-                  <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
-                    <span className="size-1.5 rounded-full bg-success animate-pulse motion-reduce:animate-none" aria-hidden /> Listening…
-                  </span>
-                </li>
+              {orbState === 'speaking'
+                ? 'Interviewer is speaking'
+                : orbState === 'thinking'
+                  ? 'Thinking…'
+                  : phase === 'confirm_end'
+                    ? 'Waiting for your decision'
+                    : orbState === 'listening'
+                      ? 'Listening to you'
+                      : 'Type your answer'}
+            </p>
+            {lastQuestion && (
+              <div className="mt-6 max-w-2xl text-center">
+                {lastQuestion.phase === 'follow_up' && <p className="mb-2 text-xs text-muted-foreground">Follow-up</p>}
+                {/* Keyed on the text, so each new question eases in like a caption */}
+                <p
+                  key={lastQuestion.text}
+                  className="text-balance text-xl font-medium leading-snug text-foreground animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none sm:text-2xl"
+                >
+                  {lastQuestion.text}
+                </p>
+              </div>
+            )}
+
+            {/* Call bar: the controls of a voice call, in one place */}
+            <div role="toolbar" aria-label="Interview controls" className="mt-5 flex items-center gap-1 rounded-full border border-border bg-background/70 p-1 shadow-[var(--highlight)]">
+              {voiceSupported && !voiceOff && !coding && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn('rounded-full', muted && 'text-destructive')}
+                  onClick={toggleMute}
+                  aria-pressed={!muted}
+                >
+                  {muted ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+                  {/* One stable name; aria-pressed carries on or off */}
+                  <span className="sr-only sm:not-sr-only">Mic</span>
+                </Button>
               )}
-              {listening === 'transcribing' && (
-                <li className="flex justify-end">
-                  <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
-                    <Dots /> Writing down your answer…
-                  </span>
-                </li>
+              {lastQuestion && (
+                <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={replay} aria-label="Replay question">
+                  <Volume2 className={cn('h-4 w-4', aiSpeaking && 'text-link')} aria-hidden />
+                  <span className="hidden sm:inline">Replay</span>
+                </Button>
               )}
-              {sending && listening !== 'transcribing' && (
-                <li className="flex pl-[2.875rem]">
-                  <span className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-border bg-card/90 px-3.5 py-2.5">
-                    <Dots />
-                  </span>
-                </li>
-              )}
-              <li ref={chatEnd} aria-hidden />
-            </ol>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" aria-label="Camera and microphone settings">
+                    <Settings className="h-4 w-4" aria-hidden />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="center" className="w-72">
+                  <DevicePicker devices={devices} inUse={inUse} onPick={switchDevice} />
+                </PopoverContent>
+              </Popover>
+              {/* An in-page dialog: a native confirm() blurs the window, which the
+                  integrity checks would log against the candidate. */}
+              <Button size="sm" className="rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={() => setConfirmingEnd(true)}>
+                <PhoneOff className="h-4 w-4" aria-hidden /> End
+              </Button>
+            </div>
           </div>
 
-          <div className={`${enter} [animation-delay:900ms] shrink-0 space-y-2`}>
+          <div className="w-full max-w-2xl space-y-2 p-4 sm:p-6">
             {phase === 'confirm_end' && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="End the interview?">
+              <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="End the interview?">
                 <Button size="sm" onClick={endInterview} disabled={sending}>
                   Yes, end interview
                 </Button>
@@ -1030,132 +1030,101 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 )}
               </div>
             )}
-            {/* The answer box: one pill, the field and a round send button */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                submit()
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault()
+                  submit()
+                }
               }}
-              className="flex items-end gap-1.5 rounded-[1.75rem] border border-border bg-card p-1.5 pl-5 shadow-elevation-2 transition-[border-color,box-shadow] duration-200 focus-within:border-ring/60"
-            >
-              <textarea
-                value={draft}
-                onChange={(e) => {
-                  window.clearTimeout(graceTimer.current)
-                  setPending(false)
-                  setDraft(e.target.value)
-                }}
-                onKeyDown={(e) => {
-                  // Enter sends, Shift+Enter starts a new line, as in a chat.
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault()
-                    submit()
-                  }
-                }}
-                placeholder={voiceSupported && !muted ? 'Speak your answer, or type it here…' : 'Type your answer…'}
-                aria-label="Your answer"
-                rows={1}
-                disabled={sending || aiSpeaking || phase === 'confirm_end'}
-                className="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-base outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
-              />
-              {listening === 'hearing' && (
-                <Button type="button" variant="ghost" size="sm" className="mb-1 shrink-0 rounded-full" onClick={finishSegment}>
-                  I&apos;m done
-                </Button>
-              )}
-              <Button
-                type="submit"
-                size="icon"
-                className="size-10 shrink-0 rounded-full"
-                aria-label="Send answer"
-                disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}
-              >
-                <ArrowUp className="h-4 w-4" aria-hidden />
-              </Button>
-            </form>
-            <p className="pl-5 text-xs leading-snug text-muted-foreground">
-              {!voiceSupported || voiceOff
-                ? 'Voice is unavailable here. Type and press Enter.'
-                : muted
-                  ? 'Your microphone is muted. Unmute it on the video, or type and press Enter.'
+              placeholder={coding ? 'Write your code here…' : voiceSupported ? 'Speak your answer, or type it here…' : 'Type your answer…'}
+              aria-label={coding ? 'Your code' : 'Your answer'}
+              rows={coding ? 12 : 2}
+              spellCheck={!coding}
+              className={cn(coding && 'font-mono text-sm')}
+              disabled={sending || aiSpeaking || phase === 'confirm_end'}
+            />
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+                {coding
+                  ? 'Type your code and press Ctrl+Enter. It is read, not run.'
+                  : !voiceSupported || voiceOff
+                  ? 'Voice is unavailable here. Type and press Ctrl+Enter.'
+                  : muted
+                    ? 'Listening is paused. Type your answer, or turn the mic back on.'
                   : orbState === 'speaking'
                     ? 'You can answer when the question finishes.'
                     : phase === 'confirm_end'
                       ? 'Say yes or no, or use the buttons.'
-                      : 'Speak naturally; a 4-second pause sends it. Or type and press Enter.'}
-            </p>
+                      : 'Speak naturally. Your answer sends after a 4-second pause.'}
+              </p>
+              {listening === 'hearing' && (
+                <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={finishSegment}>
+                  I&apos;m done
+                </Button>
+              )}
+              <Button className={cn('shrink-0', listening !== 'hearing' && 'ml-auto')} size="sm" onClick={submit} disabled={!draft.trim() || sending || aiSpeaking || phase === 'confirm_end'}>
+                <Send className="h-4 w-4" aria-hidden /> Send
+                <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 font-mono text-2xs opacity-80 md:inline">Ctrl ↵</kbd>
+              </Button>
+            </div>
           </div>
         </section>
 
-        {/* You, on camera, with the call controls on the video */}
-        <section aria-label="Your camera" className={`${enter} zoom-in-95 [animation-delay:250ms] order-1 flex min-h-0 flex-col justify-center gap-3 lg:order-2`}>
-          <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-border bg-muted shadow-elevation-3">
+        {/* Side: you on camera, and the full transcript */}
+        <aside className="flex flex-col gap-4 min-h-0">
+          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-border bg-muted">
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover -scale-x-100" />
-            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
+            <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-xs font-semibold backdrop-blur">
               <span className="h-2 w-2 rounded-full bg-destructive" aria-hidden /> Live
             </span>
-            <div className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
-              <p className="liquid-glass flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-medium" aria-live="polite">
-                <span
-                  aria-hidden
-                  className={cn(
-                    'size-2 rounded-full',
-                    muted
-                      ? 'bg-destructive'
-                      : orbState === 'listening'
-                        ? 'bg-success animate-pulse motion-reduce:animate-none'
-                        : orbState === 'speaking'
-                          ? 'bg-foreground'
-                          : 'bg-muted-foreground',
-                  )}
-                />
-                {muted
-                  ? "You're muted"
-                  : listening === 'transcribing'
-                    ? 'Writing down your answer…'
-                    : orbState === 'speaking'
-                      ? 'Interviewer is speaking'
-                      : status}
-              </p>
-              <div className="liquid-glass flex items-center gap-1 rounded-2xl border p-1">
-                <span
-                  role="meter"
-                  aria-label="Microphone level"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={0}
-                  className="ml-2 h-1.5 w-10 overflow-hidden rounded-full bg-muted"
-                >
-                  <span ref={meterRef} className="block h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={cn('size-9 rounded-xl', muted && 'bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive')}
-                  aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
-                  aria-pressed={muted}
-                  onClick={toggleMute}
-                >
-                  {muted ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
-                </Button>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-9 rounded-xl" aria-label="Camera and microphone settings">
-                      <Settings className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72">
-                    <DevicePicker devices={devices} inUse={inUse} onPick={switchDevice} />
-                  </PopoverContent>
-                </Popover>
-              </div>
+            <div
+              role="meter"
+              aria-label="Microphone level"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={0}
+              className="absolute bottom-3 left-3 right-3 h-1.5 rounded-full bg-background/60 overflow-hidden"
+            >
+              <div ref={meterRef} className="h-full bg-success transition-[width] duration-75" style={{ width: 0 }} />
             </div>
           </div>
           <p className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><Video className="h-3.5 w-3.5" aria-hidden /> Random camera photos</span>
             <span className="flex items-center gap-1.5"><MonitorUp className="h-3.5 w-3.5" aria-hidden /> Random screenshots</span>
           </p>
-        </section>
+
+          <section className="flex min-h-[18rem] flex-1 flex-col rounded-2xl border border-border bg-card shadow-[var(--highlight)] lg:min-h-0">
+            <h2 className="border-b border-border px-4 py-3 text-sm font-medium">Transcript</h2>
+            <ol className="flex-1 overflow-y-auto space-y-3 px-4 py-4 text-sm" aria-label="Conversation transcript" aria-live="polite">
+              {messages.map((m, i) => (
+                <li key={i} className={cn('flex animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none', m.role === 'user' && 'justify-end')}>
+                  <div
+                    className={cn(
+                      'max-w-[90%] rounded-2xl px-3.5 py-2.5 leading-relaxed',
+                      m.role === 'ai' ? 'border border-border bg-secondary rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md',
+                    )}
+                  >
+                    <span className={cn('block text-2xs font-semibold mb-1', m.role === 'ai' ? 'text-muted-foreground' : 'opacity-80')}>
+                      {m.role === 'ai' ? (m.phase === 'follow_up' ? 'Interviewer · Follow-up' : 'Interviewer') : 'You'}
+                    </span>
+                    <span className="whitespace-pre-wrap break-words">{m.text}</span>
+                  </div>
+                </li>
+              ))}
+              {listening === 'transcribing' && (
+                <li className="flex justify-end">
+                  <div className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2.5 text-muted-foreground">
+                    <Dots /> Writing down your answer…
+                  </div>
+                </li>
+              )}
+              <li ref={chatEnd} aria-hidden />
+            </ol>
+          </section>
+        </aside>
       </main>
 
       <Dialog open={confirmingEnd} onOpenChange={setConfirmingEnd}>
@@ -1187,8 +1156,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         <div role="alertdialog" aria-modal="true" aria-labelledby="blocked-title" className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center p-4">
           <Card className="w-full max-w-md">
             <CardContent className="p-8 text-center space-y-4">
-              <AlertCircle className="h-10 w-10 text-rose mx-auto" aria-hidden />
-              <h2 id="blocked-title" className="text-xl font-semibold">Interview paused</h2>
+              <StatusIcon icon={AlertCircle} tone="error" />
+              <h2 id="blocked-title" className="text-xl font-semibold tracking-tight">Interview paused</h2>
               <p className="text-sm text-muted-foreground">
                 {blocked} This has been logged for the hiring team. Fix it to continue; the timer keeps running.
               </p>
@@ -1202,70 +1171,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
         </div>
       )}
     </div>
-  )
-}
-
-/**
- * An interviewer message, printed as the interviewer speaks it: the next word
- * appears as the voice reaches it (about three words a second without a
- * voice), carried up from the glyph floor by grains. Older messages are shown
- * whole. Screen readers get the full text at once.
- */
-function Words({
-  text,
-  live,
-  hold = false,
-  getProgress,
-  grains,
-}: {
-  text: string
-  live: boolean
-  /** Wait to start printing (the opening is still playing). */
-  hold?: boolean
-  getProgress: () => number | null
-  grains: React.RefObject<GrainLayerHandle | null>
-}) {
-  const words = useMemo(() => text.split(/\s+/).filter(Boolean), [text])
-  const [shown, setShown] = useState(0)
-  const [reduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  // Older messages, and every message under reduced motion, show whole.
-  const count = live && !reduced ? shown : words.length
-  useEffect(() => {
-    if (hold || !live || reduced) return
-    const start = performance.now()
-    let raf = 0
-    const tick = () => {
-      const p = getProgress()
-      const n = p === null ? Math.floor(((performance.now() - start) / 1000) * WORDS_PER_SECOND) + 1 : Math.ceil(p * words.length)
-      setShown((s) => Math.max(s, Math.min(words.length, n)))
-      if (n < words.length) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [live, hold, reduced, words.length, getProgress])
-
-  return (
-    <>
-      <span className="sr-only">{text}</span>
-      <span aria-hidden>
-        {words.slice(0, count).map((w, i) => (
-          <span key={i}>
-            <span
-              className="ai-word"
-              ref={(el) => {
-                if (!el || el.dataset.sent || !live) return
-                el.dataset.sent = '1'
-                // The word sharpens in as its grains land.
-                const ms = grains.current?.launch(el) ?? 0
-                el.style.animationDelay = `${Math.max(0, ms - 140)}ms`
-              }}
-            >
-              {w}
-            </span>{' '}
-          </span>
-        ))}
-      </span>
-    </>
   )
 }
 
@@ -1285,25 +1190,22 @@ function DevicePicker({
   devices,
   inUse,
   onPick,
-  only,
 }: {
   devices: MediaDeviceInfo[]
   /** The device ids the current stream uses. */
   inUse: { video?: string; audio?: string }
   onPick: (kind: 'videoinput' | 'audioinput', deviceId: string) => void
-  /** Just one of the two lists (the in-call camera and mic buttons). */
-  only?: 'videoinput' | 'audioinput'
 }) {
   const kinds = [
-    { kind: 'videoinput' as const, track: 'video', label: 'Camera' },
-    { kind: 'audioinput' as const, track: 'audio', label: 'Microphone' },
-  ].filter((k) => !only || k.kind === only)
+    { kind: 'videoinput' as const, track: 'video' as const, label: 'Camera' },
+    { kind: 'audioinput' as const, track: 'audio' as const, label: 'Microphone' },
+  ]
   return (
     <div className="space-y-3">
       {kinds.map(({ kind, track, label }) => {
         const list = devices.filter((d) => d.kind === kind && d.deviceId)
         if (!list.length) return null
-        const current = inUse[track as 'video' | 'audio']
+        const current = inUse[track]
         return (
           <div key={kind} className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">{label}</Label>

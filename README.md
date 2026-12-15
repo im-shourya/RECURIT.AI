@@ -20,8 +20,8 @@ hiring decision**.
 - **Collect applications** with one link or QR code, and read each résumé
   alongside the candidate's GitHub and LinkedIn.
 - **Set a task**, or ask for a GitHub project and have it analysed for you.
-- **Interview at any hour.** The AI writes questions for the role and the
-  candidate, and asks a follow-up when an answer is vague.
+- **Interview at any hour.** The AI adapts its questions to each answer, and
+  technical roles get a coding problem.
 - **Compare with evidence:** transcripts, scores with reasons, and integrity
   flags to check yourself.
 - **Work as a team** with owner, admin and member roles and an audit log.
