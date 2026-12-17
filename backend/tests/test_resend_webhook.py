@@ -98,7 +98,7 @@ async def test_atomic_uses_session_when_supported(monkeypatch):
         async def __aexit__(self, *a):
             return False
 
-        async def start_transaction(self):
+        def start_transaction(self):  # Motor: sync, returns an async context
             return Tx()
 
     class Client:
