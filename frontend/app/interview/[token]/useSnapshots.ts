@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { useCallback, useEffect, type RefObject } from 'react'
 import { api } from '@/lib/api'
 
 // One at a random moment in every 20-40 seconds, camera and screen independently.
@@ -24,6 +24,13 @@ export function useSnapshots(
   camera: RefObject<HTMLVideoElement | null>,
   screen: RefObject<HTMLVideoElement | null>,
 ) {
+  /** An extra camera and screen pair right now, for when something was just flagged. */
+  const snapNow = useCallback(() => {
+    for (const [kind, video] of [['camera', camera.current], ['screen', screen.current]] as const) {
+      grabFrame(video).then((frame) => frame && api.uploadInterviewSnapshot(token, frame, kind).catch(() => undefined))
+    }
+  }, [token, camera, screen])
+
   useEffect(() => {
     if (!active) return
     const timers: ReturnType<typeof setTimeout>[] = []
@@ -41,4 +48,6 @@ export function useSnapshots(
     schedule('screen')
     return () => timers.forEach(clearTimeout)
   }, [active, token, camera, screen])
+
+  return snapNow
 }

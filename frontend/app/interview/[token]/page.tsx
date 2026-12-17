@@ -184,7 +184,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       toast.error('Voice transcription is unavailable. Please type your answer.')
     },
   })
-  useSnapshots(token, stage === 'interview', videoRef, screenVideo)
+  const snapNow = useSnapshots(token, stage === 'interview', videoRef, screenVideo)
 
   const flag = useCallback(
     (type: string, detail = '') => {
@@ -1044,6 +1044,15 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   window.clearTimeout(graceTimer.current)
                   setPending(false)
                   setDraft(e.target.value)
+                }}
+                // Text that arrives without typing: flag it and photograph the candidate and screen now.
+                onPaste={(e) => {
+                  flag('paste_detected', `${e.clipboardData.getData('text').length} characters pasted`)
+                  snapNow()
+                }}
+                onDrop={() => {
+                  flag('paste_detected', 'text dropped into the answer')
+                  snapNow()
                 }}
                 onKeyDown={(e) => {
                   // Enter sends, Shift+Enter starts a new line, as in a chat.

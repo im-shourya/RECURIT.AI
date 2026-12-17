@@ -43,7 +43,7 @@ from app.models.schemas import (
     WorkspaceWriteRequest,
 )
 from app.integrations import interview_ai
-from app.services import notifications, storage_service
+from app.services import notifications, similarity, storage_service
 from app.services.auth_service import get_current_org
 from app.services.rate_limit import RateLimit
 from app.services.email_service import send_interview_completed_email
@@ -435,6 +435,8 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
     else:
         raise HTTPException(status_code=409, detail="Please send that answer again")
 
+    if body.intent != "more" and body.answer_text:
+        _later(_flag_if_copied(applicant, first_question, body.answer_text))
     iv.transcript = transcript
     reply = _reply(iv)
     _prefetch(reply.next_question)  # usually cached already; the closing lines are not
@@ -543,6 +545,44 @@ async def end_interview(
 # ──────────────────────────────────────────────
 # INTEGRITY EVENTS
 # ──────────────────────────────────────────────
+async def _push_event(applicant_id, type_: str, detail: str = "") -> None:
+    await Applicant.find_one(Applicant.id == applicant_id).update({"$push": {
+        "interview.proctor_events": {"$each": [{
+            "type": type_, "detail": detail,
+            "at": datetime.now(timezone.utc).isoformat(),
+        }], "$slice": -MAX_PROCTOR_EVENTS},
+    }})
+
+
+_BACKGROUND: set[asyncio.Task] = set()
+
+
+def _later(coro) -> None:
+    """Run after the reply is sent; a reference is kept so the task is not collected midway."""
+    task = asyncio.create_task(coro)
+    _BACKGROUND.add(task)
+    task.add_done_callback(_BACKGROUND.discard)
+
+
+async def _flag_if_copied(applicant, question: str, answer: str) -> None:
+    """Flag an answer that closely matches another candidate's answer to the same question."""
+    try:
+        await _compare_with_others(applicant, question, answer)
+    except Exception:  # a failed check must never touch the candidate's interview
+        log.warning("similarity check failed", exc_info=True)
+
+
+async def _compare_with_others(applicant, question: str, answer: str) -> None:
+    cursor = Applicant.get_motor_collection().find(
+        {"drive_id": applicant.drive_id, "_id": {"$ne": applicant.id}}, {"interview.transcript": 1})
+    others = [t.get("answer", "") async for doc in cursor
+              for t in (doc.get("interview") or {}).get("transcript") or []
+              if t.get("question") == question]
+    score = similarity.most_similar(answer, others)
+    if score >= similarity.THRESHOLD:
+        await _push_event(applicant.id, "similar_answer", f"{round(score * 100)}% match with another candidate")
+
+
 @router.post(
     "/{token}/event",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -554,13 +594,7 @@ async def record_event(token: str, body: InterviewEventRequest):
     applicant = await _active(token)
     if not applicant.interview.started_at:
         raise HTTPException(status_code=400, detail="Interview has not started yet")
-    await Applicant.find_one(Applicant.id == applicant.id).update({"$push": {
-        "interview.proctor_events": {"$each": [{
-            "type": body.type,
-            "detail": body.detail,
-            "at": datetime.now(timezone.utc).isoformat(),
-        }], "$slice": -MAX_PROCTOR_EVENTS},
-    }})
+    await _push_event(applicant.id, body.type, body.detail)
     return None
 
 
