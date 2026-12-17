@@ -6,6 +6,11 @@ import { cn } from '@/lib/utils'
 
 type ProctorEvent = { type: string; detail: string; at: string }
 
+/** Flags that point at cheating or a device, shown in red. */
+export const RED_FLAGS = new Set(['phone_detected', 'paste_detected', 'multiple_faces'])
+/** Flags that come with a photo taken at that moment. */
+export const FLAGS_WITH_IMAGE = new Set(['phone_detected', 'paste_detected', 'multiple_faces', 'no_face'])
+
 type Row =
   | { kind: 'qa'; at: number; entry: TranscriptEntry }
   | { kind: 'flag'; at: number; event: ProctorEvent; id: string }
@@ -23,12 +28,15 @@ export function InterviewTimeline({
   startedAt,
   labels,
   onSeek,
+  onFlagClick,
 }: {
   transcript: TranscriptEntry[]
   events: ProctorEvent[]
   startedAt: string | null
   labels: Record<string, string>
   onSeek?: (seconds: number) => void
+  /** Open the photo taken when this flag fired. */
+  onFlagClick?: (event: ProctorEvent) => void
 }) {
   const start = startedAt ? Date.parse(startedAt) : NaN
   const rows: Row[] = [
@@ -62,7 +70,10 @@ export function InterviewTimeline({
             <li key={type}>
               <a
                 href={`#${id}`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground',
+                  RED_FLAGS.has(type) && 'border-rose/50 bg-rose/10 font-medium text-rose hover:border-rose hover:text-rose',
+                )}
               >
                 <Flag className="h-3 w-3" aria-hidden />
                 {labels[type] ?? type}
@@ -100,13 +111,29 @@ export function InterviewTimeline({
                 className="grid scroll-mt-24 grid-cols-[3.5rem_1fr] gap-3 py-1.5 target:bg-muted/60"
               >
                 {time}
-                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <div
+                  className={cn(
+                    'flex items-start gap-1.5 rounded-md text-xs text-muted-foreground',
+                    RED_FLAGS.has(r.event.type) && 'border border-rose/40 bg-rose/10 px-2 py-1.5 text-rose',
+                  )}
+                >
                   <Flag className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-                  <span>
-                    <span className="font-medium text-foreground">{labels[r.event.type] ?? r.event.type}</span>
+                  <span className="flex-1">
+                    <span className={cn('font-medium', !RED_FLAGS.has(r.event.type) && 'text-foreground')}>
+                      {labels[r.event.type] ?? r.event.type}
+                    </span>
                     {r.event.detail && ` · ${r.event.detail}`}
                   </span>
-                </p>
+                  {onFlagClick && FLAGS_WITH_IMAGE.has(r.event.type) && (
+                    <button
+                      type="button"
+                      onClick={() => onFlagClick(r.event)}
+                      className="shrink-0 underline underline-offset-4 hover:no-underline"
+                    >
+                      View image
+                    </button>
+                  )}
+                </div>
               </li>
             )
           }

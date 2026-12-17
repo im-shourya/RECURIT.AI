@@ -857,7 +857,7 @@ export const api = {
   /** Interview snapshots with short-lived signed links. */
   getInterviewSnapshots: (id: string) =>
     request<{
-      snapshots: Array<{ kind: 'camera' | 'screen'; at: string; faces: number | null; url: string }>;
+      snapshots: Array<{ kind: 'camera' | 'screen'; at: string; faces: number | null; phones: number | null; url: string }>;
       expires_in_seconds: number;
     }>(`/api/applicants/${id}/snapshots`, {}, true),
 
