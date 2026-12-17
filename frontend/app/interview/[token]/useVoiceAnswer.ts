@@ -4,13 +4,13 @@ import { api } from '@/lib/api'
 // A short pause ends a chunk, which is transcribed straight away while the candidate carries on.
 export const SILENCE_MS = 700
 // The answer is sent once nothing has been said for this long and every chunk is written down.
-export const FINAL_SILENCE_MS = 1600
+export const FINAL_SILENCE_MS = 3000
 // Shorter bursts (a cough, a door) are dropped instead of transcribed.
-export const MIN_SPEECH_MS = 450
+export const MIN_SPEECH_MS = 700
 // Speech is a level well above the room's own noise, which is learnt as the
 // interview runs, so a fan or traffic does not count and a quiet voice does.
-const SPEECH_OVER_NOISE = 2.5
-const MIN_SPEECH_LEVEL = 3
+const SPEECH_OVER_NOISE = 3.5
+const MIN_SPEECH_LEVEL = 6
 export const MAX_SEGMENT_MS = 120_000
 
 export type SpeechState = { floor: number; lastVoiceAt: number; startedAt: number | null }
