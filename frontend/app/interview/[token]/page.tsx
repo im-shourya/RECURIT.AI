@@ -93,6 +93,11 @@ function CheckRow({ ok, label, hint }: { ok: boolean | null; label: string; hint
   )
 }
 
+// How long to wait for the server's voice before the browser reads the line instead.
+const VOICE_WAIT_MS = 4000
+// Browser noise suppression and echo cancellation keep room noise out of the answer.
+const MIC = { noiseSuppression: true, echoCancellation: true, autoGainControl: true }
+
 export default function InterviewPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params)
   const [stage, setStage] = useState<Stage>('checking')
@@ -227,6 +232,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     return () => {
       questionAudio.current?.pause()
       if (questionAudio.current?.src.startsWith('blob:')) URL.revokeObjectURL(questionAudio.current.src)
+      window.speechSynthesis?.cancel()
       aiAudio.current?.ctx.close().catch(() => undefined)
       camStream.current?.getTracks().forEach((t) => t.stop())
       screenStream.current?.getTracks().forEach((t) => t.stop())
@@ -235,7 +241,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   }, [])
 
   // ── Camera, microphone and level meter ──
-  const startCamera = useCallback(async (constraints: MediaStreamConstraints = { video: true, audio: true }) => {
+  const startCamera = useCallback(async (constraints: MediaStreamConstraints = { video: true, audio: MIC }) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
       stream.getAudioTracks().forEach((t) => (t.enabled = !mutedRef.current)) // a switch keeps the mute
@@ -311,7 +317,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
       })
       const picked = await startCamera({
         video: video ? { deviceId: { exact: video } } : true,
-        audio: audio ? { deviceId: { exact: audio } } : true,
+        audio: audio ? { ...MIC, deviceId: { exact: audio } } : MIC,
       })
       if (!picked) {
         toast.error("That device couldn't be opened. Switched back to the default one.")
@@ -438,15 +444,44 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     audio.play().catch(done)
   }, [resetSilence])
 
+  // Fallback voice: the browser reads the line while the mic ignores sound, as with the server voice.
+  const speakInBrowser = useCallback(
+    (text: string) => {
+      if (!('speechSynthesis' in window)) return
+      speakingRef.current = true
+      setAiSpeaking(true)
+      const done = () => {
+        speakingRef.current = false
+        setAiSpeaking(false)
+        resetSilence()
+      }
+      const line = new SpeechSynthesisUtterance(text)
+      line.onend = done
+      line.onerror = done
+      window.speechSynthesis.cancel()
+      window.speechSynthesis.speak(line)
+    },
+    [resetSilence],
+  )
+
   const say = useCallback(
     async (text: string, phase?: InterviewPhase) => {
       // The server speaks whichever line is current, so the text cannot drift.
       // The text appears when the voice starts, not seconds before it.
-      const blob = await api.getQuestionAudio(token).catch(() => null)
-      playAudio(blob ? new Audio(URL.createObjectURL(blob)) : null)
+      // The server voice can take 20 seconds or fail; after a few seconds the browser's own voice reads the line.
+      const slow = Symbol()
+      const got = await Promise.race([
+        api.getQuestionAudio(token).catch(() => null),
+        new Promise<typeof slow>((r) => window.setTimeout(() => r(slow), VOICE_WAIT_MS)),
+      ])
+      if (got && got !== slow) playAudio(new Audio(URL.createObjectURL(got)))
+      else {
+        playAudio(null)
+        speakInBrowser(text)
+      }
       setMessages((m) => [...m, { role: 'ai', text, phase }])
     },
-    [token, playAudio],
+    [token, playAudio, speakInBrowser],
   )
 
   // 0..1 for the orb: the interviewer's voice while it speaks, otherwise the mic.

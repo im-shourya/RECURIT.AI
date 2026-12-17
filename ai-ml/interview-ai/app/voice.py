@@ -85,6 +85,17 @@ def stt_hint(domain: str = "") -> str:
     return (f"Domain: {domain[:120]}. " if domain else "") + TECH_VOCABULARY
 
 
+def _spoken_text(result: dict) -> str:
+    """Only the segments that are really speech: room noise comes back as confident-looking
+    words (often the vocabulary hint), but with a high no-speech score or a very low log-probability."""
+    segments = result.get("segments")
+    if not isinstance(segments, list):
+        return str(result.get("text", "")).strip()
+    kept = [str(g.get("text", "")) for g in segments
+            if g.get("no_speech_prob", 0) <= 0.6 and g.get("avg_logprob", 0) >= -1.2]
+    return " ".join("".join(kept).split())
+
+
 async def transcribe(audio: bytes, filename: str, hint: str = "") -> str | None:
     """Text of one spoken answer, or None. `hint` lists words to expect."""
     hint = hint or stt_hint()
@@ -100,12 +111,12 @@ async def transcribe(audio: bytes, filename: str, hint: str = "") -> str | None:
             resp = await client.post(
                 GROQ_STT_URL,
                 headers={"Authorization": f"Bearer {s.GROQ_API_KEY}"},
-                data={"model": s.GROQ_STT_MODEL, "response_format": "json", "temperature": "0",
+                data={"model": s.GROQ_STT_MODEL, "response_format": "verbose_json", "temperature": "0",
                       "prompt": hint},
                 files={"file": (filename, audio)},
             )
         resp.raise_for_status()
-        return str(resp.json().get("text", "")).strip()
+        return _spoken_text(resp.json())
     except Exception as exc:
         log.warning("stt failed", extra={"error": str(exc)[:200]})
         return None

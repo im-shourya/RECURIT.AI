@@ -55,6 +55,16 @@ async def test_fast_calls_turn_the_long_thinking_step_off(monkeypatch):
     assert sent[0]["reasoning_effort"] == "none" and "reasoning_effort" not in sent[1]
 
 
+def test_noise_segments_are_dropped_from_the_transcript():
+    heard = {"text": "I would use Docker and Kubernetes", "segments": [
+        {"text": " I would add an index.", "no_speech_prob": 0.02, "avg_logprob": -0.2},
+        {"text": " Docker and Kubernetes.", "no_speech_prob": 0.9, "avg_logprob": -0.4},   # room noise
+        {"text": " thanks.", "no_speech_prob": 0.1, "avg_logprob": -1.8},                  # guessed
+    ]}
+    assert voice._spoken_text(heard) == "I would add an index."
+    assert voice._spoken_text({"text": " plain "}) == "plain"
+
+
 async def test_no_provider_returns_none():
     assert await llm.chat_json("s", "u") is None
 
