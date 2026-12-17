@@ -543,7 +543,7 @@ class InterviewStartResponse(BaseModel):
 PROCTOR_EVENT_TYPES = (
     "tab_hidden", "window_blur", "fullscreen_exit", "multiple_screens",
     "no_face", "multiple_faces", "phone_detected", "camera_off", "mic_off", "screen_share_stopped",
-    "paste_detected", "similar_answer",
+    "paste_detected",
 )
 
 
