@@ -483,7 +483,8 @@ async def get_interview_snapshots(
         except storage_service.StorageError:
             url = None
         if url:
-            out.append({"kind": snap["kind"], "at": snap["at"], "faces": snap.get("faces"), "url": url})
+            out.append({"kind": snap["kind"], "at": snap["at"], "faces": snap.get("faces"),
+                        "phones": snap.get("phones"), "url": url})
     return {"snapshots": out, "expires_in_seconds": storage_service.PRESIGNED_URL_TTL_SECONDS}
 
 

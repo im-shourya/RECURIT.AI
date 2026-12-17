@@ -29,6 +29,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { api, ApplicantResponse, type TranscriptEntry } from '@/lib/api'
@@ -59,6 +60,7 @@ const FLAG_LABELS: Record<string, string> = {
   no_face: 'No face in view',
   multiple_faces: 'More than one person in view',
   phone_detected: 'Phone visible in camera',
+  paste_detected: 'Pasted text into an answer (possible copying)',
 }
 
 function ScoreBar({ label, value, unit, reason }: { label: string; value: number; unit: string; reason?: string }) {
@@ -99,12 +101,15 @@ export default function ApplicantProfilePage() {
     void v.play().catch(() => {})
   }
   const [snapshots, setSnapshots] = useState<
-    Array<{ kind: 'camera' | 'screen'; at: string; faces: number | null; url: string }> | null
+    Array<{ kind: 'camera' | 'screen'; at: string; faces: number | null; phones: number | null; url: string }> | null
   >(null)
   const [loadingSnapshots, setLoadingSnapshots] = useState(false)
   const [loadingRecording, setLoadingRecording] = useState(false)
   const [transcript, setTranscript] = useState<TranscriptEntry[] | null>(null)
   const [finishReason, setFinishReason] = useState('')
+  // The transcript has a page of its own, so a long interview is not squeezed into a card.
+  const [view, setView] = useState<'profile' | 'transcript'>('profile')
+  const [openFlag, setOpenFlag] = useState<{ type: string; detail: string; at: string } | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -165,6 +170,11 @@ export default function ApplicantProfilePage() {
    * transcript and scores above it.
    */
   // Signed links expire in minutes, so these load on click too.
+  const showFlagImage = (event: { type: string; detail: string; at: string }) => {
+    setOpenFlag(event)
+    if (!snapshots) void loadSnapshots()
+  }
+
   const loadSnapshots = async () => {
     setLoadingSnapshots(true)
     try {
@@ -242,12 +252,100 @@ export default function ApplicantProfilePage() {
   const resume = applicant.resume
   const decided = DECIDED.has(applicant.status)
 
+  // The photos taken when a flag fired: the nearest camera and screen shot within 20 seconds.
+  const flagTime = openFlag ? Date.parse(openFlag.at) : NaN
+  const flagShots = (['camera', 'screen'] as const).flatMap((kind) => {
+    const near = (snapshots ?? [])
+      .filter((x) => x.kind === kind && Math.abs(Date.parse(x.at) - flagTime) <= 20_000)
+      .sort((x, y) => Math.abs(Date.parse(x.at) - flagTime) - Math.abs(Date.parse(y.at) - flagTime))[0]
+    return near ? [near] : []
+  })
+  const flagDialog = (
+    <Dialog open={!!openFlag} onOpenChange={(open) => !open && setOpenFlag(null)}>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle className="text-rose">
+            {openFlag ? (FLAG_LABELS[openFlag.type] ?? openFlag.type) : ''}
+          </DialogTitle>
+        </DialogHeader>
+        {loadingSnapshots || !snapshots ? (
+          <div className="flex justify-center py-10"><Spinner className="h-5 w-5" /></div>
+        ) : flagShots.length ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {flagShots.map((snap) => (
+              <figure key={snap.url} className="space-y-1">
+                {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL */}
+                <img src={snap.url} alt={`${snap.kind} photo at ${new Date(snap.at).toLocaleTimeString()}`} className="w-full rounded-md border bg-muted" />
+                <figcaption className="text-xs text-muted-foreground">
+                  {snap.kind === 'camera' ? 'Camera' : 'Screen'} · {new Date(snap.at).toLocaleTimeString()}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">No photo was stored near this flag.</p>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+
+  if (view === 'transcript' && transcript && interview) {
+    return (
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="ghost" size="sm" onClick={() => setView('profile')} className="-ml-2 text-muted-foreground">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to {applicant.name}
+          </Button>
+          <h1 className="text-xl font-semibold tracking-tight">{applicant.name} · Interview transcript</h1>
+        </div>
+        <Card>
+          <CardContent className="space-y-6 pt-6">
+            {finishReason && (
+              <p className="text-xs text-muted-foreground">
+                Why the questions stopped: {finishReason} This is not a hiring decision.
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Questions, answers and integrity flags in the order they happened. Each flag can have an innocent
+              cause; it is a signal for you to review, never a fail. Click &quot;View image&quot; on a flag to see the photo.
+              {recordingUrl && ' Click a time to play the recording from there.'}
+            </p>
+            <InterviewTimeline
+              transcript={transcript}
+              events={interview.proctor_events ?? []}
+              startedAt={interview.started_at}
+              labels={FLAG_LABELS}
+              onSeek={recordingUrl ? seekRecording : undefined}
+              onFlagClick={showFlagImage}
+            />
+            {transcript.some((t) => t.round === 'closing') && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-medium">Candidate&apos;s questions and comments</h3>
+                <p className="text-xs text-muted-foreground">
+                  Noted at the end of the interview and not scored. The interviewer did not answer them; please follow up.
+                </p>
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {transcript.filter((t) => t.round === 'closing').map((t, i) => (
+                    <li key={i} className="whitespace-pre-wrap">{t.answer}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        {flagDialog}
+      </motion.div>
+    )
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
     >
+      {flagDialog}
       <Button
         variant="ghost"
         size="sm"
@@ -520,66 +618,27 @@ export default function ApplicantProfilePage() {
                     ))}
                   </div>
 
-                  {transcript && (
-                    <>
-                      <Separator />
-                      {finishReason && (
-                        <p className="text-xs text-muted-foreground">
-                          Why the questions stopped: {finishReason} This is not a hiring decision.
-                        </p>
+                  <Separator />
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-sm font-medium">Integrity flags</h3>
+                      {transcript && (
+                        <Button variant="outline" size="sm" onClick={() => setView('transcript')}>
+                          Open the full transcript
+                        </Button>
                       )}
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-medium">Interview timeline</h3>
-                        <p className="text-xs text-muted-foreground">
-                          Questions, answers and integrity flags in the order they happened. Each flag can
-                          have an innocent cause; it is a signal for you to review, never a fail.
-                          {recordingUrl && ' Click a time to play the recording from there.'}
-                        </p>
-                        <InterviewTimeline
-                          transcript={transcript}
-                          events={interview.proctor_events ?? []}
-                          startedAt={interview.started_at}
-                          labels={FLAG_LABELS}
-                          onSeek={recordingUrl ? seekRecording : undefined}
-                        />
-                      </div>
-                      {transcript.some((t) => t.round === 'closing') && (
-                        <div className="space-y-2">
-                          <h3 className="text-sm font-medium">Candidate&apos;s questions and comments</h3>
-                          <p className="text-xs text-muted-foreground">
-                            Noted at the end of the interview and not scored. The interviewer did not answer them; please
-                            follow up.
-                          </p>
-                          <ul className="text-sm space-y-1 list-disc pl-5">
-                            {transcript
-                              .filter((t) => t.round === 'closing')
-                              .map((t, i) => (
-                                <li key={i} className="whitespace-pre-wrap">{t.answer}</li>
-                              ))}
-                          </ul>
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {/* With a transcript, flags sit inside the timeline above; without one, list them here. */}
-                  {!transcript && (
-                    <>
-                      <Separator />
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-medium">Integrity flags</h3>
-                        <p className="text-xs text-muted-foreground">
-                          Signals for you to review. Each can have an innocent cause.
-                        </p>
-                        <InterviewTimeline
-                          transcript={[]}
-                          events={interview.proctor_events ?? []}
-                          startedAt={interview.started_at}
-                          labels={FLAG_LABELS}
-                        />
-                      </div>
-                    </>
-                  )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Signals for you to review. Each can have an innocent cause. Click a flag to see the photo taken then.
+                    </p>
+                    <InterviewTimeline
+                      transcript={[]}
+                      events={interview.proctor_events ?? []}
+                      startedAt={interview.started_at}
+                      labels={FLAG_LABELS}
+                      onFlagClick={showFlagImage}
+                    />
+                  </div>
 
                   <Separator />
 
@@ -592,16 +651,17 @@ export default function ApplicantProfilePage() {
                     ) : snapshots ? (
                       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {snapshots.map((snap) => {
-                          const flagged = snap.kind === 'camera' && snap.faces !== null && snap.faces !== 1
+                          const flagged = snap.kind === 'camera' && ((snap.faces !== null && snap.faces !== 1) || !!snap.phones)
                           return (
-                            <li key={snap.url} className={cn('rounded-md border overflow-hidden', flagged && 'border-rose')}>
+                            <li key={snap.url} className={cn('rounded-md border overflow-hidden', flagged && 'border-2 border-rose')}>
                               <a href={snap.url} target="_blank" rel="noreferrer">
                                 {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL */}
                                 <img src={snap.url} alt={`${snap.kind} snapshot at ${new Date(snap.at).toLocaleTimeString()}`} className="aspect-video w-full object-cover bg-muted" />
                               </a>
-                              <p className={cn('px-2 py-1 text-xs', flagged ? 'text-rose' : 'text-muted-foreground')}>
+                              <p className={cn('px-2 py-1 text-xs', flagged ? 'font-medium text-rose' : 'text-muted-foreground')}>
                                 {snap.kind === 'camera' ? 'Camera' : 'Screen'} · {new Date(snap.at).toLocaleTimeString()}
                                 {snap.kind === 'camera' && snap.faces !== null && ` · ${snap.faces} face${snap.faces === 1 ? '' : 's'}`}
+                                {!!snap.phones && ' · phone'}
                               </p>
                             </li>
                           )

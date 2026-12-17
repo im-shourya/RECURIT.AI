@@ -2,9 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { CheckSquare, Download, Search, XSquare } from '@/components/icons'
+import { CheckSquare, Download, Flag, Search, XSquare } from '@/components/icons'
 import { toast } from 'sonner'
 
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -60,8 +60,15 @@ export default function ApplicantsPage() {
   )
 }
 
+/** Phone or pasted-answer flags from the interview, for the red marker in the list. */
+function redFlags(a: ApplicantResponse): string[] {
+  const types = new Set((a.interview?.proctor_events ?? []).map((e) => e.type))
+  return [types.has('phone_detected') && 'Phone', types.has('paste_detected') && 'Pasted'].filter(Boolean) as string[]
+}
+
 function ApplicantsContent() {
   const params = useSearchParams()
+  const router = useRouter()
   const driveId = params.get('drive_id') ?? undefined
   const { can } = useAuth()
 
@@ -282,17 +289,31 @@ function ApplicantsContent() {
             </div>
 
             {applicants.map((a) => (
-              <div key={a.id} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/30">
-                <Checkbox
-                  checked={selected.has(a.id)}
-                  onCheckedChange={() => toggle(a.id)}
-                  disabled={DECIDED.has(a.status) || !can('admin')}
-                  aria-label={`Select ${a.name}`}
-                />
+              <div
+                key={a.id}
+                onClick={() => router.push(`/dashboard/applicants/${a.id}`)}
+                className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted/30"
+              >
+                <span onClick={(e) => e.stopPropagation()} className="flex">
+                  <Checkbox
+                    checked={selected.has(a.id)}
+                    onCheckedChange={() => toggle(a.id)}
+                    disabled={DECIDED.has(a.status) || !can('admin')}
+                    aria-label={`Select ${a.name}`}
+                  />
+                </span>
                 <Link href={`/dashboard/applicants/${a.id}`} className="flex-1 min-w-0">
                   <p className="font-medium truncate">{a.name}</p>
                   <p className="text-sm text-muted-foreground truncate">{a.email}</p>
                 </Link>
+                {redFlags(a).length > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-rose/40 bg-rose/10 px-2 py-0.5 text-xs font-medium text-rose"
+                    title={redFlags(a).join(', ')}
+                  >
+                    <Flag className="h-3 w-3" aria-hidden /> {redFlags(a).join(' · ')}
+                  </span>
+                )}
                 <StatusBadge status={a.status} className="w-28 hidden sm:flex" />
                 <span className="w-16 text-right text-sm tabular-nums hidden sm:block">
                   {a.interview?.ended_at && a.interview.total_score != null ? `${a.interview.total_score}%` : '—'}
