@@ -5,11 +5,15 @@ import { api } from '@/lib/api'
 const SNAPSHOT_MIN_MS = 20_000
 const SNAPSHOT_MAX_MS = 40_000
 const SNAPSHOT_WIDTH = 960
+// Live camera check: faces and phones every few seconds; the server keeps only problem frames.
+const CHECK_EVERY_MS = 4_000
+const CHECK_BACKOFF_MS = 30_000
+const CHECK_WIDTH = 640
 
 /** One JPEG frame from a playing video, scaled down; null if not ready. */
-function grabFrame(video: HTMLVideoElement | null): Promise<Blob | null> {
+function grabFrame(video: HTMLVideoElement | null, width = SNAPSHOT_WIDTH): Promise<Blob | null> {
   if (!video || !video.videoWidth) return Promise.resolve(null)
-  const scale = Math.min(1, SNAPSHOT_WIDTH / video.videoWidth)
+  const scale = Math.min(1, width / video.videoWidth)
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(video.videoWidth * scale)
   canvas.height = Math.round(video.videoHeight * scale)
@@ -30,6 +34,24 @@ export function useSnapshots(
       grabFrame(video).then((frame) => frame && api.uploadInterviewSnapshot(token, frame, kind).catch(() => undefined))
     }
   }
+
+  // Live camera check. One request at a time; slows down while the check is unavailable.
+  useEffect(() => {
+    if (!active) return
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    const tick = async () => {
+      let delay = CHECK_EVERY_MS
+      const frame = await grabFrame(camera.current, CHECK_WIDTH)
+      if (frame) await api.checkInterviewFrame(token, frame).catch(() => { delay = CHECK_BACKOFF_MS })
+      if (!stopped) timer = setTimeout(tick, delay)
+    }
+    timer = setTimeout(tick, CHECK_EVERY_MS)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [active, token, camera])
 
   useEffect(() => {
     if (!active) return
