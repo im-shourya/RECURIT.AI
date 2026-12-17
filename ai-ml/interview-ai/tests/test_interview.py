@@ -14,7 +14,7 @@ CANDIDATE = Candidate(skills=["React"], primary_domain="Web",
 
 
 def fake_llm(reply, seen=None):
-    async def fake(system, user, max_tokens=800):
+    async def fake(system, user, max_tokens=800, fast=False):
         if seen is not None:
             seen.append((system, user, max_tokens))
         return reply
@@ -37,6 +37,22 @@ async def test_falls_back_to_second_provider(monkeypatch):
     monkeypatch.setattr(llm.httpx, "AsyncClient",
                         lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     assert await llm.chat_json("s", "u") == {"ok": True}
+
+
+async def test_fast_calls_turn_the_long_thinking_step_off(monkeypatch):
+    monkeypatch.setattr(llm, "_providers", lambda: iter([("gemini", "https://g.test", "k", "m")]))
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(llm.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    await llm.chat_json("s", "u", fast=True)
+    await llm.chat_json("s", "u")
+    assert sent[0]["reasoning_effort"] == "none" and "reasoning_effort" not in sent[1]
 
 
 async def test_no_provider_returns_none():
