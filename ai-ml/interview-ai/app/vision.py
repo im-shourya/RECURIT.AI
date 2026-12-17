@@ -25,8 +25,10 @@ MODEL = Path(__file__).resolve().parent.parent / "artifacts" / "face_detection_y
 MIN_SCORE = 0.8
 
 PHONE_MODEL = Path(__file__).resolve().parent.parent / "artifacts" / "object_detection_nanodet_2022nov.onnx"
-# Tuned on CC0 phone-in-hand photos: real phones score 0.4-0.8; 0.4 keeps false alarms rare.
-PHONE_SCORE = 0.4
+# Webcam frames score a phone far lower than close-up photos: phones lying on a lap
+# or cut off at the edge scored 0.08-0.24, and the same scene without them <=0.09.
+# A hit only flags the snapshot for a person to review, so a false alarm is cheap.
+PHONE_SCORE = 0.1
 _PHONE_CLASS = 67  # COCO 80-class index of "cell phone"
 _SIZE, _STRIDES, _REG_MAX = 416, (8, 16, 32, 64), 7
 
