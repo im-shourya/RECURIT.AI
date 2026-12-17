@@ -34,7 +34,8 @@ def defang(text: str, limit: int) -> str:
     return re.sub(r"</?\s*(candidate|context)[^>]*>", "", text or "", flags=re.I)[:limit]
 
 
-async def chat_json(system: str, user: str, max_tokens: int = 800) -> dict | None:
+async def chat_json(system: str, user: str, max_tokens: int = 800, fast: bool = False) -> dict | None:
+    """fast: the candidate is waiting, so the model skips its long thinking step."""
     for name, url, key, model in _providers():
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
@@ -50,6 +51,7 @@ async def chat_json(system: str, user: str, max_tokens: int = 800) -> dict | Non
                         "response_format": {"type": "json_object"},
                         "temperature": 0.3,
                         "max_tokens": max_tokens,
+                        **({"reasoning_effort": "none" if name == "gemini" else "low"} if fast else {}),
                     },
                 )
             resp.raise_for_status()

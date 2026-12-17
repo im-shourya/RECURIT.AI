@@ -42,7 +42,7 @@ import { AiOrb, type OrbState } from '@/components/interview/ai-orb'
 import { GrainLayer, type GrainLayerHandle } from '@/components/interview/grain-layer'
 import { IntroMorph } from '@/components/interview/intro-morph'
 import { GlyphFloor } from '@/components/interview/glyph-floor'
-import { audioType, SILENCE_MS, useVoiceAnswer, yesOrNo } from './useVoiceAnswer'
+import { audioType, useVoiceAnswer, yesOrNo } from './useVoiceAnswer'
 import { useSnapshots } from './useSnapshots'
 
 const ROUNDS: Record<string, { name: string; badge: string }> = {
@@ -54,8 +54,6 @@ const ROUNDS: Record<string, { name: string; badge: string }> = {
 // After the last question: replies are noted for the hiring team, not answers.
 const CLOSING_PHASES = new Set<InterviewPhase>(['wrap_up', 'more', 'confirm_end'])
 // Mirrors the server's line, which is what gets spoken.
-// A spoken answer waits this long as "Sending…" before it goes, in case the candidate carries on.
-const ANSWER_GRACE_MS = 2200
 // Printing pace of an interviewer message when there is no voice to follow.
 const WORDS_PER_SECOND = 3.2
 const OUT_OF_TIME = "We're out of time. Thank you for your answers."
@@ -138,8 +136,8 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   const grains = useRef<GrainLayerHandle>(null)
   const [muted, setMuted] = useState(false)
   const mutedRef = useRef(false)
-  const graceTimer = useRef<number>(undefined)
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState(false) // spoken words are in the draft and will be sent
+  const pendingRef = useRef(false)
   const [introDone, setIntroDone] = useState(false)
   const meterCtx = useRef<AudioContext | null>(null)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
@@ -162,22 +160,30 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     draftRef.current = draft
     phaseRef.current = phase
     endOnlyRef.current = endOnly
-  }, [stage, draft, phase, endOnly])
+    pendingRef.current = pending
+  }, [stage, draft, phase, endOnly, pending])
 
   const { listening, onLevel, finishSegment, stopSegment, resetSilence } = useVoiceAnswer({
     token,
     stream: camStream,
     speakingRef,
     canListen: () => stageRef.current === 'interview' && !voiceOff && !sendingRef.current && !mutedRef.current,
+    // Each chunk is added as soon as it is written down, so the words appear while the candidate speaks.
     onText: (text) => {
-      if (phaseRef.current === 'confirm_end') return decide(text)
       draftRef.current = `${draftRef.current} ${text}`.trim()
       setDraft(draftRef.current)
-      // Shown as the outgoing message first; sent after a short grace, so a
-      // candidate who carries on ("no, what I mean is…") adds to the same answer.
       setPending(true)
-      window.clearTimeout(graceTimer.current)
-      graceTimer.current = window.setTimeout(() => submit(), ANSWER_GRACE_MS)
+    },
+    // The pause was long enough and every chunk is in: send the whole answer.
+    onFinal: () => {
+      if (phaseRef.current === 'confirm_end') {
+        const said = draftRef.current
+        draftRef.current = ''
+        setDraft('')
+        setPending(false)
+        return decide(said)
+      }
+      if (pendingRef.current) submit()
     },
     onUnavailable: () => {
       setVoiceOff(true)
@@ -506,12 +512,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     setStage('complete')
   }, [token, stopSegment])
 
-  // Speaking again during the grace holds the send; the next words join this answer.
-  useEffect(() => {
-    if (pending && listening === 'hearing') window.clearTimeout(graceTimer.current)
-  }, [pending, listening])
-  useEffect(() => () => window.clearTimeout(graceTimer.current), [])
-
   // Keep the newest message in view.
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -556,7 +556,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
 
   // ── Send one answer. Only the final text goes to the server. ──
   const submit = useCallback(async () => {
-    window.clearTimeout(graceTimer.current)
     setPending(false)
     const answer = draftRef.current.trim()
     if (!answer || sendingRef.current || speakingRef.current || phaseRef.current === 'confirm_end') return
@@ -674,7 +673,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
     const minutes = Math.round(totalTime / 60)
     const how: Array<[React.ReactNode, string]> = [
       [<Volume2 key="i" className="h-4 w-4" aria-hidden />, 'About ten questions on you, your project and the role, read aloud and shown on screen.'],
-      [<Send key="i" className="h-4 w-4" aria-hidden />, `Answer by speaking; a ${SILENCE_MS / 1000}-second pause sends it. Or type and press Enter.`],
+      [<Send key="i" className="h-4 w-4" aria-hidden />, 'Answer by speaking; a short pause sends it. Or type and press Enter.'],
       [<Clock key="i" className="h-4 w-4" aria-hidden />, `Up to ${minutes} minutes. Take your time; you can replay any question.`],
       [<CheckCircle key="i" className="h-4 w-4" aria-hidden />, 'At the end you can ask questions; the interview ends when you say so.'],
     ]
@@ -874,7 +873,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
   // ── Interview room ──
   const orbState: OrbState = aiSpeaking
     ? 'speaking'
-    : sending || listening === 'transcribing'
+    : sending
       ? 'thinking'
       : voiceSupported && !voiceOff && !muted
         ? 'listening'
@@ -986,9 +985,11 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 <li className="flex justify-end">
                   <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-primary/75 px-3.5 py-2 leading-relaxed text-primary-foreground">
                     {draft}
-                    <span className="mt-0.5 block text-2xs opacity-80">
-                      {listening === 'hearing' ? 'Still listening…' : 'Sending… keep talking to add more'}
-                    </span>
+                    {listening === 'hearing' && (
+                      <span className="mt-0.5 flex items-center gap-1.5 text-2xs opacity-80">
+                        <span className="size-1.5 rounded-full bg-success animate-pulse motion-reduce:animate-none" aria-hidden /> Listening…
+                      </span>
+                    )}
                   </div>
                 </li>
               )}
@@ -999,14 +1000,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                   </span>
                 </li>
               )}
-              {listening === 'transcribing' && (
-                <li className="flex justify-end">
-                  <span className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-primary/12 px-3.5 py-2 text-muted-foreground">
-                    <Dots /> Writing down your answer…
-                  </span>
-                </li>
-              )}
-              {sending && listening !== 'transcribing' && (
+              {sending && (
                 <li className="flex pl-[2.875rem]">
                   <span className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-border bg-card/90 px-3.5 py-2.5">
                     <Dots />
@@ -1041,7 +1035,6 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
               <textarea
                 value={draft}
                 onChange={(e) => {
-                  window.clearTimeout(graceTimer.current)
                   setPending(false)
                   setDraft(e.target.value)
                 }}
@@ -1091,7 +1084,7 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                     ? 'You can answer when the question finishes.'
                     : phase === 'confirm_end'
                       ? 'Say yes or no, or use the buttons.'
-                      : 'Speak naturally; a 4-second pause sends it. Or type and press Enter.'}
+                      : 'Speak naturally; a short pause sends it. Or type and press Enter.'}
             </p>
           </div>
         </section>
@@ -1120,11 +1113,9 @@ export default function InterviewPage({ params }: { params: Promise<{ token: str
                 />
                 {muted
                   ? "You're muted"
-                  : listening === 'transcribing'
-                    ? 'Writing down your answer…'
-                    : orbState === 'speaking'
-                      ? 'Interviewer is speaking'
-                      : status}
+                  : orbState === 'speaking'
+                    ? 'Interviewer is speaking'
+                    : status}
               </p>
               <div className="liquid-glass flex items-center gap-1 rounded-2xl border p-1">
                 <span

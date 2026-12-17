@@ -394,6 +394,11 @@ async def submit_answer(token: str, body: InterviewAnswerRequest):
             and _main_count(seen) + 1 < len(_questions(first))
             and sum(1 for t in seen if t.get("follow_up")) < MAX_FOLLOW_UPS):
         follow = await interview_ai.follow_up(first_question, body.answer_text)
+    # Start speaking the next line now; the database writes below need not hold it up.
+    if follow:
+        _prefetch(follow)
+    if step and step.get("question"):
+        _prefetch(step["question"][1])
     for _ in range(3):
         iv = applicant.interview
         transcript = list(iv.transcript or [])
@@ -625,7 +630,7 @@ async def question_audio(token: str):
 
 @router.post(
     "/{token}/transcribe",
-    dependencies=[Depends(RateLimit("interview_stt", limit=90, window_seconds=3600,
+    dependencies=[Depends(RateLimit("interview_stt", limit=600, window_seconds=3600,
                                     key_param="token"))],
 )
 async def transcribe_answer(token: str, file: UploadFile = File(...)):

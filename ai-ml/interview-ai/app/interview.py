@@ -247,7 +247,7 @@ async def follow_up(question: str, answer: str) -> str | None:
         # JSON-encoded, so the answer is a quoted value and never prompt structure.
         f"<candidate>{json.dumps(defang(answer, FOLLOW_UP_ANSWER_LIMIT))}</candidate>"
     )
-    data = await chat_json(system, user, max_tokens=150)
+    data = await chat_json(system, user, max_tokens=150, fast=True)
     if not data or data.get("ask") is not True:
         return None
     q = " ".join(str(data.get("q", "")).split())

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { api } from '@/lib/api'
 
-// A spoken answer is sent after this much silence.
-export const SILENCE_MS = 4000
+// A short pause ends a chunk, which is transcribed straight away while the candidate carries on.
+export const SILENCE_MS = 700
+// The answer is sent once nothing has been said for this long and every chunk is written down.
+export const FINAL_SILENCE_MS = 1600
 // Shorter bursts (a cough, a door) are dropped instead of transcribed.
-export const MIN_SPEECH_MS = 1000
+export const MIN_SPEECH_MS = 450
 // Speech is a level well above the room's own noise, which is learnt as the
 // interview runs, so a fan or traffic does not count and a quiet voice does.
 const SPEECH_OVER_NOISE = 2.5
@@ -72,12 +74,17 @@ type Options = {
   speakingRef: RefObject<boolean>
   /** True when the page accepts a spoken answer now. */
   canListen: () => boolean
+  /** One chunk of the answer, in order, as soon as it is written down. */
   onText: (text: string) => void
+  /** The candidate has finished: every chunk is in and the pause was long enough. */
+  onFinal: () => void
   onUnavailable: () => void
 }
 
 /**
- * Microphone always on: each spoken answer is recorded, transcribed, handed to onText.
+ * Microphone always on. Speech is cut into chunks at short pauses; each chunk is
+ * uploaded and transcribed at once and handed to onText in order. After a longer
+ * pause, once every chunk is in, onFinal says the answer is complete.
  * Only the speech itself is uploaded, never silence, to keep voice calls cheap.
  */
 export function useVoiceAnswer(options: Options) {
@@ -85,10 +92,21 @@ export function useVoiceAnswer(options: Options) {
   useEffect(() => {
     opts.current = options
   })
-  const [listening, setListening] = useState<'idle' | 'hearing' | 'transcribing'>('idle')
+  const [listening, setListening] = useState<'idle' | 'hearing'>('idle')
   const speech = useRef<SpeechState>({ floor: 0, lastVoiceAt: 0, startedAt: null })
   const segment = useRef<{ recorder: MediaRecorder; chunks: Blob[] } | null>(null)
-  const transcribing = useRef(false)
+  const inflight = useRef(0) // chunks uploaded but not yet written down
+  const order = useRef<Promise<void>>(Promise.resolve()) // keeps chunk text in the order spoken
+  const answering = useRef(false) // at least one chunk since the last final
+  const forceFinal = useRef(false) // "I'm done": no need to wait for the long pause
+
+  const maybeFinal = useCallback(() => {
+    const o = opts.current
+    if (!answering.current || inflight.current > 0 || segment.current || !o.canListen()) return
+    if (!forceFinal.current && Date.now() - speech.current.lastVoiceAt < FINAL_SILENCE_MS) return
+    answering.current = forceFinal.current = false
+    o.onFinal()
+  }, [])
 
   const finishSegment = useCallback(() => {
     const seg = segment.current
@@ -102,29 +120,33 @@ export function useVoiceAnswer(options: Options) {
       setListening('idle')
       return
     }
-    seg.recorder.onstop = async () => {
+    seg.recorder.onstop = () => {
       const blob = new Blob(seg.chunks, { type: seg.recorder.mimeType })
-      setListening('transcribing')
-      transcribing.current = true
-      try {
-        const { text } = await api.transcribeAnswer(opts.current.token, blob)
-        if (text) opts.current.onText(text)
-      } catch {
-        opts.current.onUnavailable()
-      } finally {
-        transcribing.current = false
-        setListening('idle')
-      }
+      const upload = api.transcribeAnswer(opts.current.token, blob) // starts now, in parallel
+      inflight.current += 1
+      answering.current = true
+      order.current = order.current.then(async () => {
+        try {
+          const { text } = await upload
+          if (text) opts.current.onText(text)
+        } catch {
+          opts.current.onUnavailable()
+        } finally {
+          inflight.current -= 1
+          maybeFinal()
+        }
+      })
     }
+    setListening('idle')
     seg.recorder.stop()
-  }, [])
+  }, [maybeFinal])
 
   /** Called with every mic level reading (0-100). */
   const onLevel = useCallback(
     (level: number) => {
       const o = opts.current
       const { state, decision } = speechStep(speech.current, level, Date.now(), {
-        listening: o.canListen() && !transcribing.current,
+        listening: o.canListen(),
         aiSpeaking: o.speakingRef.current,
       })
       speech.current = state
@@ -144,12 +166,21 @@ export function useVoiceAnswer(options: Options) {
       } else if (decision) {
         finishSegment()
       }
+      maybeFinal()
     },
-    [finishSegment],
+    [finishSegment, maybeFinal],
   )
+
+  /** "I'm done": end the chunk now and send as soon as it is written down. */
+  const finishAnswer = useCallback(() => {
+    forceFinal.current = true
+    if (segment.current) finishSegment()
+    else maybeFinal()
+  }, [finishSegment, maybeFinal])
 
   /** Stop recording without sending anything. */
   const stopSegment = useCallback(() => {
+    answering.current = forceFinal.current = false
     if (segment.current?.recorder.state === 'recording') segment.current.recorder.stop()
     segment.current = null
     speech.current = { ...speech.current, startedAt: null }
@@ -163,5 +194,5 @@ export function useVoiceAnswer(options: Options) {
 
   useEffect(() => stopSegment, [stopSegment])
 
-  return { listening, onLevel, finishSegment, stopSegment, resetSilence }
+  return { listening, onLevel, finishSegment: finishAnswer, stopSegment, resetSilence }
 }
