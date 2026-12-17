@@ -753,6 +753,14 @@ export const api = {
   },
 
   /** One JPEG taken at a random moment; the server counts faces in camera frames. */
+  /** A live camera check; the server keeps the frame only if it shows a problem. */
+  checkInterviewFrame: async (token: string, image: Blob) => {
+    const form = new FormData();
+    form.append('file', image, 'camera.jpg');
+    const res = await fetch(`${API_DIRECT_BASE}/api/interview/${token}/check`, { method: 'POST', body: form });
+    if (!res.ok) throw new Error(`Camera check failed: ${res.status}`);
+  },
+
   uploadInterviewSnapshot: async (token: string, image: Blob, kind: 'camera' | 'screen') => {
     const form = new FormData();
     form.append('file', image, `${kind}.jpg`);

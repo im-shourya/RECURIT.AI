@@ -234,6 +234,23 @@ async def test_phone_raises_event_and_is_stored(applicant, monkeypatch):
     assert [e["type"] for e in iv.proctor_events] == ["phone_detected"]
 
 
+async def test_live_check_keeps_only_problem_frames_and_not_too_often(applicant, monkeypatch):
+    _storage(monkeypatch)
+    frame = lambda: UploadFile(io.BytesIO(JPEG), filename="c.jpg")  # noqa: E731
+    await _started(applicant, "v-live")
+
+    _fake_vision(monkeypatch, faces=1, phones=0)  # one face, no phone: nothing kept
+    await interviews.check_frame("v-live", frame())
+    assert (await Applicant.get(applicant.id)).interview.snapshots == []
+
+    _fake_vision(monkeypatch, faces=2, phones=1)  # a problem: kept and flagged
+    await interviews.check_frame("v-live", frame())
+    await interviews.check_frame("v-live", frame())  # straight after: not kept again
+    iv = (await Applicant.get(applicant.id)).interview
+    assert len(iv.snapshots) == 1
+    assert [e["type"] for e in iv.proctor_events] == ["multiple_faces", "phone_detected"]
+
+
 async def test_snapshot_is_never_stored_unchecked(applicant, monkeypatch):
     """Only the service's re-encode strips EXIF, so without it nothing is kept."""
     _storage(monkeypatch)

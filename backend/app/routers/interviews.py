@@ -67,6 +67,7 @@ QUESTIONS = [
 ]
 MAX_TRANSCRIPT_ENTRIES = len(QUESTIONS)  # length of the fallback set
 MAX_PROCTOR_EVENTS = 500
+LIVE_CHECK_GAP_S = 15
 # Two snapshots a minute for 30 minutes, with room for retries.
 MAX_SNAPSHOTS = 150
 MAX_ANSWER_AUDIO_BYTES = 1024 * 1024  # ~2 minutes of opus, the client's segment cap
@@ -660,6 +661,24 @@ async def upload_snapshot(
     A JPEG taken at a random moment. Camera frames get a local face count;
     no face or more than one face becomes a flag for a person to review.
     """
+    return await _snapshot(token, file, kind, watch=False)
+
+
+@router.post(
+    "/{token}/check",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(RateLimit("interview_check", limit=1800, window_seconds=3600,
+                                    key_param="token"))],
+)
+async def check_frame(token: str, file: UploadFile = File(...)):
+    """
+    A live camera check, every few seconds. A frame with exactly one face and no
+    phone is thrown away unseen; anything else is stored and flagged like a snapshot.
+    """
+    return await _snapshot(token, file, "camera", watch=True)
+
+
+async def _snapshot(token: str, file: UploadFile, kind: str, watch: bool):
     applicant = await _active(token)
     iv = applicant.interview
     if not iv.started_at:
@@ -686,6 +705,13 @@ async def upload_snapshot(
     jpeg, faces, phones = cleaned
     if kind != "camera":
         faces = phones = None
+    if watch:
+        if faces == 1 and not phones:
+            return None  # nothing to flag, so nothing is kept
+        last = iv.snapshots[-1]["at"] if iv.snapshots else None
+        # One flagged frame per 15 seconds, so a long absence cannot use up the cap.
+        if last and (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() < LIVE_CHECK_GAP_S:
+            return None
     try:
         key = await to_thread.run_sync(
             partial(storage_service.upload_snapshot, applicant.id, kind, jpeg)
