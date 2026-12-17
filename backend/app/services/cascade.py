@@ -159,7 +159,7 @@ async def _atomic():
         yield None
         return
     async with await db.get_client().start_session() as session:
-        async with await session.start_transaction():
+        async with session.start_transaction():  # Motor: not awaited
             yield session
 
 

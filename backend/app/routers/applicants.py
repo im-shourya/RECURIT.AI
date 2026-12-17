@@ -286,7 +286,7 @@ async def submit_application(
             )
         except (storage_service.StorageError, ValueError) as exc:
             # The application stands; the parsed résumé still reaches the recruiter.
-            log.error("resume upload failed", extra={"error": type(exc).__name__})
+            log.error("resume upload failed: %s", exc)
 
     submission_link = f"{settings.FRONTEND_URL}/submit/{applicant.submit_token}"
 
