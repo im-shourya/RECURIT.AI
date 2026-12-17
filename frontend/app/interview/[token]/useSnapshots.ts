@@ -24,6 +24,13 @@ export function useSnapshots(
   camera: RefObject<HTMLVideoElement | null>,
   screen: RefObject<HTMLVideoElement | null>,
 ) {
+  /** An extra camera and screen pair right now, for when something was just flagged. */
+  const snapNow = () => {
+    for (const [kind, video] of [['camera', camera.current], ['screen', screen.current]] as const) {
+      grabFrame(video).then((frame) => frame && api.uploadInterviewSnapshot(token, frame, kind).catch(() => undefined))
+    }
+  }
+
   useEffect(() => {
     if (!active) return
     const timers: ReturnType<typeof setTimeout>[] = []
@@ -41,4 +48,6 @@ export function useSnapshots(
     schedule('screen')
     return () => timers.forEach(clearTimeout)
   }, [active, token, camera, screen])
+
+  return snapNow
 }
