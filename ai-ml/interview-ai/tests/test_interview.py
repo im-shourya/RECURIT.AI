@@ -39,6 +39,26 @@ async def test_falls_back_to_second_provider(monkeypatch):
     assert await llm.chat_json("s", "u") == {"ok": True}
 
 
+async def test_own_model_is_tried_first_and_the_fallback_follows(monkeypatch):
+    monkeypatch.setattr(llm, "_providers", lambda: iter([
+        (llm.OWN, "https://own.test", "", "metron:1.0"),
+        ("gemini", "https://g.test", "k", "m"),
+    ]))
+    calls = []
+
+    def handler(request):
+        calls.append((request.url.host, json.loads(request.content).get("reasoning_effort"), "authorization" in request.headers))
+        if request.url.host == "own.test":
+            return httpx.Response(503)
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"ok": True})}}]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(llm.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    assert await llm.chat_json("s", "u") == {"ok": True}
+    assert calls == [("own.test", "none", False), ("g.test", None, True)]
+
+
 async def test_fast_calls_turn_the_long_thinking_step_off(monkeypatch):
     monkeypatch.setattr(llm, "_providers", lambda: iter([("gemini", "https://g.test", "k", "m")]))
     sent = []

@@ -159,8 +159,15 @@ services:
       # Generated once; the backend reads the same value (fromService above).
       - key: INTERVIEW_AI_API_KEY
         generateValue: true
-      # Gemini first, Groq as fallback. Without either, every AI answer is
-      # null and the backend uses fixed questions and a completion score.
+      # Our own model (Metron) first when LLM_BASE_URL is set, then Gemini, then
+      # Groq. With none of them, every AI answer is null and the backend uses
+      # fixed questions and a completion score.
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: metron:1.0
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
