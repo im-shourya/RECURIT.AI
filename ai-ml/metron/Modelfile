@@ -1,0 +1,7 @@
+FROM ./metron-1.0.0.Q4_K_M.gguf
+TEMPLATE {{ .Prompt }}
+RENDERER qwen3.5
+PARSER qwen3.5
+PARAMETER num_ctx 16384
+PARAMETER presence_penalty 0
+PARAMETER repeat_penalty 1
