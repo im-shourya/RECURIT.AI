@@ -8,7 +8,7 @@ export const PRODUCT_PAGES = [
   { href: '/how-it-works', label: 'How it works' },
   { href: '/drives', label: 'Hiring drives' },
   { href: '/submission', label: 'Task submissions' },
-  { href: '/ai-interview', label: 'AI interviews' },
+  { href: '/interview', label: 'AI interviews' },
   { href: '/ai', label: 'How AI is used' },
 ] as const
 
