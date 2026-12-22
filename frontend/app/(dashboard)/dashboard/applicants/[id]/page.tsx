@@ -474,7 +474,7 @@ export default function ApplicantProfilePage() {
                 )}
                 {resume.ats && (
                   <div>
-                    <p className="text-muted-foreground">ATS match — advice only, not a ranking</p>
+                    <p className="text-muted-foreground">ATS match: advice only, not a ranking</p>
                     <p className="text-2xl font-semibold">{resume.ats.score}/100</p>
                     {resume.ats.reason && <p className="text-muted-foreground mt-1">{resume.ats.reason}</p>}
                     <Chips label="Found" words={resume.ats.matched} />
@@ -499,7 +499,7 @@ export default function ApplicantProfilePage() {
                           {resume.parsed.projects.map((pr, i) => (
                             <li key={i}>
                               <span className="font-medium">{pr.name}</span>
-                              {pr.one_line && <> — {pr.one_line}</>}
+                              {pr.one_line && <>: {pr.one_line}</>}
                               {pr.tech.length > 0 && <span className="text-muted-foreground"> ({pr.tech.join(', ')})</span>}
                             </li>
                           ))}
@@ -742,8 +742,8 @@ export default function ApplicantProfilePage() {
                     }`}
                   >
                     {applicant.status === 'selected'
-                      ? 'Selected — the candidate has been told.'
-                      : 'Rejected — the candidate has been told.'}
+                      ? 'Selected. The candidate has been told.'
+                      : 'Rejected. The candidate has been told.'}
                   </div>
                   <p className="text-xs text-muted-foreground">
                     A decision is final. Re-send the result email from the menu
@@ -756,7 +756,7 @@ export default function ApplicantProfilePage() {
                     <>
                       <p className="text-sm text-muted-foreground">
                         Their work is in. Invite them to the interview if it
-                        is worth taking further — or decide now without one.
+                        is worth taking further, or decide now without one.
                       </p>
                       <Button onClick={invite} disabled={inviting} className="w-full">
                         {inviting ? (
@@ -772,7 +772,7 @@ export default function ApplicantProfilePage() {
                   <p className="text-sm text-muted-foreground">
                     {can('admin')
                       ? 'Review the evidence, then decide. The candidate is emailed the outcome immediately, and the decision cannot be undone.'
-                      : 'This candidate has not been decided on yet. Deciding requires the admin role — ask an admin or the owner.'}
+                      : 'This candidate has not been decided on yet. Deciding requires the admin role. Ask an admin or the owner.'}
                   </p>
                   {can('admin') && (
                     <div className="flex flex-col gap-2">

@@ -204,8 +204,8 @@ export default function TeamPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="member">Member — review only</SelectItem>
-                      <SelectItem value="admin">Admin — run recruitment</SelectItem>
+                      <SelectItem value="member">Member: review only</SelectItem>
+                      <SelectItem value="admin">Admin: run recruitment</SelectItem>
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">

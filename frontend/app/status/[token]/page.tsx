@@ -248,7 +248,7 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
         <DataRights token={token} grievanceEmail={view.grievance_email} />
 
         <p className="text-center text-xs text-muted-foreground">
-          Bookmark this page — it is the only link that shows your progress.
+          Bookmark this page. It is the only link that shows your progress.
           Applied {new Date(view.applied_at).toLocaleDateString()}.
         </p>
       </motion.div>

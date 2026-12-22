@@ -154,7 +154,7 @@ function ApplicantsContent() {
       const result = await api.bulkDecision(ids, decision)
       toast.success(`${result.updated} candidate(s) updated`, {
         description: result.skipped.length
-          ? `${result.skipped.length} skipped — already decided.`
+          ? `${result.skipped.length} skipped, already decided.`
           : undefined,
       })
       await load()
