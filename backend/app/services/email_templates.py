@@ -318,7 +318,7 @@ def application_received(
         *( ["", f"Submit your work: {submission_link}"] if submission_link else
            ["", "We will email you the moment there is an update."] ),
     ])
-    return f"Application received — {drive_name}", html, text
+    return f"Application received: {drive_name}", html, text
 
 
 def task_assigned(
@@ -353,7 +353,7 @@ def task_assigned(
         *( ["", "Task:", task_description] if task_description else [] ),
         "", f"Submit your work: {submission_link}",
     ])
-    return f"Your task for {drive_name} — due {deadline}", html, text
+    return f"Your task for {drive_name}, due {deadline}", html, text
 
 
 def interview_invitation(
@@ -371,7 +371,7 @@ def interview_invitation(
     ])
     body += _p(
         "Find a quiet spot with a working camera and microphone. "
-        "The interview runs in your browser — nothing to install."
+        "The interview runs in your browser, so there is nothing to install."
     )
 
     html = _layout(
@@ -398,7 +398,7 @@ def decision_result(
 
     if selected:
         intro = (
-            f"Congratulations {escape(to_name)} — you have been selected for "
+            f"Congratulations {escape(to_name)}. You have been selected for "
             f"<strong style='color:{TEXT};'>{escape(drive_name)}</strong>."
         )
         closing = "The team will be in touch shortly with next steps."
@@ -429,15 +429,15 @@ def decision_result(
     )
     text = _text([
         heading, "",
-        (f"Congratulations {to_name} — you have been selected for {drive_name}."
+        (f"Congratulations {to_name}. You have been selected for {drive_name}."
          if selected else
          f"Hi {to_name}, thank you for interviewing for {drive_name}."),
         "", f"Role: {drive_name}",
         "", closing,
     ])
     subject = (
-        f"You're moving forward — {drive_name}" if selected
-        else f"Update on your application — {drive_name}"
+        f"You're moving forward: {drive_name}" if selected
+        else f"Update on your application: {drive_name}"
     )
     return subject, html, text
 
@@ -450,8 +450,8 @@ def password_reset(*, to_name: str, reset_link: str, ttl_minutes: int) -> tuple[
     )
     body = _detail_rows([("Link expires in", f"{ttl_minutes} minutes")])
     body += _p(
-        "If you did not request this, you can ignore this email — "
-        "your password stays unchanged and the link will expire on its own."
+        "If you did not request this, you can ignore this email. "
+        "Your password stays unchanged and the link will expire on its own."
     )
 
     html = _layout(
@@ -466,7 +466,7 @@ def password_reset(*, to_name: str, reset_link: str, ttl_minutes: int) -> tuple[
         "", f"Choose a new password: {reset_link}",
         f"This link expires in {ttl_minutes} minutes.",
         "",
-        "If you did not request this, you can ignore this email — your password "
+        "If you did not request this, you can ignore this email. Your password "
         "stays unchanged.",
     ])
     return "Reset your RECRUIT.AI password", html, text
@@ -480,8 +480,8 @@ def confirm_signup(*, to_name: str, org_name: str, confirm_link: str, ttl_hours:
     )
     body = _detail_rows([("Link expires in", f"{ttl_hours} hours")])
     body += _p(
-        "If you did not sign up, you can ignore this email — "
-        "no account is created unless the link is used."
+        "If you did not sign up, you can ignore this email. "
+        "No account is created unless the link is used."
     )
     html = _layout(
         preheader="Confirm your email to finish signing up.",
@@ -495,7 +495,7 @@ def confirm_signup(*, to_name: str, org_name: str, confirm_link: str, ttl_hours:
         "", f"Confirm and sign in: {confirm_link}",
         f"This link expires in {ttl_hours} hours.",
         "",
-        "If you did not sign up, you can ignore this email — no account is "
+        "If you did not sign up, you can ignore this email. No account is "
         "created unless the link is used.",
     ])
     return "Confirm your RECRUIT.AI email", html, text
@@ -511,7 +511,7 @@ def account_exists(*, login_link: str, reset_link: str) -> tuple[str, str, str]:
         "If it was you, sign in instead. Forgotten your password? "
         f"Reset it at {reset_link}"
     )
-    body += _p("If it was not you, you can ignore this email — nothing has changed.")
+    body += _p("If it was not you, you can ignore this email. Nothing has changed.")
     html = _layout(
         preheader="This address already has a RECRUIT.AI account.",
         heading=heading, intro=intro, body_html=body,
@@ -524,7 +524,7 @@ def account_exists(*, login_link: str, reset_link: str) -> tuple[str, str, str]:
         "", f"Sign in: {login_link}",
         f"Forgotten your password? Reset it: {reset_link}",
         "",
-        "If it was not you, you can ignore this email — nothing has changed.",
+        "If it was not you, you can ignore this email. Nothing has changed.",
     ])
     return "You already have a RECRUIT.AI account", html, text
 
@@ -565,4 +565,4 @@ def interview_completed_for_recruiter(
         "", f"{score_label}: {total_score}%",
         "", f"Review the candidate: {review_url}",
     ])
-    return f"{applicant_name} completed their interview — {drive_name}", html, text
+    return f"{applicant_name} completed their interview: {drive_name}", html, text
