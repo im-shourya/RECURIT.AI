@@ -6,9 +6,9 @@ import { Footer } from '@/components/footer'
 
 export const PRODUCT_PAGES = [
   { href: '/how-it-works', label: 'How it works' },
-  { href: '/hiring-drives', label: 'Hiring drives' },
-  { href: '/task-submissions', label: 'Task submissions' },
-  { href: '/ai-interviews', label: 'AI interviews' },
+  { href: '/drives', label: 'Hiring drives' },
+  { href: '/submission', label: 'Task submissions' },
+  { href: '/ai-interview', label: 'AI interviews' },
   { href: '/ai', label: 'How AI is used' },
 ] as const
 

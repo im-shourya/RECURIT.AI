@@ -6,13 +6,13 @@ export const metadata: Metadata = {
   title: 'Run a hiring drive with one apply link',
   description:
     'Share one link or QR code, collect applications without candidate accounts, and select or reject in bulk with every decision kept in an audit trail.',
-  alternates: { canonical: '/hiring-drives' },
+  alternates: { canonical: '/drives' },
 }
 
 export default function HiringDrivesPage() {
   return (
     <ProductPage
-      path="/hiring-drives"
+      path="/drives"
       title="Run a hiring drive with one apply link"
       lead="A drive is one role, one link and one place to read every application. Candidates apply without making an account, and you decide in bulk when you are ready."
       sections={[

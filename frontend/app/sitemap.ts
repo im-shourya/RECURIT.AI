@@ -7,9 +7,9 @@ const LAST_UPDATED = new Date('2026-12-22')
 const PAGES: { path: string; priority: number }[] = [
   { path: '', priority: 1.0 },
   { path: '/how-it-works', priority: 0.8 },
-  { path: '/hiring-drives', priority: 0.8 },
-  { path: '/task-submissions', priority: 0.8 },
-  { path: '/ai-interviews', priority: 0.8 },
+  { path: '/drives', priority: 0.8 },
+  { path: '/submission', priority: 0.8 },
+  { path: '/ai-interview', priority: 0.8 },
   { path: '/ai', priority: 0.5 },
   { path: '/auth/register', priority: 0.5 },
   { path: '/auth/login', priority: 0.3 },

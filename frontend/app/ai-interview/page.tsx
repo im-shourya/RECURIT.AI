@@ -6,13 +6,13 @@ export const metadata: Metadata = {
   title: 'AI voice interviews for first-round screening',
   description:
     'Candidates answer role-specific questions by voice in the browser. You read the transcript and an advisory score with the reason behind it, then decide.',
-  alternates: { canonical: '/ai-interviews' },
+  alternates: { canonical: '/ai-interview' },
 }
 
 export default function AiInterviewsPage() {
   return (
     <ProductPage
-      path="/ai-interviews"
+      path="/ai-interview"
       title="AI voice interviews for first-round screening"
       lead="Each candidate answers a structured interview in the browser with their camera on. You get the full transcript and a score for every section, with the reason written next to it."
       sections={[

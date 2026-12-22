@@ -17,9 +17,9 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     links: [
       { label: 'Features', href: '/#features' },
       { label: 'How it works', href: '/how-it-works' },
-      { label: 'Hiring drives', href: '/hiring-drives' },
-      { label: 'Task submissions', href: '/task-submissions' },
-      { label: 'AI interviews', href: '/ai-interviews' },
+      { label: 'Hiring drives', href: '/drives' },
+      { label: 'Task submissions', href: '/submission' },
+      { label: 'AI interviews', href: '/ai-interview' },
       { label: 'For organizations', href: '/#for-organizations' },
       { label: 'FAQ', href: '/#faq' },
     ],

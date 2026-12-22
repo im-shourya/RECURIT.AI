@@ -6,13 +6,13 @@ export const metadata: Metadata = {
   title: 'Task and project submissions for hiring',
   description:
     'Give candidates a private link to upload their work or share a repository before your deadline, then review every submission in one place.',
-  alternates: { canonical: '/task-submissions' },
+  alternates: { canonical: '/submission' },
 }
 
 export default function TaskSubmissionsPage() {
   return (
     <ProductPage
-      path="/task-submissions"
+      path="/submission"
       title="Task and project submissions for hiring"
       lead="Set a task and a deadline. Candidates upload their work or share a repository from a private link, and you review it next to the rest of their application."
       sections={[
