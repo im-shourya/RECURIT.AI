@@ -23,9 +23,9 @@ image = modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_
     gpu="L4",
     volumes={"/model": volume},
     secrets=[modal.Secret.from_name("metron-api-key")],
-    # shortcut: one warm container always; a cold start would miss the app's 28 s limit.
-    # Set to 0 outside a drive to stay inside the free credit.
-    min_containers=1,
+    # shortcut: scale to zero so idle time costs nothing; the first call after idle is a cold start.
+    # Set to 1 a few minutes before a drive so that call is not slow.
+    min_containers=0,
     scaledown_window=300,
     max_containers=1,
 )

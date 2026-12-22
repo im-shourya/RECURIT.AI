@@ -46,7 +46,7 @@ export default function AiPage() {
 
       <Section title="Which models">
         <p>
-          Text: Metron, our own model, run for us by Modal; Google Gemini, with Groq, takes over when it is unavailable. Speech: Google Gemini and Groq. Face and phone counting: open-source
+          Text and speech: Google Gemini, with Groq as a fallback. Face and phone counting: open-source
           models (YuNet, NanoDet-Plus) run on our servers. Your name and email address are not sent with
           your answers, and contact details are removed from your résumé before it is summarised.
         </p>
