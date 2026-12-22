@@ -18,6 +18,12 @@ class Settings(BaseSettings):
 
     # Text: Gemini first, Groq as fallback. Neither set = every call returns null.
     GEMINI_API_KEY: str = ""
+    # Our own model (Metron): any OpenAI-compatible server (Modal, Ollama, llama.cpp), as
+    # "https://host/v1". When set it is tried first; Gemini and Groq are the fallback.
+    LLM_BASE_URL: str = ""
+    LLM_MODEL: str = "metron:1.0"
+    LLM_API_KEY: str = ""
+    LLM_TIMEOUT: float = 28
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-20b"

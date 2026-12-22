@@ -1,8 +1,9 @@
 """
-One JSON-returning chat call with provider fallback: Gemini first, then Groq.
+One JSON-returning chat call with provider fallback: our own model (Metron) when
+LLM_BASE_URL is set, then Gemini, then Groq.
 
-Both expose an OpenAI-compatible /chat/completions endpoint, so one plain
-httpx call covers both and no SDK is needed. Returns None when every provider
+All expose an OpenAI-compatible /chat/completions endpoint, so one plain
+httpx call covers them and no SDK is needed. Returns None when every provider
 fails; callers must have a non-AI path.
 """
 
@@ -21,8 +22,13 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 TIMEOUT_SECONDS = 12  # two providers in a row must still fit a page request
 
 
+OWN = "own"
+
+
 def _providers():
     s = get_settings()
+    if s.LLM_BASE_URL:
+        yield OWN, s.LLM_BASE_URL.rstrip("/") + "/chat/completions", s.LLM_API_KEY, s.LLM_MODEL
     if s.GEMINI_API_KEY:
         yield "gemini", GEMINI_URL, s.GEMINI_API_KEY, s.GEMINI_MODEL
     if s.GROQ_API_KEY:
@@ -37,11 +43,12 @@ def defang(text: str, limit: int) -> str:
 async def chat_json(system: str, user: str, max_tokens: int = 800, fast: bool = False) -> dict | None:
     """fast: the candidate is waiting, so the model skips its long thinking step."""
     for name, url, key, model in _providers():
+        own = name == OWN
         try:
-            async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+            async with httpx.AsyncClient(timeout=get_settings().LLM_TIMEOUT if own else TIMEOUT_SECONDS) as client:
                 resp = await client.post(
                     url,
-                    headers={"Authorization": f"Bearer {key}"},
+                    headers={"Authorization": f"Bearer {key}"} if key else {},
                     json={
                         "model": model,
                         "messages": [
@@ -51,7 +58,7 @@ async def chat_json(system: str, user: str, max_tokens: int = 800, fast: bool = 
                         "response_format": {"type": "json_object"},
                         "temperature": 0.3,
                         "max_tokens": max_tokens,
-                        **({"reasoning_effort": "none" if name == "gemini" else "low"} if fast else {}),
+                        **({"reasoning_effort": "none"} if own else {"reasoning_effort": "none" if name == "gemini" else "low"} if fast else {}),
                     },
                 )
             resp.raise_for_status()
