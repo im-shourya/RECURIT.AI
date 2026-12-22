@@ -25,7 +25,10 @@ const description = 'AI-assisted hiring for companies and teams of any size: one
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: 'RECRUIT.AI',
+  title: {
+    default: 'RECRUIT.AI: AI-assisted hiring for companies and teams',
+    template: '%s | RECRUIT.AI',
+  },
   description,
   authors: [
     { name: 'Shourya Parashar', url: 'https://recruitai.shouryaparashar.in' }

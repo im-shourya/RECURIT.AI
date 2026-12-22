@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { LegalPage, Section } from '@/components/legal-page'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | RECRUIT.AI',
+  title: 'Privacy Policy',
+  alternates: { canonical: '/privacy' },
   description: 'How RECRUIT.AI collects, uses, keeps and protects personal data.',
 }
 

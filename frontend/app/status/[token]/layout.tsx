@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Application Status | RECRUIT.AI',
+  title: 'Application Status',
   description: 'Track the progress of your application.',
   // The URL carries a capability token. robots.txt is advisory and easy to
   // miss, so the page also refuses indexing in its own metadata.

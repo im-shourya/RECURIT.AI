@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { LegalPage, Section } from '@/components/legal-page'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | RECRUIT.AI',
+  title: 'Terms of Service',
+  alternates: { canonical: '/terms' },
   description: 'The terms for organisations and candidates using RECRUIT.AI.',
 }
 

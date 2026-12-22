@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { LegalPage, Section } from '@/components/legal-page'
 
 export const metadata: Metadata = {
-  title: 'Cookie Policy | RECRUIT.AI',
+  title: 'Cookie Policy',
+  alternates: { canonical: '/cookies' },
   description: 'The cookies RECRUIT.AI sets and why. Strictly necessary only.',
 }
 

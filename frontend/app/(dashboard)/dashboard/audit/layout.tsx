@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Activity | RECRUIT.AI',
+  title: 'Activity',
   description: 'The audit trail of invitations, decisions and erasures for your organisation.',
 }
 

@@ -7,7 +7,7 @@ import { REPOSITORY } from '@/components/footer'
 import { parseInline, parseMarkdown } from '@/lib/markdown'
 
 export const metadata: Metadata = {
-  title: 'Third-party notices | RECRUIT.AI',
+  title: 'Third-party notices',
   description: 'Open-source software and files RECRUIT.AI uses, and their licences.',
   alternates: { canonical: '/third-party-notices' },
 }

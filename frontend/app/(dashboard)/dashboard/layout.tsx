@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Dashboard | RECRUIT.AI',
+  title: 'Dashboard',
 }
 
 export default function DashboardPageLayout({ children }: { children: React.ReactNode }) {

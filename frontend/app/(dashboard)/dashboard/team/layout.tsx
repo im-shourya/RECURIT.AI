@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Team | RECRUIT.AI',
+  title: 'Team',
   description: 'Invite members to your organisation and manage their roles.',
 }
 
