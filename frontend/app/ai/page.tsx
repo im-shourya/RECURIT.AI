@@ -2,7 +2,8 @@ import { Metadata } from 'next'
 import { LegalPage, Section } from '@/components/legal-page'
 
 export const metadata: Metadata = {
-  title: 'How AI is used | RECRUIT.AI',
+  title: 'How AI is used',
+  alternates: { canonical: '/ai' },
   description: 'What AI does in RECRUIT.AI, what it does not do, and who decides.',
 }
 

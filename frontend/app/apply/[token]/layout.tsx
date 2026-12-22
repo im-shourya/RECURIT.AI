@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Apply | RECRUIT.AI',
+  title: 'Apply',
   robots: { index: false, follow: false },
 }
 

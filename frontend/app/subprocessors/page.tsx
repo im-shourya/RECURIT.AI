@@ -2,7 +2,8 @@ import { Metadata } from 'next'
 import { LegalPage, Section } from '@/components/legal-page'
 
 export const metadata: Metadata = {
-  title: 'Sub-processors | RECRUIT.AI',
+  title: 'Sub-processors',
+  alternates: { canonical: '/subprocessors' },
   description: 'The service providers that store or process data for RECRUIT.AI.',
 }
 

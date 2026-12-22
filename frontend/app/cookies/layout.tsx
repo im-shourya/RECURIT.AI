@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Cookies Policy | RECRUIT.AI',
+  title: 'Cookies Policy',
 }
 
 export default function CookiesLayout({ children }: { children: React.ReactNode }) {

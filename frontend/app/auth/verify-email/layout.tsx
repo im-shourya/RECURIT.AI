@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Confirm Email | RECRUIT.AI',
+  title: 'Confirm Email',
   // The URL carries a one-time sign-up token.
   robots: { index: false, follow: false },
 }

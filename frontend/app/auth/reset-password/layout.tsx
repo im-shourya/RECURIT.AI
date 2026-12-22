@@ -1,7 +1,7 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Reset Password | RECRUIT.AI',
+  title: 'Reset Password',
   description: 'Choose a new password for your RECRUIT.AI account.',
 }
 
