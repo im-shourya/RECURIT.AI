@@ -29,6 +29,10 @@ images belong to their Flickr owners.
 granted under the MIT License, <https://opensource.org/license/mit>. The
 copyright notice of each MIT component is kept in its own source distribution.
 
+## Model
+
+Metron, our own text model, is built on [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) by the Qwen team (Apache-2.0), with a fine-tuned LoRA adapter added. It is served with [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT). The training data and its licences are listed in the model card.
+
 ## Fonts
 
 Downloaded from Google Fonts by `next/font` at build time and served by this
