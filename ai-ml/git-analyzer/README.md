@@ -26,10 +26,10 @@ It also runs on its own, with a small web page at `/`.
 - **Rate Limiting**: Prevents abuse with configurable request limits
 - **Structured Logging**: JSON-formatted logs for production monitoring
 
-### Production Ready
+### Built to run
 - **Async Architecture**: Non-blocking analysis using FastAPI background tasks
 - **SQLite Database**: Stores all analysis results for quick retrieval
-- **Comprehensive Testing**: pytest-based test suite with 70%+ coverage target
+- **Tests**: a pytest suite with a 70% coverage target
 - **CI/CD Pipeline**: Tests run in the repository's GitHub Actions (`git-analyzer-test`)
 - **Deployment**: Its own Render web service (`recruit-ai-git-analyzer` in the root `render.yaml`)
 
@@ -456,7 +456,7 @@ pip install google-genai
 
 ## Error Handling
 
-The system includes comprehensive error handling for:
+These errors are handled:
 
 - Invalid GitHub URLs
 - Repository not found (404)
