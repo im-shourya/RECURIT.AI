@@ -6,7 +6,7 @@ never do.
 
 | What | How |
 |:--|:--|
-| Interview questions | Ten per candidate (2 intro, 4 project, 4 domain), written by Gemini with Groq as fallback |
+| Interview questions | Ten per candidate (2 intro, 4 project, 4 domain), written by Metron when it is set up, otherwise Gemini with Groq as fallback |
 | Follow-ups | A free heuristic flags vague answers; only those cost one small model call |
 | Scoring | Per-round 0-100 with a short reason; advisory only |
 | Fit screening | Fit or not, with a reason; flags submissions that try to steer the model |
@@ -26,7 +26,7 @@ ai-ml/interview-ai/
 │   ├── config.py        Settings (environment variables)
 │   ├── auth.py          X-Api-Key check
 │   ├── schemas.py       The v1 request models
-│   ├── llm.py           One JSON chat call, Gemini then Groq
+│   ├── llm.py           One JSON chat call: Metron if set, then Gemini, then Groq
 │   ├── interview.py     Prompts and parsing: questions, follow-ups, scoring, fit, résumé
 │   ├── resume_text.py   PDF/Word text extraction and contact-detail scrubbing
 │   ├── voice.py         Speech in and out (APIs, then local)
@@ -56,6 +56,13 @@ uvicorn app.main:app --reload --port 8002
 Then set `INTERVIEW_AI_URL=http://localhost:8002` in `backend/.env`. Without
 model keys every AI answer is `null`, and the backend uses its fallbacks. Add
 `GEMINI_API_KEY` and/or `GROQ_API_KEY` for real questions and voice.
+
+### Use our own model
+
+Set `LLM_BASE_URL` (the host's address ending in `/v1`), `LLM_API_KEY` and
+`LLM_MODEL` (`metron:1.0`) to try [Metron](../metron/README.md) first. If it
+fails or times out after `LLM_TIMEOUT` seconds (28 by default), the call falls
+back to Gemini, then Groq.
 
 Interactive docs are at <http://localhost:8002/docs> in development only.
 

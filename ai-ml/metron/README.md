@@ -65,6 +65,21 @@ ollama create metron:1.0 -f Modelfile
 
 The LoRA adapter alone is in `metron-1.0.0-adapter.zip`.
 
+## Use it in the app
+
+Serve the model with any OpenAI-compatible server, for example Ollama or
+`llama-server` from llama.cpp, then set these on the interview service:
+
+| Setting | Value |
+|:--|:--|
+| `LLM_BASE_URL` | the server address ending in `/v1` |
+| `LLM_API_KEY` | the key the server checks |
+| `LLM_MODEL` | `metron:1.0` |
+
+The service tries Metron first and falls back to Gemini, then Groq. With
+`LLM_BASE_URL` empty it never calls Metron. `modal_app.py` is a Modal server
+for the model that scales to zero when idle; it has not been run yet.
+
 ## Training data
 
 | Dataset | Licence |

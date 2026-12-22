@@ -10,7 +10,7 @@ flowchart LR
     F[Frontend<br/>Vercel] --> B[Backend API<br/>Render]
     B -- "X-Api-Key" --> I[interview-ai<br/>Render]
     B -- "X-Api-Key" --> G[git-analyzer<br/>Render]
-    I --> P[Gemini / Groq]
+    I --> P[Metron if set, then Gemini / Groq]
     G --> P2[Gemini]
     G --> GH[GitHub API]
 ```
@@ -42,6 +42,9 @@ Nothing is trained here. The services use:
 
 - **Hosted models** (Gemini, Groq), chosen by settings and called over HTTPS.
   Changing a model is a configuration change; the tests use fakes.
+- **Our own model**, [Metron](metron/README.md), served by any OpenAI-compatible
+  host. When `LLM_BASE_URL` is set the interview service tries it first and
+  falls back to Gemini, then Groq. Unset, nothing changes.
 - **Packaged models** (two small ONNX files in `interview-ai/artifacts/`),
   with source, licence, inputs and outputs, and checksums in
   [`MODELS.md`](interview-ai/artifacts/MODELS.md). A test fails if a file
